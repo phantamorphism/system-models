@@ -30,7 +30,7 @@ artifact.viewer((element, now) => {
   // ---- The drawing ----
   let problems = [], state = null, model = null; // it already calls while it is being mounted
   model = mount(drawing, {
-    text: here.text, before: past && past.text, comparing: !!past, documents: PLATFORMS, theme: now.theme, scroll: 'drawing',
+    text: here.text, before: past && past.text, comparing: !!past, documents: PLATFORMS, theme: now.theme, scroll: 'drawing', controls: 'play', // the page around it has the button that compares
     onProblems(list) { problems = list; wrong.hidden = !list.length; wrong.textContent = list.length === 1 ? `Line ${list[0].line}: ${list[0].message}` : `${list.length} lines can't be read, the first is line ${list[0]?.line}`; },
     onChange(s) { state = s; if (model) tell(); },
   });

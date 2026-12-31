@@ -48,8 +48,8 @@ export interface MountOptions extends MountChanges {
   text: string;
   /** The details beside the drawing: `true` puts them in the same element, an element puts them there, `false` leaves them out. Default `true`. */
   panel?: boolean | Element;
-  /** Buttons for Pause and What changed, in the drawing. Default `true`. */
-  controls?: boolean;
+  /** Buttons for Pause and What changed, in the drawing. `play` leaves out What changed, for a host that sets `comparing` itself. Default `true`. */
+  controls?: boolean | 'play';
   /** Escape goes up a level and space pauses, while the focus is inside. Default `true`. */
   keys?: boolean;
   /** Who gets the mouse wheel and a one-finger drag up or down: the page until someone clicks into the drawing, or always the drawing. Default `page`. */

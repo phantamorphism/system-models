@@ -72,7 +72,7 @@ const lit = p => [...p.root.querySelectorAll('.lit')].map(e => e.parentElement.d
     p.doc.run('edit', { edits: [{ old: '  bucket Photo files\n', new: '  r2 Originals\n' }, { old: 'Name the file ~> Photo files', new: 'Name the file ~> Originals' }, { old: 'Thumbnailer <- Photo files', new: 'Thumbnailer <- Originals' }, { old: '  topic Photo events\n', new: '  topic Photo events\n    keeps: 7 days\n' }] });
     // Said again as a removal and an addition, because a reworded line keeps its ID.
     const merged = p.doc.doc, old = merged.nodes.get(bucket); if (old) { const { Edit } = require('./kit.cjs'), e = new Edit(merged), at = old.parent, c = merged.nodes.get(at).children; e.remove(bucket); e.insert({ parent: at, after: c[c.indexOf(bucket) - 1] ?? null }, 'line', { ...old.props }); p.doc.doc = e.doc; }
-    p.show(); p.tick(30); p.tap('Photos API'); p.tick(30); ok(!marks('added') && !p.root.querySelector('#changes[aria-pressed="true"]'), 'a draft on its own shows no comparison');
+    p.show(); p.tick(30); p.tap('Photos API'); p.tick(30); ok(!marks('added') && !p.root.querySelector('#changes'), 'a draft on its own shows no comparison');
     p.past = was; p.editable = false; p.show(); p.tick(30);
     ok(marks('added') === 'Originals' && marks('removed') === 'Photo files' && marks('changed').includes('Photo events'), 'compared, parts that are new, gone and altered are marked', ['added', 'removed', 'changed'].map(marks));
     ok(p.root.querySelector('#panel h2').textContent === 'What changed' && /Originals/.test(p.root.querySelector('#panel').textContent), 'and listed, from the top');
@@ -80,8 +80,7 @@ const lit = p => [...p.root.querySelectorAll('.lit')].map(e => e.parentElement.d
     p.tap('Originals'); ok(p.picked.ids.join() === id('r2 Originals'), 'a new one by the line it has', p.picked);
     p.root.querySelector('[data-crumb=""]').click(); p.tap('Photos API'); p.tick(30); p.root.querySelector('#in').click(); const zoom = p.view();
     p.doc.run('edit', { edits: [{ old: '      step Read a page\n', new: '      step Read a page\n        note: Ten at a time\n' }] }); p.show([id('note: Ten at a time')]); ok(p.view() === zoom && lit(p) !== '' && p.root.querySelector('#crumbs').textContent.includes('Photos API'), 'a change meanwhile keeps the level and the zoom, and lights up', lit(p));
-    p.root.querySelector('#changes').click(); p.doc.run('edit', { edits: [{ old: 'Ten at a time', new: 'Twenty at a time' }] }); p.show(); ok(!marks('added') && p.root.querySelector('#changes').getAttribute('aria-pressed') === 'false', 'whoever switches the marks off in the drawing is left alone'); p.root.querySelector('#changes').click();
-    p.past = null; p.editable = true; p.show(); p.tick(3); ok(!marks('removed') && !p.parts().includes('Photo files') && p.root.querySelector('#changes').hidden, 'and afterwards it is the draft alone');
+    p.past = null; p.editable = true; p.show(); p.tick(3); ok(!marks('removed') && !p.parts().includes('Photo files'), 'and afterwards it is the draft alone');
     p.running.end();
     const q = open(main, { past: was, editable: false }); q.tick(2); ok(q.root.querySelector('#panel h2')?.textContent === 'What changed', 'a viewer that starts while they compare shows it at once'); q.running.end();
   }
