@@ -252,9 +252,9 @@ function libraryPanel() {
 }
 const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : 'a system that stands inside it')).join('') : '';
 function systemPanel() {
-  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
     + `<h3>What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
-    + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(r)}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
+    + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
 function chrome() {
   const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
@@ -276,10 +276,10 @@ function live() {
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
 const state = () => ({ at: view.at, flow: view.flow, node: pick.node || null, type: pick.type || null, comparing: compare, playing, differs: differs(), problems: problems(), notices: notices() });
 function goTo({ at = null, flow = null, node: n = null, type: t = null }) { // names that aren't there lead to the top
-  if (n && node(n)) { show(n); return; }
+  const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
   if (!at || !node(at)?.children.length) at = null; if (!flow || !model.flows.some(f => f.name === flow)) flow = null; if (flow) at = null;
   if (at !== view.at || flow !== view.flow) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
-  pick = t && type(t) ? { type: t } : {}; focus(); chrome();
+  pick = within ? { node: n } : t && type(t) ? { type: t } : {}; focus(); chrome();
 }
 function update(next = {}) { // text, before, documents, theme, comparing, playing, place and the listeners. The rest is settled when it is mounted
   if (gone) return; let read = false, look = false; const has = k => next[k] !== undefined;

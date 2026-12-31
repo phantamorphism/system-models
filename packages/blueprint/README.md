@@ -1,0 +1,48 @@
+# System models on Blueprint
+
+The same systems, kept as a graph instead of as text. Blueprint is a graph engine with a document type of its own for [artifacts](https://github.com/phantamorphism/artifacts). It brings the document, the questions and commands that agents use, history, drafts and the board. This folder brings what makes it a system: the kinds of parts, how they look, the checks, the simulation and the 3D view. `packages/artifact` stays as it is: `npm run artifacts` keeps a system as text, with the text to type in beside the drawing.
+
+**Blueprint is not in this repository, and neither is anything built from it.** You need a checkout of it. Without one this folder still builds and its tests still run, but it can't be started.
+
+## See it
+
+With Node 22.6 or later, [Bun](https://bun.sh) and git, and with `bun install` run once in the checkout of Blueprint:
+
+    BLUEPRINT=<path to Blueprint> npm run blueprint
+
+It prints a link to the viewer, with four of the examples in it. Without `BLUEPRINT` it tries the folder `blueprint` beside this repository. The first start gets artifacts from GitHub into the checkout of Blueprint. `ARTIFACTS=<path>` takes a checkout of your own, from commit `0020b2a` on.
+
+It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Documents of `npm run artifacts` can't be opened here, nor the other way round: keep the two folders apart. To take one along, give its text to `describe`. Ctrl-C ends everything it started, and so does any other end of that command.
+
+## What is there
+
+| | |
+|---|---|
+| **3D** | The view of `system-models`, as it is. **What changed** in a draft works too. |
+| **Board** | Blueprint's, with the 3D body of each part on its card. Whoever steps into a part or picks one is at the same place in the other view. |
+| **Text** | The system as a description, to read. |
+| **Questions** | Blueprint's, such as `outline` and `issues`, and `text` and `run`, which acts the system out and says what failed, was lost or came twice. |
+| **Commands** | Blueprint's `edit`, and `describe`, which takes a whole description, and `kind`, which defines a shape. |
+| **Walks** | On the board one can step through each flow, and through a run of it with everything it sets off. |
+
+## What is lost against `packages/artifact`
+
+- Text can't be typed beside the drawing. An agent changes the graph, or sends a description.
+- Comments, empty lines and the order of lines aren't kept, because what is stored is the graph.
+- A change with a mistake in it is refused as a whole. There is no half-written state.
+- Parts and flows can be renamed in one step. Types, contracts and kinds can't yet.
+
+A part can hold another system with `from`, but only one that is built in, as it is in `packages/artifact`.
+
+## How it fits together
+
+- `src/vocabulary.js`: the kinds, as vocabularies. Each platform library is one, `@system-models/aws` for example.
+- `src/graph.js`: from a description to a graph and back. What reads descriptions can so read a graph: the checks, the simulation and the drawing are the ones of `packages/library`, unchanged.
+- `src/pack.js`: checks, walks, questions and commands. `src/view.js`: the views and the looks of the kinds.
+- `src/type.js` puts them together. It is handed Blueprint's `blueprintType`, so nothing here imports Blueprint.
+
+`npm test` checks that every example goes into a graph and comes back the same. `npm run blueprint -- --check` does it in a real server, on ports 8814 and 8834, with what an agent does besides.
+
+## License
+
+MIT. `dist/core.js` has icons of others in it, under the terms in [ICONS.md](../examples/ICONS.md), which are in that file too.

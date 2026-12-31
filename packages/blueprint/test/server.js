@@ -1,0 +1,61 @@
+// The type in the real server, on Blueprint: what an agent does with it over its tools. "npm run blueprint -- --check".
+import { compare, parse } from '../../library/src/parse.js';
+import { documents } from '../../examples/read.js';
+
+const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x, null, 1)); throw new Error(s); } console.log('ok', s); };
+const all = documents.map(d => d.text), START = `system Bakery
+use Cloudflare
+
+shape oven
+  tag: Oven
+  like: queue
+  box 70 40 30
+entity Bread as page
+  id: id
+message Order
+  bread: Bread
+
+person Guest
+cfworker Counter
+oven The oven
+database Shelf
+
+flow Order every 6s
+  Guest -> Counter: Order
+  Counter -> The oven: Order
+flow Bake when The oven gets Order
+  The oven -> Shelf: Bread
+`;
+
+export async function run({ client }) {
+  const { contentOf } = await import('../dist/core.js'), mia = { id: 'mia', name: 'Mia' }, as = (agent, name) => client.as({ agent, name, for: mia, session: agent }, { share: 'edit', max: 'manage' }), a = as('one', 'One'), b = as('two', 'Two');
+  const good = async (who, name, input) => { const r = await who.call(name, input); if (!r.ok) ok(false, `${name} works`, r); return r.text; }, bad = async (name, input, words, what) => { const r = await a.call(name, input); ok(!r.ok && words.test(r.text), what, r); };
+  const ask = (artifact, q, ...words) => good(b, 'artifact_systemmodel_query', { artifact, ask: q, words }), graph = async name => JSON.parse((await good(b, 'artifact_read', { artifact: name })).replace(/\n#! .*/g, '')), text = async name => (await ask(name, 'text')).replace(/\n#! .*/g, '');
+  const edit = (artifact, ...ops) => good(a, 'artifact_systemmodel_edit', { artifact, ops });
+
+  // Every example, created from its description, is the same system when it is read as one again.
+  const systems = documents.filter(d => d.kind === 'system');
+  await Promise.all(systems.map(d => good(a, 'artifact_create', { artifact: `ex-${d.id}`, type: 'systemmodel', title: d.name, content: contentOf(d.text) })));
+  for (const d of systems) {
+    const back = await text(`ex-${d.id}`), at = back.indexOf('system '), { changes } = compare(d.text, back.slice(at), { documents: all }), said = parse(d.text, { documents: all }).notices.length, issues = await ask(`ex-${d.id}`, 'issues');
+    ok(!changes.length && (issues.match(/worth-a-look/g) || []).length === said, `${d.name}: in the server and back, with the ${said} things that are worth a look`, { changes, issues, back });
+  }
+
+  await good(a, 'artifact_create', { artifact: 'bakery', type: 'systemmodel', title: 'Bakery' });
+  await bad('artifact_systemmodel_describe', { artifact: 'bakery', text: START.replace('Counter -> The oven', 'Counter -> The owen') }, /line 20.*owen/s, 'a description with a mistake changes nothing, and says where it is');
+  await good(a, 'artifact_systemmodel_describe', { artifact: 'bakery', text: START });
+  let g = await graph('bakery'); const line = g.edges.find(e => e.to === 'shelf');
+  ok(g.nodes.some(n => n.id === 'the-oven' && n.kind === 'oven') && line.props.type === 'Bread' && !compare(START, await text('bakery'), { documents: all }).changes.length, 'a system from a description, with a kind of its own and one from a library', g);
+  await good(a, 'artifact_systemmodel_describe', { artifact: 'bakery', text: START.replace('person Guest', 'person Guest\n  note: Hungry').replace(/database Shelf/, 'database Shelf\n  copies: 2') });
+  g = await graph('bakery'); ok(g.edges.find(e => e.to === 'shelf').id === line.id && g.nodes.find(n => n.id === 'shelf').props.copies === 2, 'described again, what is still there keeps its id');
+
+  await edit('bakery', { op: 'updateNode', id: 'counter', set: { label: 'Front desk' } }); ok(/cfworker Front desk/.test(await text('bakery')) && /Guest -> Front desk: Order/.test(await text('bakery')), 'one word gives a part another name, everywhere');
+  await bad('artifact_systemmodel_edit', { artifact: 'bakery', ops: [{ op: 'addEdge', edge: { from: 'shelf', to: 'guest', kind: 'message', props: { type: 'Bred' } } }] }, /Bred/, 'a line that carries something unknown is refused');
+  await edit('bakery', { op: 'addNode', node: { id: 'bin', kind: 'bucket', label: 'Bin' } }, { op: 'addEdge', edge: { from: 'shelf', to: 'bin', kind: 'message', props: { type: 'Bread' } } }); ok(/link Shelf -> Bin: Bread/.test(await text('bakery')), 'a line that no flow runs along is there too');
+  await good(a, 'artifact_systemmodel_kind', { artifact: 'bakery', name: 'basket', lines: 'tag: Basket\nlike: queue\ncylinder 20 30' }); await edit('bakery', { op: 'addNode', node: { id: 'basket', kind: 'basket', label: 'Basket' } }); ok(/shape basket\n {2}tag: Basket/.test(await text('bakery')), 'a kind of its own, defined on its own');
+  await bad('artifact_systemmodel_kind', { artifact: 'bakery', name: 'pan', lines: 'boks 10 10 10' }, /boks|line/i, 'and one that can\'t be drawn is refused');
+
+  const run = await ask('ex-orders', 'run', '120'); ok(/took in \d+/.test(run), 'acted out, it says what each part went through', run); console.log(run.split('\n').slice(0, 6).join('\n'));
+  await good(a, 'artifact_read', { artifact: 'bakery' }); await good(a, 'artifact_fork', { artifact: 'bakery', draft: 'two' }); await edit('bakery@two', { op: 'updateNode', id: 'guest', set: { label: 'Customer' } });
+  await good(a, 'artifact_merge', { artifact: 'bakery@two', commit: true }); ok(/person Customer/.test(await text('bakery')), 'a draft, merged');
+}
