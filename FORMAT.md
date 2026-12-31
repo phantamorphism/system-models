@@ -1,7 +1,7 @@
 # How a system is described
 
 Plain text. Indentation means "inside". An agent can write or edit it; the page draws every level, flow and change from it.
-Examples: `systems/*.txt`. Run `python3 build.py` to rebuild the page (`dist/index.html`).
+Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the page (`packages/viewer/dist/index.html`).
 
     system Photo sharing
     about One line on what it is for.
@@ -95,7 +95,7 @@ Examples: `systems/*.txt`. Run `python3 build.py` to rebuild the page (`dist/ind
           class AuroraStore
             is: BookingStore                      # keeps that interface
 
-  - `tools/read-code.cjs SRC_DIR --host "worker API"` reads a TypeScript project and prints this level. For a change, run it on both versions and give each the other with `--with`, so both are folded the same way. It says on stderr what it left out. See `systems/code.*.txt`.
+  - `tools/read-code.cjs SRC_DIR --host "worker API"` reads a TypeScript project and prints this level. For a change, run it on both versions and give each the other with `--with`, so both are folded the same way. It says on stderr what it left out. See `packages/examples/systems/code.*.txt`.
   - `is: One, Two` when a class keeps more than one interface.
   - `uses` stays inside one running thing. Between two of them, write a message in a flow.
   - Inside code the page draws dependencies, and the messages that cross the edge. Following a flow shows the messages between functions.
@@ -148,5 +148,5 @@ Examples: `systems/*.txt`. Run `python3 build.py` to rebuild the page (`dist/ind
   - What changed says what a swap does to behaviour, not only to names.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand.
 
-Code: `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `route.js` finds the roads, `sim.js` runs the flows, `app.js` is the page.
-Tests (they need RESVG, JSDOM and TYPESCRIPT set to where those packages are): `test/walk.cjs` presses everything in a simulated document; `test/shapes.cjs` defines new shapes; `test/docs.cjs` and `test/pages.cjs` check documents that refer to each other; `test/code.cjs` checks code and the platform libraries; `test/icons.cjs` checks SVG reading and adding icons; `test/read-code.cjs` checks the TypeScript reader; `test/still.cjs` draws stills. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.
+Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
+Tests: `npm ci`, then `npm test`. In `packages/library/test`, `parse.cjs` reads without a browser, `types.cjs` checks the types and `mount.cjs` mounts models in a simulated page. In `packages/examples/test`, `docs.cjs` checks documents that refer to each other, `code.cjs` code and the platform libraries, `modules.cjs` the built modules. In `packages/viewer/test`, `walk.cjs` presses everything in the viewer, `shapes.cjs` defines new shapes, `pages.cjs` moves between documents, `icons.cjs` reads SVG and adds icons. `tools/test/read-code.cjs` checks the TypeScript reader. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

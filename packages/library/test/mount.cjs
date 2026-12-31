@@ -1,0 +1,90 @@
+// Mounts models in a simulated page: alone, two at once, with the panel elsewhere, changed from outside, and taken away again.
+const { JSDOM } = require(process.env.JSDOM || 'jsdom'), { mount } = require('../dist/system-models.js'), { documents } = require('../../examples/read.js');
+const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
+const text = id => documents.find(d => d.id === id).text, was = id => documents.find(d => d.id === id).before;
+
+// A page that counts what is asked of it, so that a clean-up can be checked.
+const world = () => {
+  const { window: w } = new JSDOM('<!DOCTYPE html><style>button{display:none}</style><body><p>Before</p><div id="a"></div><div id="b"></div><div id="c"></div></body>', { url: 'https://example.test/' });
+  let q = new Map(), n = 0, now = 0; const seen = { observers: 0, listeners: [] };
+  w.requestAnimationFrame = f => (q.set(++n, f), n); w.cancelAnimationFrame = i => q.delete(i);
+  w.tick = (k = 1) => { while (k--) { now += 33; const a = q; q = new Map(); a.forEach(f => f(now)); } };
+  w.matchMedia = () => ({ matches: false });
+  w.ResizeObserver = class { observe() { seen.observers++; } disconnect() { seen.observers--; } };
+  for (const [name, on] of [['window', w], ['document', w.document], ['html', w.document.documentElement], ['body', w.document.body]]) { const add = on.addEventListener.bind(on); on.addEventListener = (t, ...x) => { seen.listeners.push(name + ' ' + t); add(t, ...x); }; }
+  w.Element.prototype.setPointerCapture = () => {};
+  return { w, seen, frames: () => q.size, $: s => w.document.querySelector(s), inside: (el, i = 0) => el.querySelectorAll('.system-model')[i].shadowRoot };
+};
+const tap = (w, el) => { for (const t of ['pointerdown', 'pointerup']) { const e = new w.Event(t, { bubbles: true }); Object.assign(e, { pointerId: 1, clientX: 5, clientY: 5 }); el.dispatchEvent(e); } };
+const key = (w, el, k) => { const e = new w.KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true }); el.dispatchEvent(e); return e; };
+const parts = r => [...r.querySelectorAll('#layers [data-node]')].map(e => e.dataset.node), find = (r, name) => [...r.querySelectorAll('#layers [data-node]')].find(e => e.dataset.node === name);
+const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textContent).join('/');
+
+{ // one
+  const p = world(), { w, $ } = p, empty = w.document.documentElement.outerHTML, keys = Object.keys(w).join(), said = { problems: [], changes: [] };
+  const m = mount($('#a'), { text: text('new'), onProblems: x => said.problems.push(x), onChange: x => said.changes.push(x) }), r = p.inside($('#a'));
+  w.tick(30);
+  ok(parts(r).includes('Note keeper') && r.querySelector('#panel h1').textContent === 'New system', 'a model and its panel are drawn');
+  ok(said.problems.length === 1 && !said.problems[0].length && said.changes.length === 1, 'it says once that all is well');
+  ok(r.querySelectorAll('.token').length > 0, 'messages move');
+  ok(!p.seen.listeners.length && Object.keys(w).join() === keys && !w.localStorage.length, 'nothing is hung on the page, its window or its storage', p.seen.listeners);
+  tap(w, find(r, 'Note keeper'));
+  ok(m.state.node === 'Note keeper' && said.changes.at(-1).node === 'Note keeper' && r.querySelector('#panel h2').textContent === 'Note keeper', 'picking a part shows it and tells the host');
+  m.update({ text: 'system Mine\nserver One\n  process Two\nserver Three\nWhat?\n' }); w.tick(5);
+  ok(parts(r).join() === 'Two,Three' || parts(r).includes('Two') && parts(r).includes('Three'), 'a new text is drawn', parts(r));
+  ok(m.state.problems.length === 1 && said.problems.at(-1)[0].line === 5 && m.state.node === null, 'and what is wrong with it is told');
+  m.update({ place: { at: 'One' } }); w.tick(30);
+  ok(crumbs(r) === 'Mine/One' && m.state.at === 'One', 'the host can lead the reader somewhere');
+  m.update({ text: 'system Mine\nserver One\n  process Two\n  process Four\n' });
+  ok(m.state.at === 'One' && parts(r).includes('Four'), 'a change in the text leaves the reader where they were');
+  m.update({ place: {} }); w.tick(3); m.update({ text: 'system Mine\nserver One\n  process Two\n  process Four\n    note: x\n' });
+  ok(r.querySelector('#layers').children.length === 1, 'a text that arrives halfway a move leaves nothing of the old level behind'); m.update({ place: { at: 'One' } }); w.tick(30);
+  const seen = () => { w.tick(2); return r.querySelector('#layers').lastElementChild.getAttribute('transform'); };
+  r.querySelector('#in').click(); const zoomed = seen(); m.update({ theme: 'light' }); m.update({ text: 'system Mine\nserver One\n  process Two\n  process Four\n    note: more\n' });
+  ok(seen() === zoomed, 'with the zoom they chose, whatever theme or text arrives'); m.fit(); ok(seen() !== zoomed, 'until something fits it again');
+  m.update({ text: 'system Mine\nserver Other\n' });
+  ok(m.state.at === null && crumbs(r) === 'Mine', 'unless that place is gone');
+  const host = $('#a .system-model'); m.update({ theme: 'dark' }); ok(host.dataset.theme === 'dark', 'a theme'); m.update({ theme: 'auto' }); ok(!('theme' in host.dataset), 'and back to the reader\'s own');
+  ok(p.frames() === 1 && p.seen.observers === 1, 'one clock and one observer run');
+  m.destroy(); m.destroy(); m.update({ text: 'system Late' }); w.tick(3);
+  ok(p.frames() === 0 && p.seen.observers === 0 && w.document.documentElement.outerHTML === empty, 'after clean-up nothing runs and the page is as it was');
+  const again = mount($('#a'), { text: text('new') }); w.tick(2); ok(parts(p.inside($('#a'))).length > 1, 'the same element can be used again'); again.destroy();
+}
+{ // two at once
+  const p = world(), { w, $ } = p, a = mount($('#a'), { text: text('new') }), b = mount($('#b'), { text: text('greenhouse'), theme: 'dark', panel: false }), A = p.inside($('#a')), B = p.inside($('#b'));
+  w.tick(20); const before = B.querySelector('#crumbs').innerHTML;
+  tap(w, find(A, 'Note keeper')); w.tick(3);
+  ok(a.state.node === 'Note keeper' && b.state.node === null && B.querySelector('#crumbs').innerHTML === before, 'picking in one leaves the other alone');
+  key(w, A.querySelector('#stage'), ' ');
+  ok(!a.state.playing && b.state.playing, 'space pauses only the one that has the focus');
+  ok(key(w, A.querySelector('#stage'), 'Escape').defaultPrevented && a.state.node === null, 'and Escape steps back in it');
+  ok(!key(w, A.querySelector('#stage'), 'Escape').defaultPrevented, 'at the top, Escape is the page\'s again');
+  key(w, w.document.body, ' '); ok(!key(w, w.document.body, 'Escape').defaultPrevented && b.state.playing && !a.state.playing, 'keys pressed elsewhere reach neither');
+  ok(!w.document.querySelector('[id]:not(#a):not(#b):not(#c)') && !B.querySelector('#panel'), 'their ids stay inside them, and one has no panel');
+  a.destroy(); w.tick(10); ok(p.frames() === 1 && B.querySelectorAll('.token').length > 0 && b.state.playing, 'when one goes, the other runs on'); b.destroy(); ok(p.frames() === 0, 'until it goes too');
+}
+{ // before and after, other documents, the panel somewhere else
+  const p = world(), { w, $ } = p, asked = [], m = mount($('#a'), { text: text('chat'), before: was('chat'), documents, panel: $('#b'), onOpen: n => asked.push(n) }), r = p.inside($('#a')), side = p.inside($('#b'));
+  w.tick(5);
+  ok(!m.state.problems.length && m.state.differs && !r.querySelector('#panel') && side.querySelector('#panel h1').textContent === 'Live chat', 'the panel stands where the host wants it');
+  ok(side.querySelector('#gb') && r.querySelector('#gb'), 'and has the colours it draws with');
+  r.querySelector('#changes').click(); w.tick(3);
+  ok(m.state.comparing && side.querySelector('#panel h2').textContent === 'What changed' && side.querySelector('.mk.added') && r.querySelector('.removed'), 'the reader can see what changed');
+  m.update({ comparing: false }); w.tick(2); ok(!m.state.comparing && !r.querySelector('.removed'), 'and the host can turn it off');
+  [...side.querySelectorAll('[data-open]')].find(b => b.dataset.open === 'Cloudflare').click(); ok(asked.join() === 'Cloudflare', 'asking for another document is up to the host');
+  m.update({ before: null }); ok(!m.state.differs && r.querySelector('#changes').hidden, 'without a before there is nothing to compare');
+  m.update({ documents: [] }); ok(m.state.problems.some(x => /no library called/.test(x.message)), 'without its library it says so');
+  m.destroy(); ok(!$('#a').childNodes.length && !$('#b').childNodes.length, 'both places are cleared');
+  const quiet = mount($('#a'), { text: text('chat'), documents, place: { flow: 'Send a message' } }); w.tick(1); ok(!p.inside($('#a')).querySelector('[data-open]'), 'nobody listening, so nothing offers to open'); quiet.destroy();
+}
+{ // the edges
+  const p = world(), { w, $ } = p; let said = ''; try { mount(null, { text: '' }); } catch (e) { said = e.message; } ok(/needs an element/.test(said), 'no element, a plain message');
+  const m = mount($('#a'), { text: '' }), r = p.inside($('#a')); w.tick(3); ok(crumbs(r) === 'Untitled', 'an empty text draws an empty ground');
+  m.update({ text: 'system <img src=x onerror=alert(1)>\nabout <b>bold</b>\nserver <script>x</script>\n' }); w.tick(3);
+  ok(!r.querySelector('img,script,b.x') && !r.querySelector('#panel p b') && crumbs(r).startsWith('<img'), 'what a text says is shown, never run'); m.destroy();
+  const wheel = (el, more) => { const e = new w.Event('wheel', { bubbles: true, cancelable: true }); Object.assign(e, { deltaX: 0, deltaY: 60, clientX: 9, clientY: 9, ...more }); el.dispatchEvent(e); return e.defaultPrevented; };
+  const shares = mount($('#a'), { text: text('new') }), keeps = mount($('#b'), { text: text('new'), scroll: 'drawing' }), S = p.inside($('#a')).querySelector('#stage');
+  ok(!wheel(S) && wheel(S, { ctrlKey: true }) && wheel(p.inside($('#b')).querySelector('#stage')), 'the wheel scrolls the page, unless the drawing was given it'); S.focus(); ok(wheel(S), 'or the reader is in it'); shares.destroy(); keeps.destroy();
+}
+console.log('all good');
+process.exit(0);

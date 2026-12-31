@@ -1,12 +1,20 @@
 {
-  "name": "system-models",
+  "name": "system-models-repo",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "description": "Draws systems as small 3D models with typed messages moving between them, from plain text.",
+  "workspaces": [
+    "packages/library",
+    "packages/examples",
+    "packages/viewer"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
-    "build": "python3 build.py",
-    "test": "python3 build.py && node test/docs.cjs && node test/shapes.cjs && node test/pages.cjs && node test/code.cjs && node test/icons.cjs && node test/read-code.cjs && node test/walk.cjs"
+    "build": "npm run build --workspaces",
+    "test": "npm run build && npm test --workspaces && node tools/test/read-code.cjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",

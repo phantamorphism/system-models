@@ -1,0 +1,31 @@
+// Reads and checks with the built files and nothing of a browser: as an import, and in an empty world like a worker's.
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
+const dist = f => path.join(__dirname, '../dist', f), { documents } = require('../../examples/read.js'), { SV } = require('../src/core.js');
+const api = require('../dist/parse.js');
+const bare = documents.map(d => ({ text: d.text, before: d.before })), shelf = side => new Map(documents.map(d => [d.name, { kind: d.kind, text: d[side] }]));
+
+const all = documents.map(d => [d.name, api.check(d.text, { documents: bare })]);
+ok(all.every(([, c]) => !c.problems.length), 'every document reads cleanly with the others handed over', all.filter(([, c]) => c.problems.length));
+ok(api.check(documents.find(d => d.id === 'chat').text).problems.some(p => /no library called Cloudflare/.test(p.message)), 'a library that was not handed over is named');
+const c = api.check('system A\nserver S\nserver S\nflow F every 2s\n  S -> T: X\n');
+ok(c.name === 'A' && c.kind === 'system' && c.problems[0].line === 3 && c.problems.length === 2, 'problems come with their lines', c);
+ok(JSON.stringify(JSON.parse(JSON.stringify(c))) === JSON.stringify(c), 'what check returns is plain data');
+const seen = m => JSON.stringify([[...m.nodes.keys()], m.links.map(l => l.key), m.changes]);
+for (const d of documents.filter(d => d.changed)) ok(seen(api.compare(d.before, d.text, { documents: bare })) === seen(SV.diff(d.before, d.text, shelf('before'), shelf('text'))), `${d.name}: the change is worked out`);
+ok(api.nameOf('library Things # mine\n').name === 'Things' && api.isTaken('server') && api.isTaken('flow') && !api.isTaken('gateway'), 'names and words');
+ok(api.parse('').name === 'Untitled' && !api.parse('').errors.length, 'an empty text is an empty system');
+
+// Half a text is what an editor sends all day. It must never throw.
+let s = 7, n = 0; const any = k => (s = s * 1103515245 + 12345 & 0x7fffffff) % k;
+for (const d of documents.filter(d => d.kind === 'system')) for (let i = 0; i < 6; i++) { const q = d.text.split('\n'); for (let j = any(4); j >= 0; j--) q.splice(any(q.length), 1); api.compare(d.text, q.join('\n'), { documents: bare }); api.check(d.text.slice(0, any(d.text.length)), { documents: bare }); n += 2; }
+ok(n > 150, `${n} broken texts, none of them throws`);
+
+// No window, no document, no console, no timers: only what the language itself has.
+const run = (file, code) => { const w = vm.createContext({}); vm.runInContext(fs.readFileSync(dist(file), 'utf8').replace(/^export \{.*$/m, ''), w, file); return [vm.runInContext(code, w), Object.keys(w)]; };
+const text = JSON.stringify('system A\nserver S\nx y z:');
+ok(run('parse.js', `JSON.stringify(check(${text}))`)[0].includes('"name":"A"'), 'the parser runs in an empty world');
+const [out, left] = run('system-models.global.js', `JSON.stringify([SystemModels.check(${text}).name, typeof SystemModels.mount])`);
+ok(out === '["A","function"]' && left.join() === 'SystemModels', 'so does the whole library, and it leaves one name behind', [out, left]);
+ok(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage|indexedDB)\b|https?:\/\/(?!www\.w3\.org)/.test(fs.readFileSync(dist('system-models.js'), 'utf8')), 'it asks the network and the browser\'s storage for nothing');
+console.log('all good');

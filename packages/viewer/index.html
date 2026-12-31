@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System models</title>
+<meta name="claude:search" content="A toolkit for modelling software systems as small clay models with animated, typed messages moving between them. Step inside machines, browsers, workers and actors level by level, follow a flow end to end, click a type to see its shape and where it travels, and see what a change did. Isometric architecture diagrams, C4-style zoom levels, drawn from an editable text description that can also define its own shapes and icons, import shared libraries and stand one system inside another. Includes parts for Cloudflare, AWS, Google Cloud and Kubernetes, and a code level.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="system-models/drawing.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <button id="now" aria-expanded="false" aria-controls="tabs" title="Open another document"></button>
+  <nav id="tabs" aria-label="Documents" hidden></nav>
+  <i class="gap"></i>
+  <button class="tool" id="changes" aria-pressed="false">What changed</button>
+  <button class="tool" id="describe" aria-pressed="false">Describe</button>
+  <button class="tool" id="play">Pause</button>
+</header>
+<section id="edit" aria-label="Description" hidden>
+  <textarea id="text" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="The system, described in text"></textarea>
+  <div id="own" aria-label="Shapes and icons defined here"></div>
+  <div id="says" role="status"></div>
+  <div class="bar"><button id="copy">Copy</button><button id="base">Accept changes</button><button id="reset">Restore example</button><button id="addicon">Add an icon</button><input id="svgs" type="file" accept=".svg,image/svg+xml" multiple hidden><button id="fresh">New document</button><button id="gone">Remove document</button><button id="shut">Close</button></div>
+</section>
+<div id="dropped" hidden>Drop an SVG to make it a part</div>
+<main id="view"></main>
+<div id="details"></div>
+<svg id="defs" aria-hidden="true"></svg>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "system-models-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The viewer as a page of its own: the examples, an editor, your own documents and icons, in one HTML file.",
+  "type": "module",
+  "files": ["dist"],
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/shapes.cjs && node test/pages.cjs && node test/icons.cjs && node test/walk.cjs"
+  },
+  "dependencies": { "system-models": "0.1.0", "system-models-examples": "0.1.0" }
+}

@@ -1,0 +1,349 @@
+// The live view: one description, drawn in one element. Which level, what is picked, and the clock that moves everything.
+// Everything it keeps is in here, so any number can stand on one page. It writes only inside the element it is given.
+import { SV } from './core.js';
+import { shelf } from './documents.js';
+import drawing from './drawing.css';
+import frame_ from './view.css';
+
+const esc = SV.esc, NS = 'http://www.w3.org/2000/svg';
+const STYLE = `<style>:host{all:initial}\n${drawing}${frame_}</style>`;
+const line = (k, w, more = '', c = 'var(--h0)') => `<path d="M${k === 'read' ? 2 : 0} 5H34" stroke="${c}" stroke-width="${w}"${more}/>`;
+const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface']];
+const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
+  <svg id="stage" role="application" aria-label="The system, drawn"></svg>
+  <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
+  <div id="tools"><button id="changes" aria-pressed="false">What changed</button><button id="play">Pause</button></div>` : ''}
+  <div id="key">${KEY.map(([k, s, t]) => `<span data-k="${k}"><svg viewBox="0 0 34 10">${s}</svg>${t}</span>`).join('')}</div>
+  <div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
+</div>`;
+const PANEL = '<aside id="panel" aria-label="Details"></aside>';
+
+export function mount(element, options = {}) {
+const doc = element && element.ownerDocument, win = doc && doc.defaultView; if (!win) throw new TypeError('mount needs an element of a page to draw in');
+const given = { text: '', before: null, documents: [], theme: 'auto', panel: true, controls: true, keys: true, scroll: 'page', onChange: null, onProblems: null, onOpen: null };
+for (const k of Object.keys(given)) if (options[k] !== undefined) given[k] = options[k];
+
+// Shadow roots, so that this page's styles and ids and the host's never meet. The panel gets its own when it stands somewhere else.
+const hosts = [], root = (into, html, side) => { const h = doc.createElement('div'); h.className = 'system-model'; if (side) h.dataset.side = ''; into.append(h); hosts.push(h); const r = h.attachShadow({ mode: 'open' }); r.innerHTML = STYLE + html; return r; };
+const apart = given.panel && given.panel !== true;
+const main = root(element, `<div id="root"><div id="body"${given.panel === true ? ' class="both"' : ''}>${VIEW(given.controls)}${given.panel === true ? PANEL : ''}</div></div>`);
+const side = apart ? root(given.panel, `<svg id="defs" aria-hidden="true">${SV.DEFS}</svg>${PANEL}`, true) : null, roots = side ? [main, side] : [main];
+const $ = id => main.getElementById(id) || side && side.getElementById(id);
+const still = !!win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dress = () => hosts.forEach(h => { if (given.theme === 'light' || given.theme === 'dark') h.dataset.theme = given.theme; else delete h.dataset.theme; });
+
+// What the description refers to, as it is now and as it was. It is always on its own shelf, as it reads here.
+const before = () => given.before === null ? given.text : given.before;
+const book = which => shelf(given.documents, which, which === 'before' ? before() : given.text);
+const drifted = name => (book('before').get(name) || {}).text !== (book('text').get(name) || {}).text;
+const differs = () => before() !== given.text || [...plain.deps.keys()].some(drifted);
+const L = n => SV.label(model, n);
+
+let model, plain, sim, scene, layer, labels, gone = false;
+let view = { at: null, flow: null }, pick = {}, compare = !!options.comparing, playing = options.playing === undefined ? !still : !!options.playing;
+let cam = { x: 0, y: 0, k: 1 }, moved = false, fitK = 1, dirty = true, move = null, els = new Map(), tokens = new Map(), fx = [], words = [], heldKey = {};
+const stage = $('stage');
+stage.innerHTML = SV.DEFS + '<g id="layers"></g><g id="labels" class="labels"></g>';
+const layers = stage.querySelector('#layers'); labels = stage.querySelector('#labels');
+const node = n => model.nodes.get(n), type = t => model.types.get(t), hue = t => `var(${type(t).hue < 0 ? '--mute' : '--h' + type(t).hue})`;
+
+function rebuild(stay) { // a reader who stays, and has moved the drawing themselves, keeps their view of it
+  const held = stay && moved && { ...cam }, where = view.at + '|' + view.flow;
+  plain = SV.parse(given.text, { docs: book('text') }); model = compare ? SV.diff(before(), given.text, book('before'), book('text')) : plain;
+  if (view.at && !node(view.at)?.children.length) view = { at: null, flow: null };
+  if (view.flow && !model.flows.some(f => f.name === view.flow)) view.flow = null;
+  if (pick.node && !node(pick.node) || pick.type && !type(pick.type)) pick = {};
+  sim = new SV.Sim(model); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
+  draw(); if (held && where === view.at + '|' + view.flow) { cam = held; moved = true; }
+  chrome(); if (given.onProblems) given.onProblems(problems());
+}
+function draw(go) {
+  const old = layer, oldCam = { ...cam };
+  scene = SV.scene(model, view, compare); if (compare) SV.countChanges(scene);
+  layer = doc.createElementNS(NS, 'g'); layers.append(layer);
+  layer.innerHTML = `<g>${SV.drawGround(scene)}</g><g>${[...scene.items.values()].sort((a, b) => a.d - b.d).map(i => SV.drawItem(scene, i, heldBy(i))).join('')}</g>`;
+  els = new Map([...layer.lastChild.children].map(e => [e.dataset.node, e])); tokens = new Map(); fx = []; words = []; heldKey = {};
+  scene.order = [...scene.items.values()].sort((a, b) => a.d - b.d);
+  fit(); focus(); dirty = true;
+  if (old) {
+    if (still || !go || !go.dir) settle();
+    else { [...layers.children].forEach(l => l !== old && l !== layer && l.remove()); move = { t: 0, old, from: oldCam, to: { ...cam }, dir: go.dir, at: go.at || [stage.clientWidth / 2, stage.clientHeight / 2] }; }
+  }
+}
+const heldBy = i => i.node.act === 'queue' ? SV.heldCubes(sim.held(i.name)) : i.node.nat && i.node.nat.works ? SV.inLine(sim.queued(i.name)) : '';
+function fit() {
+  const W = stage.clientWidth || 900, H = stage.clientHeight || 600, b = scene.box, top = 46;
+  fitK = Math.min((W - 24) / b[2], (H - top - 16) / b[3], 1.25); const k = Math.max(fitK, W < 600 ? .56 : .4);
+  cam = { k, x: W / 2 - (b[0] + b[2] / 2) * k, y: top + (H - top) / 2 - (b[1] + b[3] / 2) * k }; moved = false; dirty = true;
+}
+const settle = () => { move = null; [...layers.children].forEach(l => l !== layer && l.remove()); layer.removeAttribute('opacity'); }; // stops a move between levels where it was going
+// Moving between levels. dir 1 goes in, -1 comes out.
+function go(next, dir, at, keepPick) { view = { at: null, flow: null, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
+const spot = name => { const i = scene.items.get(name), r = scene.slabs.find(s => s.name === name); const p = i ? SV.P(i.cx, i.cy, i.z + 30) : r ? SV.P(r.x + r.w / 2, r.y + r.h / 2, r.z) : null; return p && [p[0] * cam.k + cam.x, p[1] * cam.k + cam.y]; };
+const enter = name => go({ at: name }, 1, spot(name));
+const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.flow) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
+function show(name) { // the level where this thing can be seen
+  const n = node(name), was = SV.up(model, view.at || '').length, p = n.parent;
+  if (!scene.items.has(name) || view.flow && !model.flows.find(f => f.name === view.flow).steps.some(s => s.links.some(l => l.from === name || l.to === name))) go({ at: p }, SV.up(model, p || '').length >= was ? 1 : -1, null);
+  pick = { node: name }; focus(); chrome();
+}
+function showLink(l) {
+  if (SV.within(model, l) && l.flows && l.flows.length && l.status !== 'removed') { go({ flow: l.flows[0] }, 1, null, true); focus(); chrome(); return; }
+  const a = SV.up(model, l.from), b = SV.up(model, l.to), both = a.find(x => b.includes(x)) || null;
+  if (view.at !== both || view.flow) go({ at: both }, 1, null, true); focus(); chrome();
+}
+function focus() {
+  const lit = new Set(), nodes = new Set(); let on = false;
+  const e = pick.type && type(pick.type).entity;
+  if (pick.type || pick.node) {
+    on = true; if (pick.node) nodes.add(pick.node);
+    scene.roads.forEach(r => r.lanes.forEach((l, i) => {
+      const hit = pick.type ? l.types.some(t => t === pick.type || e && type(pick.type).sort === 'entity' && type(t).entity === e) : r.a === pick.node || r.b === pick.node;
+      if (hit) { lit.add(r.id + '.' + i); lit.add('r' + r.id); nodes.add(r.a); nodes.add(r.b); }
+    }));
+    if (pick.type && !lit.size) on = false;
+  }
+  layer.classList.toggle('focus', on); labels.classList.toggle('focus', on); scene.lit = { on, lit, nodes };
+  layer.querySelectorAll('[data-lane]').forEach(x => x.classList.toggle('on', lit.has(x.dataset.lane)));
+  layer.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('on', lit.has('r' + x.dataset.road)));
+  els.forEach((x, n) => { x.classList.toggle('on', nodes.has(n)); x.classList.toggle('picked', n === pick.node); }); dirty = true;
+}
+
+// ---- clock ----
+let last = 0, slow = 0, clock = 0;
+function frame(now) {
+  clock = win.requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  if (playing) sim.step(dt);
+  if (move) zoomThrough(dt); else layer.setAttribute('transform', `translate(${cam.x} ${cam.y}) scale(${cam.k})`);
+  paint(dt);
+  if (dirty && !move) { drawLabels(); dirty = false; }
+  if ((slow += dt) > .2) { slow = 0; live(); }
+}
+function zoomThrough(dt) {
+  move.t = Math.min(1, move.t + dt / .55); const e = 1 - (1 - move.t) ** 3, [ax, ay] = move.at, W = stage.clientWidth / 2, H = stage.clientHeight / 2;
+  const put = (l, c, s, px, py, o) => { l.setAttribute('transform', `translate(${px + (c.x - px) * s} ${py + (c.y - py) * s}) scale(${c.k * s})`); l.setAttribute('opacity', o); };
+  if (move.dir > 0) { put(move.old, move.from, 1 + e * 2.2, ax, ay, Math.max(0, 1 - e * 1.7)); const s = .35 + .65 * e; put(layer, move.to, s, ax + (W - ax) * e, ay + (H - ay) * e, Math.min(1, e * 1.4)); }
+  else { put(move.old, move.from, 1 - e * .7, W, H, Math.max(0, 1 - e * 1.7)); put(layer, move.to, 2.2 - 1.2 * e, W, H, Math.min(1, e * 1.4)); }
+  labels.setAttribute('opacity', 0);
+  if (move.t >= 1) { move.old.remove(); layer.removeAttribute('opacity'); move = null; dirty = true; }
+}
+function paint(dt) {
+  const items = layer.lastChild, seen = new Set(), size = Math.max(1, Math.min(1.7, .85 / cam.k));
+  for (const k of sim.tokens) {
+    const lane = scene.laneOf.get(k.link); if (!lane || lane.gone) continue; seen.add(k.uid);
+    if (view.flow && k.flow !== view.flow) continue;
+    let el = tokens.get(k.uid);
+    if (!el) {
+      el = doc.createElementNS(NS, 'g'); el.innerHTML = k.ask ? `<circle r="5.500" class="h${lane.hue}"/>` : `<g transform="scale(${size})">${SV.glyph(model, k.type, k.id, k.marks)}</g>`;
+      el.dataset.type = k.type; if (k.again || k.dead) el.insertAdjacentHTML('beforeend', `<circle class="ring2" cy="${-24 * size}" r="${30 * size}"/>`); el.setAttribute('class', 'item token' + (k.old ? ' old' : '')); tokens.set(k.uid, el); el.slot_ = -1;
+    }
+    let u = Math.min(1, (sim.t - k.t0) / k.dur); if (lane.kind !== 'stream') u = u * u * (3 - 2 * u); if (k.ask) u = 1 - u;
+    const f = u * (lane.xy.length - 1), i = Math.min(lane.xy.length - 2, f | 0), g = f - i, a = lane.xy[i], b = lane.xy[i + 1];
+    const x = a[0] + (b[0] - a[0]) * g, y = a[1] + (b[1] - a[1]) * g, d = lane.s[i][0] + lane.s[i][1];
+    const edge = Math.min(1, u * 9 + .25, (1 - u) * 9 + .25);
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${(y - (k.ask ? 0 : 5)).toFixed(1)}) scale(${edge.toFixed(2)})`);
+    const dim = scene.lit?.on && !scene.lit.lit.has(lane.road.id + '.' + lane.road.lanes.indexOf(lane)); el.style.opacity = dim ? .12 : 1;
+    let slot = scene.order.findIndex(o => o.d > d); if (slot < 0) slot = scene.order.length;
+    if (slot !== el.slot_) { el.slot_ = slot; items.insertBefore(el, slot < scene.order.length ? els.get(scene.order[slot].name) : null); }
+  }
+  tokens.forEach((el, id) => { if (!seen.has(id)) { el.remove(); tokens.delete(id); } });
+  for (const h of sim.hits.splice(0)) {
+    const n = scene.repOf.get(h.node) || SV.up(model, h.node).find(x => scene.items.has(x)), i = scene.items.get(n), el = els.get(n); if (!i || !el) continue;
+    if (i.node.act === 'queue' || i.node.nat?.works) { const key = heldBy(i); if (heldKey[n] !== key) { heldKey[n] = key; el.querySelector('.hop').innerHTML = SV.formOf(model, n, key); } }
+    if (h.said && playing) { const [x, y] = SV.P(i.cx, i.cy, i.z), w = doc.createElementNS(NS, 'text'); w.setAttribute('class', 'said'); w.setAttribute('text-anchor', 'middle'); w.setAttribute('font-size', Math.max(15, 13 / cam.k)); w.textContent = h.said; items.append(w); words.push({ w, x, y: y - 92, t: 0 }); if (words.length > 12) words.shift().w.remove(); }
+    if (h.hue === null || still || fx.some(f => f.n === n && f.t < .2)) continue;
+    const [x, y] = SV.P(i.cx, i.cy, i.z), r = doc.createElementNS(NS, 'ellipse');
+    r.setAttribute('class', 'ripple p' + h.hue); r.setAttribute('cx', x); r.setAttribute('cy', y); items.insertBefore(r, el); fx.push({ n, el, r, t: 0 });
+  }
+  words = words.filter(q => { q.t += dt; if (q.t > 1.5) { q.w.remove(); return false; } q.w.setAttribute('x', q.x); q.w.setAttribute('y', (q.y - q.t * 9).toFixed(1)); q.w.style.opacity = Math.min(1, (1.5 - q.t) * 2.5); return true; });
+  fx = fx.filter(f => {
+    f.t += dt; const u = f.t / .7; if (u >= 1) { f.r.remove(); f.el.querySelector('.hop').removeAttribute('transform'); return false; }
+    const R = 34 + 34 * u; f.r.setAttribute('rx', R * 1.2247); f.r.setAttribute('ry', R * .7071); f.r.style.opacity = 1 - u;
+    f.el.querySelector('.hop').setAttribute('transform', `translate(0 ${(-6 * Math.sin(Math.min(1, u * 1.8) * Math.PI)).toFixed(1)})`); return true;
+  });
+}
+function drawLabels() {
+  labels.removeAttribute('opacity'); labels.innerHTML = SV.drawLabels(scene, cam, pick);
+  if (scene.lit?.on) {
+    labels.querySelectorAll('.name').forEach(x => x.classList.toggle('on', scene.lit.nodes.has(x.dataset.node)));
+    labels.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', scene.lit.lit.has('r' + x.dataset.r) && (!pick.type || x.dataset.type === pick.type || type(x.dataset.type).entity === type(pick.type).entity)));
+  }
+}
+
+// ---- panel ----
+const ty = (t, x = '') => `<button class="ty ${type(t).sort}" data-type="${esc(t)}" style="--c:${hue(t)}">${esc(t)}</button>${x}`;
+const icon = n => `<svg viewBox="-70 -104 140 158" aria-hidden="true">${n.status ? `<g class="${n.status}">` : '<g>'}${SV.formOf(model, n.name)}</g></svg>`;
+const a = k => (/^[aeiou]/.test(k) ? 'an ' : 'a ') + k;
+const phrase = k => k === 'shelf' ? 'what this library holds' : k === 'exhibit' ? 'a type' : model.shapes.has(k) ? model.shapes.get(k).about || a(k) : SV.kindOf(k) === 'block' && k !== 'block' ? a(k) : SV.forms[SV.kindOf(k)][0];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const bare = s => s.replace(/[\[\]?]/g, '');
+const when = f => f.when && f.when.after ? `${f.when.after} s after ${L(f.when.node)} gets ${f.when.type}` : f.every ? `every ${f.every} s` : `when ${L(f.when.node)} gets ${f.when.type}${f.when.nth > 1 ? `, 1 in ${f.when.nth}` : ''}`;
+function crossing(name) { // every message over this thing's edge, with whoever is on the other side
+  const inside = new Set(SV.leaves(model, name)), ins = [], outs = [];
+  const far = x => { const mine = SV.up(model, name), p = SV.up(model, x); const i = p.findIndex(q => mine.includes(q)); return p[(i < 0 ? p.length : i) - 1] || x; };
+  const add = (arr, t, who, s) => { const o = arr.find(q => q.t === t && q.s === s); if (o) { if (!o.who.includes(who)) o.who.push(who); } else arr.push({ t, who: [who], s }); };
+  for (const l of model.links) {
+    if (inside.has(l.to) && !inside.has(l.from)) add(ins, l.type, far(l.from), l.status);
+    if (inside.has(l.from) && !inside.has(l.to)) add(outs, l.type, far(l.to), l.status);
+  }
+  return [ins, outs];
+}
+const ports = (arr, word) => arr.map(o => `<div class="port">${ty(o.t)}<span>${o.lone ? (word === 'to' ? 'handed back' : o.who[0]) + '</span></div>' : (o.s === 'removed' ? 'no longer ' : o.s === 'added' ? 'new, ' : '') + `${word} ${esc(o.who.map(L).join(', '))}</span></div>`}`).join('');
+const looks = at => { const x = model.notices.filter(q => !at || q.at === at || q.at && SV.up(model, q.at).includes(at)); return x.length ? '<h3>Worth a look</h3>' + x.map(q => note(q)).join('') : ''; };
+const note = q => `<button class="row warn" data-show="${esc(q.tie ? q.tie.from : q.at)}"><b>${esc(q.msg)}</b><small>in ${esc(L(q.at))}</small></button>`;
+const joined = (h, arr) => arr.length ? `<h3>${h}</h3>` + arr.map(([n, s]) => `<button class="row" data-show="${esc(n)}"><b>${esc(L(n))}</b>${s ? `<span class="mk ${s}" title="${s}"></span>` : ''}<small>${esc(phrase(node(n).kind))}${node(n).parent ? ', in ' + esc(L(node(n).parent)) : ''}</small></button>`).join('') : '';
+const runs = n => { // code shows what depends on what, so this is the way to see what runs through it
+  const mine = new Set(SV.leaves(model, n.name)); if (![...mine].some(x => SV.isCode(node(x)))) return '';
+  const fs = model.flows.filter(f => f.steps.some(s => s.links.some(l => mine.has(l.from) || mine.has(l.to))));
+  return fs.length ? '<h3>See what runs through it</h3>' + fs.map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}</small></button>`).join('') : '';
+};
+const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'reads got old data', stale: 'times it took in old data' };
+const nature = n => { const w = SV.natureWords(model, n), q = n.nat || {}; return (w.length ? `<h3>How it behaves</h3><dl>${w.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl><p id="tale"></p>` : '') + (q.limits && q.limits.length ? `<h3>Limits</h3><ul class="plain">${q.limits.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''); };
+const ops = n => { const c = n.is && model.contracts.get(n.is); if (!c || c.inCode) return ''; const used = new Set(model.links.filter(l => l.status !== 'removed' && (l.to === n.name || l.from === n.name)).flatMap(l => l.ops || [])); return `<h3>Contract: ${esc(n.is)}</h3><ul class="ops">${c.rules.map(r => `<li class="${used.has(r.name) ? 'used' : ''}"><b>${esc(r.name)}</b><small>${esc(r.sig || r.types.join(', '))}</small></li>`).join('')}</ul>${used.size ? '<p>The dark ones are used here.</p>' : ''}`; };
+const samplePanel = n => { const i = model.icons.get(n.holds); return `<div class="top">${icon(n)}<h2>${esc(i.name)}</h2></div>${i.from ? `<p>From ${esc(i.from)}.</p>` : ''}<p>${i.published ? 'Kept exactly as its owner drew it, on a card.' : 'Cut out in clay, in this page\'s own style.'}</p><h3>Put it on a shape</h3><pre>shape mine\n  cylinder 30 8\n  icon ${esc(i.name)} ${i.published ? 48 : '66 14'}</pre>`; };
+function nodePanel(n) {
+  if (n.kind === 'sample') return samplePanel(n);
+  const [ins, outs] = crossing(n.name), code = SV.isCode(n), inside = new Set([n.name, ...SV.leaves(model, n.name)]);
+  const ends = (kind, a, b) => { const seen = new Map(); for (const t of model.ties) if (t.kind === kind && inside.has(t[a]) && !inside.has(t[b])) seen.set(t[b], t.status); return [...seen]; };
+  for (const [k, arr, who] of [['takes', ins, 'nobody here yet'], ['gives', outs, '']]) for (const t of n[k] || []) { const b = bare(t); if (type(b) && !arr.some(o => o.t === b)) arr.push({ t: b, who: [who], lone: true }); }
+  const kids = n.children.map(node), c = n.is && model.contracts.get(n.is);
+  const kin = n.is ? [...model.nodes.values()].filter(x => x.is === n.is && x !== n) : [];
+  return `<div class="top">${icon(n)}<h2>${esc(L(n.name))}</h2></div><p>${esc(cap(phrase(n.kind)))}${n.parent ? `, in ${esc(L(n.parent))}` : ''}.${n.note ? ' ' + esc(n.note.replace(/[.]$/, '')) + '.' : ''}${n.outside ? ' Outside this system: it stands in for whoever is really there.' : ''}</p>`
+    + (n.from && model.deps.has(n.from) ? rowTo(n.from, given.onOpen ? 'described in its own document, open it' : 'described in its own document') : '')
+    + `<div class="body"><div class="ports in">${ports(ins, 'from')}</div><div class="core">${n.methods && n.methods.length ? `<ul class="asks">${n.methods.map(q => `<li>${esc(q.name)}<small>${esc(q.sig)}</small></li>`).join('')}</ul>` : n.state.length ? `<ul>${n.state.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : `<ul><li>${kids.length ? kids.length + (kids.length === 1 ? ' thing inside' : ' things inside') : ['step', 'route', 'function'].includes(n.act) ? 'Keeps nothing' : 'No state described'}</li></ul>`}<div id="lately"></div></div><div class="ports outs">${ports(outs, 'to')}</div></div>`
+    + (kids.length && view.at !== n.name ? `<button class="go" data-enter="${esc(n.name)}">Step inside</button>` : '')
+    + (code || SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (view.at === n.name || !code ? looks(SV.hostOf(model, n.name)) : '') : '')
+    + nature(n)
+    + (!code && !SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (x => x)(looks(n.name)) : '')
+    + ops(n) + runs(n)
+    + (n.exposes ? `<h3>Exposes</h3><p>${esc(n.exposes.join(', '))}. Everything else in it is its own business.</p>` : '')
+    + joined('Uses', ends('uses', 'from', 'to')) + joined('Used by', ends('uses', 'to', 'from')) + joined('Kept by', ends('keeps', 'to', 'from'))
+    + (n.is && (!c || c.inCode) ? `<h3>${model.contracts.get(n.is)?.inCode ? 'Keeps the interface' : 'Contract'}: ${esc(n.is)}</h3>` + (c ? c.rules.map(r => `<div class="port">${esc(r.name)} <span class="types">${r.types.map(t => type(bare(t)) ? ty(bare(t)) : esc(t)).join('')}</span></div>`).join('') : '') + (kin.length && !n.given ? `<p>Could be swapped for ${kin.map(k => `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>`).join(', ')}.</p>` : '') : '')
+    + (n.is && c && !c.inCode && kin.length && !n.given ? `<p>Could be swapped for ${kin.map(k => `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>`).join(', ')}.</p>` : '')
+    + (kids.length ? `<h3>Inside</h3>${kids.map(k => `<button class="row" data-${k.children.length ? 'enter' : 'show'}="${esc(k.name)}"><b>${esc(L(k.name))}</b><small>${esc(phrase(k.kind))}</small></button>`).join('')}` : '');
+}
+function typePanel(t) {
+  const carry = [...model.types.values()].filter(o => o !== t && t.entity && o.entity === t.entity), own = model.links.filter(l => l.type === t.name || t.sort === 'entity' && type(l.type).entity === t.name);
+  const say = t.sort === 'entity' ? 'An entity: the thing itself, wherever it shows up.' : `${t.sort === 'event' ? 'An event: something that happened' : 'A message: something asked of someone'}${t.entity && t.entity !== t.name ? `, carrying a ${esc(t.entity)}` : ''}.`;
+  const f = o => { const b = bare(o.type), k = type(b); return `<div class="${(t.added || []).includes(o.name) ? 'plus' : ''}">${esc(o.name)}: ${k ? `<button data-type="${esc(b)}" style="--c:${hue(b)}">${esc(o.type)}</button>` : esc(o.type)}</div>`; };
+  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2><p>${say}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
+    <div class="shape">${t.fields.map(f).join('')}${(t.removed || []).map(o => `<div class="minus">${esc(o.name)}: ${esc(o.type)}</div>`).join('') || (t.fields.length ? '' : 'No fields described')}</div>`
+    + (carry.length ? `<h3>${t.sort === 'entity' ? 'Carried by' : 'Same ' + esc(t.entity) + ', other forms'}</h3><div class="types">${carry.map(o => ty(o.name)).join('')}</div>` : '')
+    + (model.kind === 'library' ? usedBy() : `<h3>Where it travels</h3>`) + (model.kind === 'library' ? '' : own.map(l => `<button class="row" data-link="${model.links.indexOf(l)}"><b>${esc(L(l.from))} → ${esc(L(l.to))}</b>${l.status ? `<span class="mk ${l.status}" title="${l.status}"></span>` : ''}<small>${t.name === l.type ? '' : 'as ' + esc(l.type) + ', '}${l.kind === 'read' ? 'read' : l.kind === 'stream' ? 'streamed' : 'sent'} in ${esc([...new Set(l.flows.map(f => { const q = model.flows.find(x => x.name === f); return q && q.label || f; }))].join(', '))}</small></button>`).join('') || '<p>Nothing carries it yet.</p>');
+}
+function flowPanel(f) {
+  const place = n => { const u = SV.up(model, n).slice(1); return u.length ? u.reverse().map(L).join(', ') : ''; };
+  return `<h2>${esc(f.label || f.name)}</h2><p>Runs ${esc(when(f))}.</p><h3>Step by step</h3>` + f.steps.map((s, i) => `<div class="row" data-step="${i}"><b>${s.kind === 'read' ? `${esc(L(s.init[0]))} reads ${esc(L(s.links[0].from))}` : `${esc(s.init.map(L).join(' or '))} → ${esc(L(s.land))}`}</b><span>${ty(s.type)}</span><small>${s.by ? esc('by ' + s.by + '. ') : ''}${esc(place(s.land))}</small></div>`).join('');
+}
+function changePanel() {
+  const n = s => model.changes.filter(c => c.s === s).length, w = [[n('added'), 'new'], [n('removed'), 'gone'], [n('changed'), 'altered']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
+  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3>${h}</h3>` + a.map(([c, i]) => `<button class="row" data-change="${i}"><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></button>`).join('') : ''; };
+  return `<h2>What changed</h2><p>${w || 'Nothing yet'}. New parts are dark, removed ones are outlines.</p>`
+    + (model.fresh.length ? '<h3>Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3>Settled by this change</h3>' + model.eased.map(q => `<div class="row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def')
+    + [...model.deps].filter(([n]) => drifted(n)).map(([n, k]) => `<h3>Where it comes from</h3>${rowTo(n, `this ${k} has changes of its own`)}`).join('');
+}
+const rowTo = (n, s, b = n) => { const e = given.onOpen ? 'button' : 'div'; return `<${e} class="row"${given.onOpen ? ` data-open="${esc(n)}"` : ''}><b>${esc(b)}</b><small>${esc(s)}</small></${e}>`; }; // another document. Only a host that listens can open it
+function usedBy() { const u = [...book('text')].filter(([n]) => n !== model.name).filter(([, d]) => SV.parse(d.text, { docs: book('text') }).deps.has(model.name)); return '<h3>Used by</h3>' + (u.map(([n, d]) => rowTo(n, 'a ' + d.kind)).join('') || '<p>Nothing yet.</p>'); }
+function libraryPanel() {
+  const c = [...model.contracts.values()].filter(x => !x.origin);
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>` + usedBy() + `<h3>Types</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('') || '<p>None yet.</p>'}</div>`
+    + (c.length ? '<h3>Contracts</h3>' + c.map(x => `<div class="row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
+}
+const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : 'a system that stands inside it')).join('') : '';
+function systemPanel() {
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
+    + `<h3>What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
+    + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(r)}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
+}
+function chrome() {
+  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
+  if (p) p.scrollTop = 0;
+  const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
+  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : '');
+  if (given.controls) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); $('play').textContent = playing ? 'Pause' : 'Play'; }
+  const kinds = new Set(scene.roads.flatMap(r => r.lanes.map(l => l.kind))); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
+  live(); if (given.onChange) given.onChange(state());
+}
+function live() {
+  const n = pick.node || (!pick.type && !view.flow && view.at), box = $('lately');
+  if (box && n) { let l = null, c = 0; for (const x of SV.leaves(model, n)) { c += sim.got[x] || 0; if (sim.last[x]) l = sim.last[x]; } box.textContent = l ? `Took in ${c} so far, last ${l.type}${l.key !== l.type ? `, ${l.key} ${l.id}` : ` ${l.id}`}` : ''; }
+  const tl = $('tale'); if (tl && n) { const t = sim.tale[n] || {}, w = Object.keys(TALE).filter(k => t[k]).map(k => `${t[k]} ${TALE[k]}`); tl.textContent = w.length ? 'So far: ' + w.join(', ') + '.' : ''; }
+  if (view.flow && !pick.type && !pick.node && $('panel')) { const on = new Set(sim.tokens.filter(k => k.flow === view.flow).map(k => k.step)); $('panel').querySelectorAll('[data-step]').forEach(r => r.classList.toggle('live', on.has(+r.dataset.step))); }
+}
+
+// ---- what the host sees ----
+const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
+const state = () => ({ at: view.at, flow: view.flow, node: pick.node || null, type: pick.type || null, comparing: compare, playing, differs: differs(), problems: problems(), notices: notices() });
+function goTo({ at = null, flow = null, node: n = null, type: t = null }) { // names that aren't there lead to the top
+  if (n && node(n)) { show(n); return; }
+  if (!at || !node(at)?.children.length) at = null; if (!flow || !model.flows.some(f => f.name === flow)) flow = null; if (flow) at = null;
+  if (at !== view.at || flow !== view.flow) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
+  pick = t && type(t) ? { type: t } : {}; focus(); chrome();
+}
+function update(next = {}) { // text, before, documents, theme, comparing, playing, place and the listeners. The rest is settled when it is mounted
+  if (gone) return; let read = false, look = false; const has = k => next[k] !== undefined;
+  for (const k of ['text', 'before', 'documents']) if (has(k) && next[k] !== given[k]) { given[k] = k === 'documents' ? [...next[k]] : next[k]; read = true; }
+  for (const k of ['onChange', 'onProblems', 'onOpen']) if (has(k) && next[k] !== given[k]) { look = look || k === 'onOpen'; given[k] = next[k]; }
+  if (has('theme')) { given.theme = next.theme; dress(); }
+  if (has('comparing') && !!next.comparing !== compare) { compare = !!next.comparing; read = true; }
+  if (has('playing') && !!next.playing !== playing) { playing = !!next.playing; look = true; }
+  const place = next.place, named = place && Object.values(place).some(Boolean);
+  if (read) { if (place) { view = { at: null, flow: null }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
+  else if (place) goTo(place); else if (look) chrome();
+}
+function destroy() {
+  if (gone) return; gone = true;
+  win.cancelAnimationFrame(clock); if (ro) ro.disconnect(); hosts.forEach(h => h.remove()); tokens.clear(); els.clear();
+}
+
+// ---- input ----
+roots.forEach(r => r.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.open) given.onOpen(d.open);
+  else if (d.type) { pick = { type: d.type }; focus(); chrome(); }
+  else if (d.enter) enter(d.enter);
+  else if (d.show) { if (node(d.show).holds && node(d.show).kind !== 'sample') { pick = { type: node(d.show).holds }; focus(); chrome(); } else show(d.show); }
+  else if (d.flow) go({ flow: d.flow }, 1);
+  else if (d.link) showLink(model.links[+d.link]);
+  else if (d.change) { const c = model.changes[+d.change]; if (c.flow) { if (model.flows.some(f => f.name === c.flow)) go({ flow: c.flow }, 1); } else if (c.def) { if (c.at) show(c.at); } else if (c.node) show(c.node); else if (c.type) { pick = { type: c.type }; focus(); chrome(); } else if (c.tie) show(c.link.from); else { pick = { type: c.link.type }; showLink(c.link); } }
+  else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.flow) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
+}));
+const compareNow = () => update({ comparing: !compare, place: {} }), playNow = () => update({ playing: !playing });
+if (given.controls) { $('changes').onclick = compareNow; $('play').onclick = playNow; }
+if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { // only while the focus is in here
+  if (e.key === 'Escape' && up()) { e.preventDefault(); e.stopPropagation(); }
+  if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playNow(); }
+}));
+
+const zoomAt = (f, x, y) => { const k = Math.max(.25, Math.min(3, cam.k * f)); f = k / cam.k; cam = { k, x: x - (x - cam.x) * f, y: y - (y - cam.y) * f }; dirty = moved = true; };
+$('in').onclick = () => zoomAt(1.3, stage.clientWidth / 2, stage.clientHeight / 2); $('out').onclick = () => zoomAt(1 / 1.3, stage.clientWidth / 2, stage.clientHeight / 2); $('fit').onclick = fit;
+// On a page that scrolls, the wheel and a one-finger drag up or down stay the page's until someone clicks into the drawing.
+stage.classList.toggle('shares', given.scroll === 'page'); if (given.keys || given.scroll === 'page') stage.tabIndex = 0;
+stage.addEventListener('wheel', e => { if (given.scroll === 'page' && !main.activeElement && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); if (e.ctrlKey || e.metaKey || !e.deltaX && Math.abs(e.deltaY) >= 40) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX - r.left, e.clientY - r.top); else { cam.x -= e.deltaX; cam.y -= e.deltaY; dirty = moved = true; } }, { passive: false });
+const fingers = new Map(); let dragged = 0, target = null;
+stage.addEventListener('pointerdown', e => { if (move) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { dragged = 0; target = e.target; } stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('pointermove', e => {
+  const p = fingers.get(e.pointerId); if (!p) return; const q = [e.clientX, e.clientY], r = stage.getBoundingClientRect();
+  if (fingers.size === 2) { const o = [...fingers].find(f => f[0] !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, b = Math.hypot(q[0] - o[0], q[1] - o[1]); zoomAt(b / a, (q[0] + o[0]) / 2 - r.left, (q[1] + o[1]) / 2 - r.top); dragged = 99; }
+  else { dragged += Math.hypot(q[0] - p[0], q[1] - p[1]); if (dragged > 5) { stage.classList.add('pan'); cam.x += q[0] - p[0]; cam.y += q[1] - p[1]; dirty = moved = true; } }
+  fingers.set(e.pointerId, q);
+});
+const lift = e => { const was = fingers.delete(e.pointerId); stage.classList.remove('pan'); if (was && e.type === 'pointerup' && dragged <= 5 && target) tap(target); if (!fingers.size) target = null; };
+stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel', lift);
+function tap(t) {
+  const y = t.closest('[data-type]'), n = t.closest('[data-node]'), s = t.closest('[data-slab]'), l = t.closest('[data-lane]');
+  if (y) pick = { type: y.dataset.type };
+  else if (n && node(n.dataset.node).holds && node(n.dataset.node).kind !== 'sample') pick = { type: node(n.dataset.node).holds };
+  else if (n) { const x = node(n.dataset.node); if (x.children.length) return enter(x.name); if (pick.node === x.name) pick = {}; else if (scene.items.get(x.name)?.ext) return show2(x.name); else pick = { node: x.name }; }
+  else if (l) { const [r, i] = l.dataset.lane.split('.'), lane = scene.roads[r].lanes[i]; pick = lane.types.length ? { type: lane.types[0] } : { node: lane.fwd ? scene.roads[r].a : scene.roads[r].b }; }
+  else if (s && s.dataset.slab !== view.at && !view.flow) return enter(s.dataset.slab);
+  else pick = {};
+  focus(); chrome();
+}
+function show2(name) { go({ at: node(name).parent }, -1, null); pick = { node: name }; focus(); chrome(); }
+const ro = win.ResizeObserver && new win.ResizeObserver(() => { if (scene && !gone) { settle(); fit(); } }); if (ro) ro.observe(stage);
+
+dress(); given.documents = [...given.documents]; rebuild(); if (options.place && Object.values(options.place).some(Boolean)) { goTo(options.place); settle(); } clock = win.requestAnimationFrame(frame);
+return { update, up: () => !gone && up(), fit: () => { if (!gone) fit(); }, destroy, get state() { return state(); }, get model() { return plain; } };
+}

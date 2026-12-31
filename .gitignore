@@ -1,5 +1,3 @@
 node_modules/
 dist/
-js/systems.js
-__pycache__/
 .DS_Store

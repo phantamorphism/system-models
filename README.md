@@ -23,32 +23,75 @@ Draws a system as small 3D models with typed messages moving between them, from 
       Editor -> Note keeper: SaveNote
       Note keeper -> Notes: Note
 
-## Run it
+## See it
 
-    python3 build.py        # writes dist/index.html, the whole page in one file
+    npm run build           # needs Node 20.19 or later, and nothing installed
 
-Open `dist/index.html` in a browser. There is nothing to install and no server.
+Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in one file: the examples, an editor and your own documents. There is no server.
+
+## Put it in a page
+
+    import { mount } from 'system-models';
+    import chat, { documents } from 'system-models-examples/chat';
+
+    const model = mount(document.getElementById('here'), {
+      text: chat.text,
+      before: chat.before,          // optional: how it read before, so that the reader can see what changed
+      documents,                    // optional: the libraries and systems that the text names
+      theme: 'auto',                // or 'light', 'dark'
+      onProblems: list => {},       // after each reading: [{ line, message }], empty when all is well
+      onChange: state => {},        // the reader moved, picked, paused or compared, or the text changed
+      onOpen: name => {}            // the reader wants another document. Without it, none is offered
+    });
+
+    model.update({ text: next });   // any of the above, at any time, and `comparing`, `playing`, `place`
+    model.state;                    // { at, flow, node, type, comparing, playing, differs, problems, notices }
+    model.destroy();                // the element is as it was
+
+- The element decides the size. Without a height it is 340 pixels high.
+- Any number can stand on one page. Each lives in a shadow root and keeps its own state, so styles, ids and keys never meet the page's or each other's. Nothing is hung on the window or the document, and nothing is stored.
+- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out Pause and What changed. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
+- `scroll: 'page'` lets the mouse wheel and a finger scroll the page until someone clicks into the drawing. `scroll: 'drawing'` always gives them to the drawing.
+- It loads nothing. It uses the fonts Schibsted Grotesk and JetBrains Mono if the page has them, and the reader's own system fonts if not. A page with a content security policy has to allow inline styles.
+
+`packages/library/types/index.d.ts` describes all of it. The build writes three files to `packages/library/dist/`:
+
+| File | For |
+|---|---|
+| `system-models.js` | an import, in a page or with a bundler |
+| `system-models.global.js` | one plain script with nothing to load, for a sandboxed frame. It adds one name, `SystemModels` |
+| `parse.js` | a server or a worker: only the reading and the checks |
+
+`packages/examples/dist/two-models.html` shows two models on one page.
+
+## Check a text without a browser
+
+    import { check, parse, compare } from 'system-models/parse';
+
+    check(text, { documents });     // { name, kind, problems: [{ line, message }], notices: [{ message, at }] }
+
+A text that is wrong or half written never throws.
+
+## What is where
+
+| Path | What it is |
+|---|---|
+| `packages/library/` | `system-models`: the parser, the layout, the drawing, the simulation, and `mount` |
+| `packages/viewer/` | the viewer: a page of its own that uses the library as any other page would |
+| `packages/examples/` | `system-models-examples`: the example systems in `systems/`, the platform libraries in `libraries/`, each built as a module of its own |
+| `FORMAT.md` | the whole language, written so that an agent can use it |
+| `tools/look.cjs` | checks one description and draws every level of it as PNG |
+| `tools/icons.cjs` | turns SVG icons into lines of a description |
+| `tools/read-code.cjs` | reads a TypeScript project and prints its modules, interfaces and dependencies |
+| `tools/bundle.mjs` | joins the modules into single files for the builds |
+
+`systems/NAME.before.txt` and `NAME.after.txt` are the two sides of a change. To add a system, put its text there and its name in `packages/examples/catalog.json`. A new target is a new folder in `packages/`, added to `workspaces` in `package.json`.
 
 ## Test it
 
     npm ci
     npm test                # builds, then runs every test
 
-## What is where
-
-| Path | What it is |
-|---|---|
-| `FORMAT.md` | the whole language, written so that an agent can use it |
-| `systems/` | the example systems and the platform libraries. `NAME.before.txt` and `NAME.after.txt` are the two sides of a change |
-| `js/` | the parser, the layout, the drawing, the simulation and the page |
-| `tools/look.cjs` | checks one description and draws every level of it as PNG |
-| `tools/icons.cjs` | turns SVG icons into lines of a description |
-| `tools/read-code.cjs` | reads a TypeScript project and prints its modules, interfaces and dependencies |
-| `licenses/` | licence texts for the icons and code that others made |
-| `ICONS.md` | where the icons come from and on what terms |
-
-To add a system, put its text in `systems/` and its name in the list in `build.py`.
-
 ## Licence
 
-MIT, see `LICENSE`. That covers this project's own code and texts, not the icons and code that others made: those keep their owners' terms, listed in `ICONS.md`.
+MIT, see `LICENSE`. That covers this project's own code and texts, not the icons and code that others made: those keep their owners' terms, listed in `packages/examples/ICONS.md`. The library holds none of them. Each example module that does starts with their terms, and so does any page built from it.
