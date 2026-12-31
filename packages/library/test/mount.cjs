@@ -50,6 +50,14 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   ok(p.frames() === 0 && p.seen.observers === 0 && w.document.documentElement.outerHTML === empty, 'after clean-up nothing runs and the page is as it was');
   const again = mount($('#a'), { text: text('new') }); w.tick(2); ok(parts(p.inside($('#a'))).length > 1, 'the same element can be used again'); again.destroy();
 }
+{ // lighting up
+  const p = world(), { w, $ } = p, later = []; w.setTimeout = f => later.push(f); w.clearTimeout = () => {};
+  const m = mount($('#a'), { text: 'system Mine\nserver One\n  process Two\n    actor Deep\nserver Three\n' }), r = p.inside($('#a')), lit = () => [...r.querySelectorAll('.lit')].map(e => e.parentElement.dataset.node).join(); w.tick(3);
+  m.light(['Three', 'Nobody'], '#c05'); ok(lit() === 'Three' && find(r, 'Three').style.getPropertyValue('--lit') === '#c05', 'a part lights up by its name, in the colour asked for, and a name that isn\'t there does nothing', lit());
+  m.light(['Deep']); ok(lit() === 'Two', 'one that is out of sight lights up what holds it, and the last ones go dark', lit());
+  m.light(['One']); ok(!lit() && r.querySelector('[data-lit]').dataset.slab === 'One', 'a part that stands open lights up its floor');
+  later.at(-1)(); ok(!lit() && !r.querySelector('[data-lit]'), 'after a moment it is over'); m.destroy(); m.light(['One']);
+}
 { // two at once
   const p = world(), { w, $ } = p, a = mount($('#a'), { text: text('new') }), b = mount($('#b'), { text: text('greenhouse'), theme: 'dark', panel: false }), A = p.inside($('#a')), B = p.inside($('#b'));
   w.tick(20); const before = B.querySelector('#crumbs').innerHTML;

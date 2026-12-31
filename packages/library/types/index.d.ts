@@ -62,6 +62,8 @@ export interface MountedModel {
   up(): boolean;
   /** Fits the level into the space there is. */
   fit(): void;
+  /** Lights up parts for a moment, by name, such as what somebody else has just changed. A part that is out of sight lights up whatever holds it. `color` is any CSS colour. */
+  light(names: Iterable<string>, color?: string): void;
   /** Takes everything away again. The element is left as it was. */
   destroy(): void;
   readonly state: MountState;

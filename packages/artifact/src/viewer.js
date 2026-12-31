@@ -5,7 +5,6 @@ import { mount } from 'system-models';
 import { block, read, said } from './lines.js';
 import { change, replace } from './edits.js';
 
-const LIT = 2600;
 const css = `
 .strip{display:flex;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line);flex:none}.strip span{flex:1}
 .strip button{font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:7px;min-height:32px;padding:0 12px;cursor:pointer}.strip button[aria-pressed=true]{background:var(--panel)}
@@ -15,14 +14,11 @@ const css = `
 .text textarea{flex:1;resize:none;border:0;outline:0;padding:14px;font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--ink);background:var(--bg);white-space:pre;overflow:auto;tab-size:2}
 .text p{margin:0;padding:8px 14px;font-size:14px;background:var(--panel);display:flex;gap:10px;align-items:center;justify-content:space-between}
 @media(max-width:760px){.halves{flex-direction:column}.text{flex:0 0 45%;border-inline-end:0;border-bottom:1px solid var(--line)}}`;
-// Into the drawing's own shadow root: a glow on the ground under whatever somebody has just changed.
-const GLOW = `.lit{fill:var(--who);animation:lit ${LIT}ms ease-out forwards;pointer-events:none}.slab[data-lit] polygon{stroke:var(--who);stroke-width:3}@keyframes lit{0%,35%{opacity:.75}to{opacity:0}}@media(prefers-reduced-motion:reduce){.lit{animation-timing-function:step-end}}`;
-
 const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
 const textOf = data => data.lines.map(l => l[1]).join('\n') + data.end;
 
 artifact.viewer((element, now) => {
-  let text = textOf(now.data), tree = read(text), timer = 0;
+  let text = textOf(now.data), tree = read(text);
   const wrong = el('button', { type: 'button', className: 'wrong', hidden: true }), open = el('button', { type: 'button', textContent: 'Text' });
   const area = el('textarea', { spellcheck: false, ariaLabel: 'The description', wrap: 'off' }), said_ = el('span'), theirs = el('button', { type: 'button', textContent: 'Drop mine' }), note = el('p', { hidden: true }, said_, theirs);
   const half = el('div', { className: 'text', hidden: true }, area, note), drawing = el('div', { className: 'drawing' });
@@ -36,7 +32,6 @@ artifact.viewer((element, now) => {
     onProblems(list) { problems = list; wrong.hidden = !list.length; wrong.textContent = list.length === 1 ? `Line ${list[0].line}: ${list[0].message}` : `${list.length} lines can't be read, the first is line ${list[0]?.line}`; },
     onChange(s) { state = s; if (model) tell(); },
   });
-  const root = drawing.querySelector('.system-model').shadowRoot; root.append(el('style', { textContent: GLOW }));
 
   /** The line where something is described. */
   const lineOf = ({ node, at, type, flow }) => {
@@ -62,18 +57,7 @@ artifact.viewer((element, now) => {
     if (word === 'shape') return [...m.nodes.values()].filter(n => n.kind === name).map(n => n.name);
     return [];
   };
-  const quiet = () => { clearTimeout(timer); root.querySelectorAll('.lit').forEach(e => e.remove()); root.querySelectorAll('[data-lit]').forEach(e => e.removeAttribute('data-lit')); };
-  function light({ ids, color }) {
-    quiet(); const layers = root.querySelector('#layers'), here = layers && layers.lastElementChild; if (!here) return;
-    const set = new Set(ids), lit = new Set(), on = new Map([...here.querySelectorAll('[data-node],[data-slab]')].map(e => [e.dataset.node ?? e.dataset.slab, e]));
-    now.data.lines.forEach(([id], i) => { if (set.has(id)) for (const name of about(tree.items[i])) for (let n = name; n; n = model.model.nodes.get(n)?.parent) if (on.has(n)) { lit.add(on.get(n)); break; } }); // what is out of sight shows on whatever holds it
-    for (const e of lit) {
-      e.style.setProperty('--who', color);
-      if (e.dataset.slab !== undefined) { e.dataset.lit = ''; continue; }
-      const ring = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse'); for (const [k, v] of [['class', 'lit'], ['rx', 62], ['ry', 36]]) ring.setAttribute(k, v); e.prepend(ring);
-    }
-    timer = setTimeout(quiet, LIT);
-  }
+  const light = ({ ids, color }) => { const set = new Set(ids); model.light(now.data.lines.flatMap(([id], i) => set.has(id) ? about(tree.items[i]) : []), color); };
 
   // ---- The text beside it. What somebody types goes to the server as one small replacement, once they pause ----
   let base = text, sending = null, late = null, pause = 0; // base: the text that what is in the field was made from
@@ -110,6 +94,6 @@ artifact.viewer((element, now) => {
       if (to !== text) { text = to; tree = read(text); model.update({ text, theme: now.theme }); tell(); if (sending !== null) late = text; else take(text, base); } else model.update({ theme: now.theme });
       allow(); if (now.changed) light(now.changed);
     },
-    end() { clearTimeout(pause); quiet(); model.destroy(); },
+    end() { clearTimeout(pause); model.destroy(); },
   };
 });

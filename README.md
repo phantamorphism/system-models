@@ -45,6 +45,7 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
     });
 
     model.update({ text: next });   // any of the above, at any time, and `comparing`, `playing`, `place`
+    model.light(['Note keeper'], '#c05');  // for a moment, such as what somebody else has just changed
     model.state;                    // { at, flow, node, type, comparing, playing, differs, problems, notices }
     model.destroy();                // the element is as it was
 
