@@ -69,22 +69,20 @@ export async function run({ client, base, dir }) {
   const reader = await open({ id: 'leo', name: 'Leo' }, 'photos', 'view'); await until(() => reader.$('textarea'), 'the viewer'); ok(reader.$('textarea').readOnly, 'somebody who may only look can\'t type');
 
   // ---- What a draft would change, beside main ----
-  if ((await client.types()).find(t => t.name === 'systemmodel').compares) {
-    await good(a, 'artifact_read', { artifact: 'photos' }); await good(a, 'artifact_fork', { artifact: 'photos', draft: 'lean' });
-    await good(a, 'artifact_systemmodel_edit', { artifact: 'photos@lean', edits: [
-      { old: '  bucket Thumbnails\n', new: '' }, { old: 'database Postgres\n', new: 'server Archive\ndatabase Postgres\n' }, { old: '  topic Photo events\n', new: '  topic Photo events\n    keeps: 7 days\n' }] });
-    await good(b, 'artifact_read', { artifact: 'photos' }); await good(b, 'artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Since\ndatabase Postgres\n')); // main goes on without the draft
-    const d = await open(mia, 'photos@lean'), marks = s => [...d.root().querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join(), button = () => [...d.page.window.document.querySelectorAll('button')].find(b => b.textContent === 'What changed');
-    await until(() => d.root()?.querySelector('[data-node="Archive"]') && button(), 'the draft'); ok(!marks('added') && !d.root().querySelector('[data-node="Since"]'), 'a draft is drawn as it is');
-    d.window.document.querySelector('textarea').value += '# not sent yet\n'; button().click();
-    await until(() => marks('removed'), 'the comparison'); ok(marks('added') === 'Archive' && marks('removed') === 'Thumbnails' && marks('changed') === 'Photo events', 'What changed marks what the draft adds, takes away and alters', ['added', 'removed', 'changed'].map(marks));
-    ok(d.root().querySelector('[data-node="Since"]') && !marks('removed').includes('Since') && !marks('added').includes('Since'), 'and what main has got since is not taken for a change of the draft');
-    ok(d.$('textarea').readOnly && d.$('textarea').value.includes('server Since') && !d.$('textarea').value.includes('not sent'), 'the text is what a merge would give');
-    await good(b, 'artifact_systemmodel_edit', edit('photos', 'server Since\n', 'server Since\n  copies: 2\n')); await until(() => d.$('textarea').value.includes('  copies: 2'), 'a change to main'); ok(marks('added') === 'Archive', 'a change to main while they compare arrives');
-    await good(a, 'artifact_systemmodel_edit', edit('photos@lean', 'server Archive\n', 'server Archive\nserver Vault\n')); await until(() => marks('added') === 'Archive,Vault', 'a change to the draft'); ok(true, 'and one to the draft');
-    button().click(); await until(() => !marks('removed') && !d.root().querySelector('[data-node="Since"]'), 'the draft alone'); ok(d.$('textarea').value.includes('server Vault') && d.$('textarea').value.includes('# not sent yet') && !d.$('textarea').readOnly, 'afterwards the draft is back, with what was typed and not sent');
-    ok(!d.browser.blocked.length && !d.browser.errors.length, 'with nothing blocked and no errors', [d.browser.blocked, d.browser.errors]); d.browser.close();
-  } else console.log('-- not checked: comparing a draft with main. This version of artifacts can\'t do it yet');
+  await good(a, 'artifact_read', { artifact: 'photos' }); await good(a, 'artifact_fork', { artifact: 'photos', draft: 'lean' });
+  await good(a, 'artifact_systemmodel_edit', { artifact: 'photos@lean', edits: [
+    { old: '  bucket Thumbnails\n', new: '' }, { old: 'database Postgres\n', new: 'server Archive\ndatabase Postgres\n' }, { old: '  topic Photo events\n', new: '  topic Photo events\n    keeps: 7 days\n' }] });
+  await good(b, 'artifact_read', { artifact: 'photos' }); await good(b, 'artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Since\ndatabase Postgres\n')); // main goes on without the draft
+  const d = await open(mia, 'photos@lean'), marks = s => [...d.root().querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join(), button = () => [...d.page.window.document.querySelectorAll('button')].find(b => b.textContent === 'What changed');
+  await until(() => d.root()?.querySelector('[data-node="Archive"]') && button(), 'the draft'); ok(!marks('added') && !d.root().querySelector('[data-node="Since"]'), 'a draft is drawn as it is');
+  d.window.document.querySelector('textarea').value += '# not sent yet\n'; button().click();
+  await until(() => marks('removed'), 'the comparison'); ok(marks('added') === 'Archive' && marks('removed') === 'Thumbnails' && marks('changed') === 'Photo events', 'What changed marks what the draft adds, takes away and alters', ['added', 'removed', 'changed'].map(marks));
+  ok(d.root().querySelector('[data-node="Since"]') && !marks('removed').includes('Since') && !marks('added').includes('Since'), 'and what main has got since is not taken for a change of the draft');
+  ok(d.$('textarea').readOnly && d.$('textarea').value.includes('server Since') && !d.$('textarea').value.includes('not sent'), 'the text is what a merge would give');
+  await good(b, 'artifact_systemmodel_edit', edit('photos', 'server Since\n', 'server Since\n  copies: 2\n')); await until(() => d.$('textarea').value.includes('  copies: 2'), 'a change to main'); ok(marks('added') === 'Archive', 'a change to main while they compare arrives');
+  await good(a, 'artifact_systemmodel_edit', edit('photos@lean', 'server Archive\n', 'server Archive\nserver Vault\n')); await until(() => marks('added') === 'Archive,Vault', 'a change to the draft'); ok(true, 'and one to the draft');
+  button().click(); await until(() => !marks('removed') && !d.root().querySelector('[data-node="Since"]'), 'the draft alone'); ok(d.$('textarea').value.includes('server Vault') && d.$('textarea').value.includes('# not sent yet') && !d.$('textarea').readOnly, 'afterwards the draft is back, with what was typed and not sent');
+  ok(!d.browser.blocked.length && !d.browser.errors.length, 'with nothing blocked and no errors', [d.browser.blocked, d.browser.errors]); d.browser.close();
 
   const { html } = await client.content('photos'); ok(html.includes('bucket Thumbnails') && !html.includes('<script'), 'and there is a plain view');
   m.browser.close(); reader.browser.close();
