@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const COMMIT = '1991e93922ac6d755be71c7052b0c5f2484d3f24', FROM = 'https://github.com/phantamorphism/artifacts.git';
+export const COMMIT = 'ff756af15c5999504732bc384e88f5dfb2d07853', FROM = 'https://github.com/phantamorphism/artifacts.git';
 const here = fileURLToPath(new URL('..', import.meta.url)), windows = process.platform === 'win32';
 
 export function artifacts() {

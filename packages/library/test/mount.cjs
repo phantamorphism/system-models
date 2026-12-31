@@ -58,6 +58,11 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   m.light(['One']); ok(!lit() && r.querySelector('[data-lit]').dataset.slab === 'One', 'a part that stands open lights up its floor');
   later.at(-1)(); ok(!lit() && !r.querySelector('[data-lit]'), 'after a moment it is over'); m.destroy(); m.light(['One']);
 }
+{ // a host that compares by itself
+  const p = world(), { w, $ } = p, m = mount($('#a'), { text: 'system Mine\nserver One\n', before: 'system Mine\nserver Two\n', controls: 'play' }), r = p.inside($('#a')); w.tick(2);
+  ok(!r.querySelector('#changes') && r.querySelector('#play'), 'a host with a button of its own leaves out What changed and keeps Pause');
+  m.update({ comparing: true }); ok(m.state.comparing && parts(r).includes('Two'), 'and compares by itself'); r.querySelector('#play').click(); ok(!m.state.playing, 'while Pause works'); m.destroy();
+}
 { // two at once
   const p = world(), { w, $ } = p, a = mount($('#a'), { text: text('new') }), b = mount($('#b'), { text: text('greenhouse'), theme: 'dark', panel: false }), A = p.inside($('#a')), B = p.inside($('#b'));
   w.tick(20); const before = B.querySelector('#crumbs').innerHTML;

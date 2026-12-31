@@ -43,6 +43,8 @@ The guide that agents get is `src/guide.md`, then `FORMAT.md`, then the words of
 
 The library's drawing, in the document's own frame. Level, zoom and theme stay as they are when somebody changes the document. What was changed lights up in that person's colour, or whatever holds it when it is out of sight. The part, type or flow that is picked is what an agent beside the document hears of. **Text** opens the description next to the drawing. Whoever may edit can type in it, and each pause sends the lines that changed.
 
+In a draft, **What changed** shows what merging it would do to main: new parts dark, removed ones as outlines, and a list of all of it. In an earlier version it shows what has happened since. This needs artifacts from commit `ff756af` on. With an older one there is no button.
+
 ## How it is stored
 
 One node for each line, inside the node of the line it is indented under. So history, drafts and merges go by line, and a block moves with everything in it. Empty lines belong to the line below them. Indentation is only noted where it isn't the usual two spaces. Line breaks become `\n`; otherwise the text comes back byte for byte.
@@ -50,7 +52,6 @@ One node for each line, inside the node of the line it is indented under. So his
 - **The same line changed on both sides of a merge** is a conflict, also when different words changed. In artifacts a node that holds others can't have text, only attributes, and those aren't blended.
 - **A search** shows a line with everything inside it, so a word deep in a block comes back more than once.
 - **`from:`** finds nothing here yet: a description can `use` the libraries that come with it, but not name another document.
-- **A draft beside main** isn't there yet. The drawing can already compare two texts. Artifacts gives a viewer one of the two at a time.
 
 ## Files
 

@@ -12,7 +12,7 @@ const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream
 const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
   <svg id="stage" role="application" aria-label="The system, drawn"></svg>
   <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
-  <div id="tools"><button id="changes" aria-pressed="false">What changed</button><button id="play">Pause</button></div>` : ''}
+  <div id="tools">${tools === 'play' ? '' : '<button id="changes" aria-pressed="false">What changed</button>'}<button id="play">Pause</button></div>` : ''}
   <div id="key">${KEY.map(([k, s, t]) => `<span data-k="${k}"><svg viewBox="0 0 34 10">${s}</svg>${t}</span>`).join('')}</div>
   <div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
 </div>`;
@@ -261,7 +261,7 @@ function chrome() {
   if (p) p.scrollTop = 0;
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
   $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : '');
-  if (given.controls) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); $('play').textContent = playing ? 'Pause' : 'Play'; }
+  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('play').textContent = playing ? 'Pause' : 'Play'; }
   const kinds = new Set(scene.roads.flatMap(r => r.lanes.map(l => l.kind))); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
   live(); if (given.onChange) given.onChange(state());
 }
@@ -323,7 +323,7 @@ roots.forEach(r => r.addEventListener('click', e => {
   else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.flow) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
 }));
 const compareNow = () => update({ comparing: !compare, place: {} }), playNow = () => update({ playing: !playing });
-if (given.controls) { $('changes').onclick = compareNow; $('play').onclick = playNow; }
+if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; }
 if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { // only while the focus is in here
   if (e.key === 'Escape' && up()) { e.preventDefault(); e.stopPropagation(); }
   if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playNow(); }

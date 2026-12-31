@@ -51,7 +51,7 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 - The element decides the size. Without a height it is 340 pixels high.
 - Any number can stand on one page. Each lives in a shadow root and keeps its own state, so styles, ids and keys never meet the page's or each other's. Nothing is hung on the window or the document, and nothing is stored.
-- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out Pause and What changed. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
+- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out Pause and What changed, and `controls: 'play'` only What changed, for a host with a button of its own. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
 - `scroll: 'page'` lets the mouse wheel and a finger scroll the page until someone clicks into the drawing. `scroll: 'drawing'` always gives them to the drawing.
 - It loads nothing. It uses the fonts Schibsted Grotesk and JetBrains Mono if the page has them, and the reader's own system fonts if not. A page with a content security policy has to allow inline styles.
 
