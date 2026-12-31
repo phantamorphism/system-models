@@ -38,7 +38,10 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
 // Stopping npm doesn't reach this process when there is a shell between the two. So when either is gone, this one ends too.
 if (process.env.npm_lifecycle_event) {
   const above = [process.ppid];
-  if (process.platform !== 'win32') { const [, npm, name] = /^\s*(\d+)\s+(.*)/.exec(execFileSync('ps', ['-o', 'ppid=,comm=', '-p', String(process.ppid)], { encoding: 'utf8' })) ?? []; if (/(^|[/-])(ba|da|z)?sh\s*$/.test(name)) above.push(Number(npm)); }
+  try {
+    const [, npm, name] = /^\s*(\d+)\s+(.*)/.exec(execFileSync('ps', ['-o', 'ppid=,comm=', '-p', String(process.ppid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    if (/(^|[/-])(ba|da|z)?sh\s*$/.test(name)) above.push(Number(npm));
+  } catch { /* no ps here, such as on Windows */ }
   const there = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
   setInterval(() => { if (!above.every(there)) stop(0); }, 1000).unref();
 }
