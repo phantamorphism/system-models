@@ -3,7 +3,8 @@
 //   icon blocks        hold those marks in a document, one to a line
 //   carved             the icon becomes clay: cut out, given depth, stood up or laid flat
 //   as published       the icon is left exactly as its owner drew it, on a card that stands on our solid
-window.SV = window.SV || {};
+import { SV } from './sv.js';
+import './forms.js';
 {
 const { P, iso } = SV, { f, onL, onT } = iso;
 const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];

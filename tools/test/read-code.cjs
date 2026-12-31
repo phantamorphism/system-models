@@ -1,6 +1,6 @@
 // Checks tools/read-code.cjs on a few made-up source files. Needs TYPESCRIPT and RESVG, or both packages installed.
 const fs = require('fs'), os = require('os'), path = require('path');
-const { readCode } = require('../tools/read-code.cjs'), SV = require('./still.cjs').load();
+const { readCode } = require('../read-code.cjs'), SV = require('../still.cjs').load();
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : x); process.exitCode = 1; throw new Error(s); } console.log('ok', s); };
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'read-code-'));
 const put = (name, files) => { const d = path.join(root, name); for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); } return d; };

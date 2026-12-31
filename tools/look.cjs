@@ -1,8 +1,8 @@
-// Checks one document and draws it: node tools/look.cjs systems/chat.after.txt /tmp/out [light|dark] [--flow "Buy"] [--before systems/chat.before.txt]
-// Other documents are read from systems/ as they stand, so nothing needs building.
-const fs = require('fs'), path = require('path'), T = require('../test/still.cjs'), SV = T.load();
+// Checks one document and draws it: node tools/look.cjs packages/examples/systems/chat.after.txt /tmp/out [light|dark] [--flow "Buy"] [--before packages/examples/systems/chat.before.txt]
+// Other documents are read from packages/examples as they stand, so nothing needs building.
+const fs = require('fs'), path = require('path'), T = require('./still.cjs'), SV = T.load();
 const a = process.argv.slice(2), opt = k => { const i = a.indexOf('--' + k); return i < 0 ? null : a.splice(i, 2)[1]; }, flow = opt('flow'), was = opt('before'), [file, dir = '/tmp/look', theme = 'light'] = a;
-const all = new Map(), S = path.join(__dirname, '../systems'); for (const f of fs.readdirSync(S)) if (/\.txt$/.test(f) && !/\.before\.txt$/.test(f)) { const text = fs.readFileSync(path.join(S, f), 'utf8'), n = SV.docName(text); all.set(n.name, { kind: n.kind, text }); }
+const all = new Map(require('../packages/examples/read.js').shelf());
 const text = fs.readFileSync(file, 'utf8'); { const n = SV.docName(text); all.set(n.name, { kind: n.kind, text }); }
 const m = was ? SV.diff(fs.readFileSync(was, 'utf8'), text, all, all) : SV.parse(text, { docs: all });
 console.log(m.errors.length ? 'TO FIX\n' + m.errors.map(e => `  line ${e.line}: ${e.msg}`).join('\n') : 'reads cleanly'); if (m.notices.length) console.log('WORTH A LOOK\n' + m.notices.map(n => '  ' + n.msg).join('\n'));

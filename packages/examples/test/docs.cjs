@@ -1,5 +1,5 @@
 // Checks how documents refer to each other: libraries, systems inside systems, circles, clashes and changes.
-const SV = require('./still.cjs').load();
+const SV = require('../../../tools/still.cjs').load();
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
 const book = (over = {}, side = 'text') => {
   const all = new Map(SV.systems.map(d => [SV.docName(d[side]).name, { kind: SV.docName(d[side]).kind, text: d[side] }]));

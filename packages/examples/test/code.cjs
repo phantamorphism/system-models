@@ -1,5 +1,5 @@
 // Checks the level of code, and shapes that borrow what they do from another.
-const SV = require('./still.cjs').load();
+const SV = require('../../../tools/still.cjs').load();
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
 const book = side => new Map(SV.systems.map(d => [SV.docName(d[side]).name, { kind: SV.docName(d[side]).kind, text: d[side] }]));
 const parse = t => SV.parse(t, { docs: book('text') }), errs = t => parse(t).errors.map(e => e.msg);

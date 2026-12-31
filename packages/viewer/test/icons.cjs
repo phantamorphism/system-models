@@ -1,5 +1,5 @@
 // Checks reading SVG files, carving them, and adding one on the page.
-const SV = require('./still.cjs').load(), { boot } = require('./walk.cjs');
+const SV = require('../../../tools/still.cjs').load(), { boot } = require('./walk.cjs');
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x).slice(0, 600)); process.exit(1); } console.log('ok', s); };
 let r = SV.readSvg('<svg viewBox="0 0 10 10"><style>.a{fill:#f00}</style><g transform="translate(5 0) scale(.5)"><rect class="a" width="10" height="10"/></g><circle cx="5" cy="5" r="2" fill="none" stroke="#00f" stroke-width="1"/></svg>');
 ok(r.marks.length === 2 && r.marks[0].d === 'M50 0L100 0L100 50L50 50Z' && r.marks[0].fill === '#ff0000', 'transforms and style rules are applied', r);

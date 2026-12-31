@@ -1,6 +1,6 @@
 // Runs the flows. It knows nothing of levels: the same Photo 12 is on its way whichever level you look at.
 // It also acts out what parts are like: things fail, are tried again, turn up twice, wait in line or are read too early.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.Sim = class {
   constructor(m) {
     this.m = m; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};

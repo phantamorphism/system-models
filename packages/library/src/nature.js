@@ -7,7 +7,7 @@
 //   called by: cfworker          who can reach it (written by: only who can change it).   calls: lambda, sqs   who it can reach
 //   limit: 128 KB a message      worth knowing. Any number of these
 //   is: Queue                    the contract it comes with
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.NATURE = /^(delivers|keeps|retries|works|lag|limit|repeat|called by|written by|calls)\s*:\s*(.+)$/;
 SV.PARTLY = /^(fails|dead letters|copies)\s*:\s*(.+)$/; // only a part can say these
 SV.natureLine = (o, k, v, onPart) => { // returns an error, or nothing

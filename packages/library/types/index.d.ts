@@ -1,0 +1,78 @@
+import type { Documents, Notice, Problem, SystemModel } from './parse.js';
+export * from './parse.js';
+
+/** Where the reader is. Give one of them. An empty place is the top. */
+export interface Place {
+  /** Inside this part. */
+  at?: string | null;
+  /** Following this flow. */
+  flow?: string | null;
+  /** With this part picked, on the level where it stands. */
+  node?: string | null;
+  /** With this type picked. */
+  type?: string | null;
+}
+export interface MountState {
+  at: string | null;
+  flow: string | null;
+  node: string | null;
+  type: string | null;
+  comparing: boolean;
+  playing: boolean;
+  /** Whether there is anything to compare: in this text, or in a document it is built on. */
+  differs: boolean;
+  problems: Problem[];
+  notices: Notice[];
+}
+/** What can be set at any time. */
+export interface MountChanges {
+  text?: string;
+  /** How the text read before. With it, the reader can see what changed. `null` takes it away. */
+  before?: string | null;
+  /** The libraries and systems the text may name. */
+  documents?: Documents;
+  /** Shows the change rather than the system as it is now. */
+  comparing?: boolean;
+  playing?: boolean;
+  /** `auto` follows the reader's system. */
+  theme?: 'auto' | 'light' | 'dark';
+  place?: Place;
+  /** After anything the reader or the host does: moving, picking, pausing, a new text. */
+  onChange?: ((state: MountState) => void) | null;
+  /** After each reading of the text, with an empty list when all is well. */
+  onProblems?: ((problems: Problem[]) => void) | null;
+  /** When the reader wants another document. Without it, documents are named but can't be opened. */
+  onOpen?: ((name: string) => void) | null;
+}
+export interface MountOptions extends MountChanges {
+  text: string;
+  /** The details beside the drawing: `true` puts them in the same element, an element puts them there, `false` leaves them out. Default `true`. */
+  panel?: boolean | Element;
+  /** Buttons for Pause and What changed, in the drawing. Default `true`. */
+  controls?: boolean;
+  /** Escape goes up a level and space pauses, while the focus is inside. Default `true`. */
+  keys?: boolean;
+  /** Who gets the mouse wheel and a one-finger drag up or down: the page until someone clicks into the drawing, or always the drawing. Default `page`. */
+  scroll?: 'page' | 'drawing';
+}
+export interface MountedModel {
+  /** Changes any of these while it runs. The reader stays on their level, with the zoom they chose, as long as that level is still there. */
+  update(changes: MountChanges): void;
+  /** One step back: what is picked, then the flow, then the level. `false` at the top. */
+  up(): boolean;
+  /** Fits the level into the space there is. */
+  fit(): void;
+  /** Takes everything away again. The element is left as it was. */
+  destroy(): void;
+  readonly state: MountState;
+  /** The text as it was last read. */
+  readonly model: SystemModel;
+}
+/** Draws a description inside an element. The element decides the size: without a height it is 340 pixels high. */
+export function mount(element: Element, options: MountOptions): MountedModel;
+
+/** One kind of part, as an `<svg>`. Needs `defs` in an `<svg>` of the page, and drawing.css. */
+export function picture(kind: string): string;
+/** The shapes, icons and looks that a description defines itself. */
+export function pictures(model: SystemModel): { name: string; svg: string }[];
+export const defs: string;

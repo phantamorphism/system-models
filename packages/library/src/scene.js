@@ -1,5 +1,5 @@
 // One level of one system, laid out on the ground. Nothing in the description says where anything goes.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.G = 14;
 {
 const G = SV.G, snap = v => Math.round(v / G) * G;
@@ -166,7 +166,7 @@ SV.scene = function (m, view, showGone = true) {
 };
 
 SV.DEFS = `<defs>${[['b', 'c'], ['n', 'n']].map(([p, v]) => `<linearGradient id="${p === 'b' ? 'gb' : 'nb'}"><stop offset="0" style="stop-color:var(--${v}1)"/><stop offset=".45" style="stop-color:var(--${v}2)"/><stop offset="1" style="stop-color:var(--${v}3)"/></linearGradient><radialGradient id="${p === 'b' ? 'gs' : 'ns'}" cx=".35" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--${v}1)"/><stop offset=".55" style="stop-color:var(--${v}2)"/><stop offset="1" style="stop-color:var(--${v}3)"/></radialGradient>`).join('')}</defs>`;
-const esc = SV.esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = SV.esc;
 const d = a => 'M' + a.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
 SV.actorPips = (m, name) => { const ins = new Set(), outs = new Set(); for (const l of m.links) { if (l.status === 'removed') continue; if (l.to === name) ins.add(m.types.get(l.type).hue); if (l.from === name) outs.add(m.types.get(l.type).hue); } return SV.pips([...ins], [...outs]); };
 SV.formOf = (m, name, held) => { const n = m.nodes.get(name); if (n.holds) return n.kind === 'sample' ? SV.form('plinth') + (i => i.published ? SV.card(i, 50, [0, 0, 12]) : SV.carve(i, 64, 12, false, [0, 0, 12]))(m.icons.get(n.holds)) : SV.exhibit(m, n.holds); const own = n.shape || m.shapes.get(n.kind), body = SV.bodyOf(m, own), plate = (own && own.tag && !(body && body.parts.some(p => p.k === 'icon')) ? SV.plate(own.tag) : '') + (n.nat && n.nat.copies > 1 ? SV.times(n.nat.copies) : ''), pips = n.act === 'actor' ? SV.actorPips(m, name) : ''; const only = body && body.like && body.parts.every(p => p.k === 'icon'), art = b => SV.drawShape({ parts: body.parts.filter(p => (p.at[1] < -9) === b) }); // just an icon: it stands on, or behind, the body its kind already has

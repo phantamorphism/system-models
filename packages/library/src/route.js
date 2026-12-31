@@ -1,5 +1,5 @@
 // Finds a way along the ground for every road: round the things, not through them, and apart from other roads.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.route = function (scene, roads) {
   const G = SV.G, M = 6, L = { nodes: Object.fromEntries(scene.items), rects: scene.slabs }, all = [...scene.items.values(), ...scene.slabs];
   if (!all.length) return [];

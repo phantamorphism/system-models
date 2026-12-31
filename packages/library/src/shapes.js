@@ -1,6 +1,7 @@
 // Shapes and icons defined in a system's own text.
 // A shape is stacked from solids, with marks drawn on their faces. An icon ("look") is marks on a 38 by 28 card.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
+import './forms.js';
 {
 const { P } = SV, { poly, box, onT, onL, onR, cone, ell, f } = SV.iso, esc = s => SV.esc(s);
 const SOLIDS = { box: 3, roof: 3, cylinder: 2, cone: 3, ball: 1, prism: 3, glass: 2 };

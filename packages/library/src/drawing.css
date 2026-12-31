@@ -1,16 +1,16 @@
 /* Clay for the system, colour only for what moves through it. */
-:root{color-scheme:light;
+:root,:host{color-scheme:light;
 --ground:#dcdad5;--c1:#fdfcfa;--c2:#e6e3dd;--c3:#bdb8b0;--edge:#a39d94;--ink:#17161a;--mute:#5a565c;--paper:#fff;
 --s1:#efede8;--s2:#cfcbc4;--s3:#aca69d;--u1:#fbfaf7;--road:#d9d5ce;--shade:#6d655b;--fade:#b5afa6;--slot:#d2cdc5;--dim:#a49d93;
 --i1:#5a5660;--i2:#2b2930;--n1:#4b484f;--n2:#2b2930;--n3:#111014;--nf:#8c8893;
 --h0:#1f5bff;--h1:#e8431f;--h2:#00965f;--h3:#f0a000;--h4:#8b3df0;--h5:#d6217f;--h6:#0b93a8;
 --k0:#0f38b5;--k1:#a52408;--k2:#005f3b;--k3:#a86c00;--k4:#5a1db0;--k5:#8f0d50;--k6:#045d6b}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]),:host(:not([data-theme=light])){color-scheme:dark;
 --ground:#1c1b1f;--c1:#77747d;--c2:#57545d;--c3:#3c3a41;--edge:#2a282e;--ink:#f7f5f2;--mute:#b3aeb8;--paper:#2a282e;
 --s1:#2f2d33;--s2:#242227;--s3:#151417;--u1:#3a373f;--road:#3d3a43;--shade:#000;--fade:#8d8995;--slot:#46434b;--dim:#312f35;
 --i1:#fff;--i2:#b9b4c0;--n1:#fff;--n2:#e3dfe8;--n3:#b9b4c0;--nf:#77727e;
 --h0:#5a8bff;--h1:#ff6a48;--h2:#1fc988;--h3:#ffbe2e;--h4:#ab78ff;--h5:#ff5aa8;--h6:#30c5da}}
-:root[data-theme=dark]{color-scheme:dark;
+:root[data-theme=dark],:host([data-theme=dark]){color-scheme:dark;
 --ground:#1c1b1f;--c1:#77747d;--c2:#57545d;--c3:#3c3a41;--edge:#2a282e;--ink:#f7f5f2;--mute:#b3aeb8;--paper:#2a282e;
 --s1:#2f2d33;--s2:#242227;--s3:#151417;--u1:#3a373f;--road:#3d3a43;--shade:#000;--fade:#8d8995;--slot:#46434b;--dim:#312f35;
 --i1:#fff;--i2:#b9b4c0;--n1:#fff;--n2:#e3dfe8;--n3:#b9b4c0;--nf:#77727e;

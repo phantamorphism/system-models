@@ -1,9 +1,8 @@
 // Opens the page in a simulated document and presses everything: every system, level, flow, type and change.
 const fs = require('fs'), path = require('path'), { JSDOM } = require(process.env.JSDOM || 'jsdom');
-const root = path.join(__dirname, '..');
+const file = path.join(__dirname, '../dist/index.html');
 exports.boot = store => {
-  const inline = (_, s) => '<script>' + fs.readFileSync(path.join(root, s), 'utf8') + '</script>';
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<link[^>]*>/g, '').replace(/<script src="([^"]+)"><\/script>/g, inline);
+  const html = fs.readFileSync(file, 'utf8').replace(/<link[^>]*>/g, '');
   const errors = [];
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'https://example.test/', beforeParse(w) {
     let q = [], now = 0;
@@ -18,7 +17,9 @@ exports.boot = store => {
     w.Element.prototype.setPointerCapture = () => {};
     w.addEventListener('error', e => errors.push(e.message + ' ' + String(e.error && e.error.stack).split('\n').slice(1, 3).join(' ')));
   } });
-  const w = dom.window, $ = s => w.document.querySelector(s), $$ = s => [...w.document.querySelectorAll(s)];
+  // The drawing and its panel are in shadow roots, so look there too.
+  const w = dom.window, roots = () => [w.document, ...[...w.document.querySelectorAll('.system-model')].map(h => h.shadowRoot)];
+  const $$ = s => roots().flatMap(r => [...r.querySelectorAll(s)]), $ = s => $$(s)[0] || null;
   const tap = el => { for (const t of ['pointerdown', 'pointerup']) { const e = new w.Event(t, { bubbles: true }); Object.assign(e, { pointerId: 1, clientX: 5, clientY: 5 }); el.dispatchEvent(e); } };
   const esc = () => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   return { w, $, $$, tap, esc, errors };

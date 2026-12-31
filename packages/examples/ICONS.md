@@ -15,6 +15,6 @@ Each icon block names its pack and licence in its `from:` line. The marks themse
 
 Cloudflare's trademark guidelines are stricter than the licence on its icon package: its logos need written permission. Only product icons are used here, no Cloudflare logo.
 
-AWS and Google publish their icons for use in diagrams, but neither page read (December 2026) says that others may pass the files on. The two files that hold them are `systems/aws-icons.txt` and `systems/gcloud-icons.txt`.
+AWS and Google publish their icons for use in diagrams, but neither page read (December 2026) says that others may pass the files on. The two files that hold them are `libraries/aws-icons.txt` and `libraries/gcloud-icons.txt`.
 
 Licence texts are in `licenses/`: MIT for Devicon, Phosphor and Tabler, and Apache-2.0 for the Kubernetes icons and for the code that `systems/code.*.txt` was read from (`@puppeteer/browsers`, Google). Cloudflare's package names BSD-3-Clause but holds no licence text of its own to copy.

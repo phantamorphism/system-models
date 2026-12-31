@@ -2,7 +2,7 @@
 //   use Finance            brings in a library's shapes, looks, types and contracts
 //   from: Provider platform    lets a whole system stand inside a part of this one
 // `docs.get(name)` finds a document by the name on its first line: { kind, text }.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.docName = text => { const r = text.match(/^(system|library)[ \t]+(.+?)[ \t]*(#.*)?$/m); return r ? { kind: r[1], name: r[2] } : { kind: 'system', name: 'Untitled' }; };
 SV.label = (m, name) => { const n = m.nodes.get(name); return n && n.label || name; };
 SV.sameType = (a, b) => a.sort === b.sort && a.fields.map(f => f.name + f.type).join() === b.fields.map(f => f.name + f.type).join();

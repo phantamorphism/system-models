@@ -1,6 +1,6 @@
 // Reads a description into one model. Indentation is containment.
 // Every level, flow and change is drawn from what this returns.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.HUES = 7;
 SV.RESERVED = ['system', 'about', 'entity', 'message', 'event', 'contract', 'shape', 'look', 'flow', 'state', 'is', 'note', 'library', 'use', 'from', 'outside', 'uses', 'exposes', 'takes', 'gives', 'like', 'tag', 'module', 'interface', 'class', 'function', 'icon', 'delivers', 'keeps', 'retries', 'works', 'lag', 'limit', 'calls', 'fails', 'repeat', 'copies'];
 SV.parse = function (text, ctx = {}) {

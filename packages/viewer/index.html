@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="drawing.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="system-models/drawing.css">
+<link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <header>
@@ -26,30 +26,9 @@
   <div class="bar"><button id="copy">Copy</button><button id="base">Accept changes</button><button id="reset">Restore example</button><button id="addicon">Add an icon</button><input id="svgs" type="file" accept=".svg,image/svg+xml" multiple hidden><button id="fresh">New document</button><button id="gone">Remove document</button><button id="shut">Close</button></div>
 </section>
 <div id="dropped" hidden>Drop an SVG to make it a part</div>
-<main id="view">
-  <svg id="stage" role="application" aria-label="The system, drawn"></svg>
-  <nav id="crumbs" aria-label="Where you are"></nav>
-  <div id="key">
-    <span data-k="message"><svg viewBox="0 0 34 10"><path d="M0 5H34" stroke="var(--h0)" stroke-width="2.500"/></svg>sends</span>
-    <span data-k="stream"><svg viewBox="0 0 34 10"><path d="M0 5H34" stroke="var(--h0)" stroke-width="6"/></svg>streams</span>
-    <span data-k="read"><svg viewBox="0 0 34 10"><path d="M2 5H34" stroke="var(--h0)" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 7"/></svg>reads</span>
-    <span data-k="uses"><svg viewBox="0 0 34 10"><path d="M0 5H34" stroke="var(--ink)" stroke-width="2.500"/></svg>depends on</span>
-    <span data-k="keeps"><svg viewBox="0 0 34 10"><path d="M0 5H34" stroke="var(--ink)" stroke-width="2.500" stroke-dasharray="6 5"/></svg>keeps an interface</span>
-  </div>
-  <div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
-</main>
-<aside id="panel" aria-label="Details"></aside>
-<script src="js/model.js"></script>
-<script src="js/forms.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/nature.js"></script>
-<script src="js/shapes.js"></script>
-<script src="js/imports.js"></script>
-<script src="js/code.js"></script>
-<script src="js/route.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/sim.js"></script>
-<script src="js/systems.js"></script>
-<script src="js/app.js"></script>
+<main id="view"></main>
+<div id="details"></div>
+<svg id="defs" aria-hidden="true"></svg>
+<script type="module" src="./app.js"></script>
 </body>
 </html>

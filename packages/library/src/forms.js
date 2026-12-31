@@ -1,6 +1,6 @@
 // Every kind of thing has its own body, drawn as a small clay model.
 // Ground units; x runs down-right, y runs down-left, z is up. Origin is the middle of the footprint.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 {
 const C = .866, S = .5, f = n => +n.toFixed(1);
 const P = SV.P = (x, y, z = 0) => [(x - y) * C, (x + y) * S - z];

@@ -1,10 +1,8 @@
 // Turns icons from a pack into lines of a document.
 //   node tools/icons.cjs NAME=SOURCE ... [--from "Pack, version, licence"] [--as published]
 // SOURCE is an .svg file, a React icon module (.js), or PACK.json#icon for an Iconify set.
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const w = { window: {}, console }; w.window = w; vm.createContext(w);
-for (const f of ['forms', 'icons']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'), w, f);
-const SV = w.SV, kebab = k => k.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+const fs = require('fs'), vm = require('vm');
+const { SV } = require('../packages/library/src/core.js'), kebab = k => k.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
 const react = src => { // reads createElement("path", { ... }, children) without running the file
   const h = (tag, props, ...kids) => { if (typeof tag !== 'string') return kids.flat(9).join(''); const p = Object.entries(props || {}).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => ` ${/^(viewBox|gradientUnits)$/.test(k) ? k : kebab(k)}="${String(v).replace(/"/g, '&quot;')}"`).join(''); return `<${tag}${p}>${kids.flat(9).filter(x => typeof x === 'string').join('')}</${tag}>`; };
   const i = src.search(/(?:React|_react\.default|_react)\.createElement\(\s*["']svg["']/); if (i < 0) return ''; let d = 0, j = src.indexOf('(', i); const a = j; for (; j < src.length; j++) { if (src[j] === '"' || src[j] === "'") { const q = src[j]; while (src[++j] !== q) if (src[j] === '\\') j++; continue; } if (src[j] === '(') d++; if (src[j] === ')' && !--d) break; }

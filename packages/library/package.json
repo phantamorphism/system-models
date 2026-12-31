@@ -1,0 +1,19 @@
+{
+  "name": "system-models",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Draws systems as small 3D models with typed messages moving between them, from plain text, inside any element of any page.",
+  "type": "module",
+  "files": ["dist", "types"],
+  "exports": {
+    ".": { "types": "./types/index.d.ts", "default": "./dist/system-models.js" },
+    "./parse": { "types": "./types/parse.d.ts", "default": "./dist/parse.js" },
+    "./global": { "types": "./types/global.d.ts", "default": "./dist/system-models.global.js" },
+    "./drawing.css": "./dist/drawing.css"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/parse.cjs && node test/types.cjs && node test/mount.cjs"
+  }
+}

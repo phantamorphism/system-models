@@ -1,6 +1,6 @@
 // The level inside something that runs: modules, interfaces, classes and functions.
 // Messages say what moves. Here "uses" says what depends on what, and "is" says who keeps an interface.
-window.SV = window.SV || {};
+import { SV } from './sv.js';
 SV.CODE = ['module', 'interface', 'class', 'function'];
 SV.isCode = n => SV.CODE.includes(n.kind);
 

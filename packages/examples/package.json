@@ -1,0 +1,18 @@
+{
+  "name": "system-models-examples",
+  "version": "0.1.0",
+  "private": true,
+  "license": "SEE LICENSE IN ICONS.md",
+  "description": "Example systems, and the libraries of platform parts: Cloudflare, AWS, Google Cloud, Kubernetes and databases.",
+  "type": "module",
+  "files": ["dist", "types", "ICONS.md", "licenses"],
+  "exports": {
+    ".": { "types": "./types/index.d.ts", "default": "./dist/index.js" },
+    "./*": { "types": "./types/document.d.ts", "default": "./dist/*.js" }
+  },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node test/docs.cjs && node test/code.cjs && node test/modules.cjs"
+  },
+  "dependencies": { "system-models": "0.1.0" }
+}
