@@ -1,0 +1,45 @@
+// Renames everything that every example and library describes, one at a time, and lets the parser say whether anything came apart.
+const { SV } = require('../../library/src/core.js'), { documents } = require('../../examples/read.js'), { read } = require('../src/lines.js'), { names, rename } = require('../src/names.js');
+const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
+const TAIL = 'Zqx', apply = (items, r) => items.map(x => '\n'.repeat(+(x.gap || 0)) + x.at + (r.texts.get(x) ?? x.text)).join('\n') + '\n';
+/** What a text says, without the lines it says it on. */
+const says = (text, docs) => { const m = SV.parse(text, { docs }); return JSON.stringify([m.name, m.errors.map(e => e.msg), [...m.nodes.values()].map(({ line, shape, nature, ...x }) => [x, nature]), [...m.types.values()].map(({ line, drawn, ...x }) => x), m.links, m.flows, m.ties.map(({ line, ...t }) => t), [...m.contracts], [...m.shapes.values()].map(s => [s.name, s.like, s.in, s.is, s.nature, s.parts.map(p => p.icon)]), [...m.looks.keys()], [...m.icons.keys()], m.notices], (k, v) => k === 'line' || k === 'fromLine' ? undefined : v instanceof Set ? [...v] : v); };
+
+const count = {}; let slow = 0;
+for (const d of documents) {
+  const docs = new Map(documents.map(x => [x.name, { kind: x.kind, text: x.text }])), was = says(d.text, docs), own = read(d.text).items.flatMap(node => names(node).filter(n => n.own).map(n => ({ ...n, node })));
+  const short = d.kind === 'library' && own.length > 60 ? own.filter((_, i) => i % 7 === 0) : own; // the large libraries hold hundreds of the same kind
+  for (const n of short) {
+    if (n.sort === 'kind' && SV.forms[n.name]) continue; // it stands in for a built-in kind, and is one only by its name
+    const twins = own.filter(o => o.sort === n.sort && o.name === n.name).length > 1, from = twins ? `${n.node.home.name}/${n.name}` : n.name, { items } = read(d.text);
+    const r = rename(items, from, n.name + TAIL, n.sort); if (r.why) ok(false, `${d.id}: ${n.sort} ${from} can be renamed`, r.why);
+    const now = apply(items, r); docs.set(n.sort === 'system' ? n.name + TAIL : d.name, { kind: d.kind, text: now });
+    const t = performance.now(), back = says(now, docs).replaceAll(TAIL, ''); slow = Math.max(slow, performance.now() - t); docs.set(d.name, { kind: d.kind, text: d.text });
+    // An interface is a contract under the same name, and a part named like something else keeps its colour and place, so all of it has to be equal.
+    if (back !== was) { let i = 0; while (back[i] === was[i]) i++; ok(false, `${d.id}: after renaming the ${n.sort} ${from} it says the same`, [was.slice(i - 90, i + 90), back.slice(i - 90, i + 90)]); }
+    count[n.sort] = (count[n.sort] || 0) + 1;
+  }
+}
+ok(true, `whatever is renamed, the text still says the same: ${Object.entries(count).map(([k, n]) => `${n} ${k}`).join(', ')}`);
+
+const on = (text, ...a) => { const { items } = read(text), r = rename(items, ...a); return r.why ? r : { ...r, text: apply(items, r) }; };
+const TEXT = `system Shop
+entity Order as page
+  id: id
+message PlaceOrder
+  order: Order[]
+server Order
+  actor Desk
+    note: Takes each Order once
+    dead letters: Order # Order goes here
+flow Buy every 3s
+  Order or Desk -> Desk: new Order +ink
+`;
+ok(on(TEXT, 'Order', 'Sale').why === 'sorts', 'a name that means two things is not guessed');
+const type = on(TEXT, 'Order', 'Sale', 'type');
+ok(type.text.includes('entity Sale as page') && type.text.includes('order: Sale[]') && type.text.includes('server Order\n') && type.text.includes('Order or Desk -> Desk: new Sale +ink'), 'said which, only that one changes', type.text);
+const part = on(TEXT, 'Order', 'Till', 'part');
+ok(part.text.includes('server Till') && part.text.includes('dead letters: Till # Order goes here') && part.text.includes('Till or Desk -> Desk: new Order +ink') && part.text.includes('entity Order as page'), 'and the part without the type', part.text);
+ok(part.words.map(x => x.line).join() === '8,9', 'sentences and comments stay, and are pointed out', part.words.map(x => x.text));
+ok(on(TEXT, 'Desk', 'Order').why === 'taken' && on(TEXT, 'Nobody', 'X').why === 'none', 'a name in use, or one that isn\'t there, is refused');
+console.log('all good');

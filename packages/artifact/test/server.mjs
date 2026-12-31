@@ -1,0 +1,73 @@
+// The type in the real server: agents over its tools, drafts and merges, and the viewer through both frames with their
+// content policies, in the simulated browser that artifacts has for its own tests. `npm run artifacts -- --check` runs it.
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { documents } from '../../examples/read.js';
+
+const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x, null, 1)); throw new Error(s); } console.log('ok', s); };
+
+export async function run({ client, base, dir }) {
+  const { Browser, until } = await import(pathToFileURL(path.join(dir, 'test/e2e/browser.mjs')));
+  const mia = { id: 'mia', name: 'Mia' }, as = (agent, name) => client.as({ agent, name, for: mia, session: agent }, { share: 'edit', max: 'manage' });
+  const [a, b] = [as('one', 'One'), as('two', 'Two')], tool = async (who, name, input) => who.call(name, input);
+  const good = async (who, name, input) => { const r = await tool(who, name, input); if (!r.ok) ok(false, `${name} works`, r); return r; };
+  const text = async name => (await good(b, 'artifact_read', { artifact: name })).text;
+  const edit = (artifact, old, now) => ({ artifact, edits: [{ old, new: now }] });
+
+  // ---- Every example, in and out ----
+  for (const d of documents) {
+    await good(a, 'artifact_create', { artifact: d.id, type: 'systemmodel', title: d.name, content: `<model>\n<source>\n${d.text}\n</source>\n</model>` });
+    if (await text(d.id) !== d.text.trimEnd() + '\n' && !(await text(d.id)).includes('\n#! ')) ok(false, `${d.name} comes back exactly`);
+    await good(a, 'artifact_systemmodel_write', { artifact: d.id, text: d.text + '\n\n' }); await good(a, 'artifact_systemmodel_write', { artifact: d.id, text: d.text });
+    const got = await text(d.id); if (got.slice(0, d.text.length) !== d.text || !/^(#! .*\n)*$/.test(got.slice(d.text.length))) ok(false, `${d.name} comes back exactly`);
+    const { markup } = await client.content(d.id); await client.create({ name: `${d.id}-copy`, type: 'systemmodel', title: 'Copy', content: markup, access: { everyone: 'edit' } });
+    if (await text(`${d.id}-copy`) !== got) ok(false, `${d.name} comes back exactly from its markup`);
+  }
+  ok(true, `all ${documents.length} examples and libraries come back exactly: created, written, and from their stored markup`);
+
+  // ---- Two agents at once ----
+  await good(a, 'artifact_create', { artifact: 'shop-floor', type: 'systemmodel', title: 'Shop floor' });
+  ok(await text('shop-floor') === 'system Shop floor\n', 'without content it starts with its name');
+  ok((await good(a, 'artifact_guide', { type: 'systemmodel' })).text.includes('artifact_systemmodel_rename'), 'the guide is there');
+  const TEXT = 'system Shop floor\n\nentity Order\n  id: id\n\nserver Shop\n  process Till\n    state: open orders\ndatabase Orders\n\nflow Sell every 4s\n  Till -> Orders: Order\n';
+  let r = await good(a, 'artifact_systemmodel_write', { artifact: 'shop-floor', text: TEXT }); ok(/Every line can be read/.test(r.text) && await text('shop-floor') === TEXT, 'one call writes a whole system', r);
+  await good(a, 'artifact_systemmodel_edit', edit('shop-floor', '    state: open orders\n', '    state: open orders, day total\n'));
+  r = await good(b, 'artifact_systemmodel_edit', edit('shop-floor', 'database Orders\n', 'database Orders\n  copies: 2\n')); ok(/One/.test(r.note), 'another agent works beside it, and hears of the change', r);
+  r = await tool(a, 'artifact_systemmodel_edit', edit('shop-floor', '  copies: 2\n', '  copies: 3\n')); ok(!r.ok && r.code === 'not_read', 'a line that an agent hasn\'t read is not changed', r);
+  r = await good(b, 'artifact_systemmodel_rename', { artifact: 'shop-floor', from: 'Orders', to: 'Order book' }); ok(/in 2 lines/.test(r.text) && (await text('shop-floor')).includes('Till -> Order book: Order'), 'a new name reaches every place', r);
+  r = await tool(b, 'artifact_edit', { artifact: 'shop-floor', old_string: 'Till', new_string: 'Desk' }); ok(!r.ok && /artifact_systemmodel_edit/.test(r.text), 'the general text tool says which one to use', r);
+  r = await good(b, 'artifact_grep', { artifact: 'shop-floor', pattern: 'day total' }); ok(r.text.includes('    state: open orders, day total'), 'a search finds lines', r);
+
+  // ---- Drafts ----
+  await good(a, 'artifact_read', { artifact: 'shop-floor' }); await good(a, 'artifact_fork', { artifact: 'shop-floor', draft: 'queue' });
+  await good(a, 'artifact_systemmodel_edit', { artifact: 'shop-floor@queue', edits: [{ old: 'server Shop\n', new: 'queue Waiting\nserver Shop\n' }, { old: '  Till -> Order book: Order\n', new: '  Till -> Waiting: Order\n' }, { old: '', new: 'flow Store when Waiting gets Order\n  Waiting -> Order book: Order\n' }] });
+  await good(b, 'artifact_systemmodel_edit', { artifact: 'shop-floor', edits: [{ old: '  id: id\n', new: '  id: id\n  total: money\n' }, { old: '    state: open orders, day total\n', new: '    state: open orders, day total\n  process Printer\n' }] });
+  r = await good(a, 'artifact_merge', { artifact: 'shop-floor@queue', commit: true });
+  ok(await text('shop-floor') === 'system Shop floor\n\nentity Order\n  id: id\n  total: money\n\nqueue Waiting\nserver Shop\n  process Till\n    state: open orders, day total\n  process Printer\ndatabase Order book\n  copies: 2\n\nflow Sell every 4s\n  Till -> Waiting: Order\nflow Store when Waiting gets Order\n  Waiting -> Order book: Order\n', 'a draft and main merge line by line', await text('shop-floor'));
+  await good(a, 'artifact_read', { artifact: 'shop-floor' }); await good(a, 'artifact_fork', { artifact: 'shop-floor', draft: 'other' });
+  await good(a, 'artifact_systemmodel_edit', edit('shop-floor@other', 'copies: 2', 'copies: 5')); await good(b, 'artifact_systemmodel_edit', edit('shop-floor', 'copies: 2', 'copies: 3'));
+  r = await tool(a, 'artifact_merge', { artifact: 'shop-floor@other', commit: true }); ok(!r.ok && r.code === 'conflicts' && /main: +copies: 3\n +draft: +copies: 5/.test(r.text), 'the same line changed on both sides is a question', r);
+  const key = /Conflict (\S+)/.exec(r.text)[1]; await good(a, 'artifact_merge', { artifact: 'shop-floor@other', commit: true, answers: { [key]: { value: 'copies: 4' } } }); ok((await text('shop-floor')).includes('  copies: 4\n'), 'that an answer settles');
+  await good(a, 'artifact_read', { artifact: 'shop-floor' }); await good(a, 'artifact_fork', { artifact: 'shop-floor', draft: 'gone' });
+  await good(a, 'artifact_systemmodel_edit', edit('shop-floor@gone', 'server Shop\n  process Till\n    state: open orders, day total\n  process Printer\n', '')); await good(b, 'artifact_systemmodel_edit', edit('shop-floor', '  process Printer\n', '  process Printer\n    copies: 2\n'));
+  r = await tool(a, 'artifact_merge', { artifact: 'shop-floor@gone' }); ok(/Conflict \S+\.deleted/.test(r.text), 'a part deleted on one side and changed on the other is one too', r);
+  const { changes } = client, log = await changes('shop-floor'); await client.restore('shop-floor', log.find(c => c.tool === 'artifact_systemmodel_write').seq); ok(await text('shop-floor') === TEXT, 'an earlier version comes back exactly');
+
+  // ---- In the browser ----
+  const open = async (who, name, max) => {
+    const browser = new Browser(), page = await browser.open(await client.link(who, { document: name, seconds: 600, ...(max && { max }) })), frame = () => browser.pages.filter(p => p.url.pathname.startsWith('/frame/')).at(-1);
+    const { window } = frame() ? frame() : await until(frame, 'the frame'), $ = s => window.document.querySelector(s), root = () => $('.system-model')?.shadowRoot;
+    return { browser, page, window, $, root };
+  };
+  const m = await open(mia, 'photos'); await until(() => m.root()?.querySelector('[data-node="Photo files"]'), 'the drawing');
+  ok(!m.$('#viewer .drawing').hidden && m.root().querySelector('#panel h1').textContent === 'Photo sharing', 'the model is drawn in the document\'s own frame');
+  ok(!m.browser.blocked.length && !m.browser.errors.length, 'under its content policy, with nothing blocked and no errors', [m.browser.blocked, m.browser.errors]);
+  await good(b, 'artifact_read', { artifact: 'photos' }); await good(b, 'artifact_systemmodel_edit', edit('photos', '  bucket Photo files\n', '  bucket Photo files\n  bucket Thumbs\n'));
+  await until(() => m.root().querySelector('.lit') || m.root().querySelector('[data-lit]'), 'the change to light up'); ok(m.$('textarea').value.includes('  bucket Thumbs\n'), 'an agent\'s change arrives and lights up');
+  m.$('textarea').value = m.$('textarea').value.replace('bucket Thumbs', 'bucket Thumbnails'); m.$('textarea').oninput(); m.$('textarea').onblur();
+  await until(async () => (await text('photos')).includes('  bucket Thumbnails\n'), 'the words to arrive'); const last = (await changes('photos')).at(-1); ok(last.name === 'Mia' && last.ops.length === 1, 'what a person types is one change, in their name', last);
+  const reader = await open({ id: 'leo', name: 'Leo' }, 'photos', 'view'); await until(() => reader.$('textarea'), 'the viewer'); ok(reader.$('textarea').readOnly, 'somebody who may only look can\'t type');
+  const { html } = await client.content('photos'); ok(html.includes('bucket Thumbnails') && !html.includes('<script'), 'and there is a plain view');
+  m.browser.close(); reader.browser.close();
+  console.log('all good');
+}

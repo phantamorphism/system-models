@@ -7,14 +7,16 @@
   "workspaces": [
     "packages/library",
     "packages/examples",
-    "packages/viewer"
+    "packages/viewer",
+    "packages/artifact"
   ],
   "engines": {
     "node": ">=20.19"
   },
   "scripts": {
     "build": "npm run build --workspaces",
-    "test": "npm run build && npm test --workspaces && node tools/test/read-code.cjs"
+    "test": "npm run build && npm test --workspaces && node tools/test/read-code.cjs",
+    "artifacts": "node packages/artifact/example/start.js"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
