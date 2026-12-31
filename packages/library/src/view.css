@@ -57,4 +57,6 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}dt{color:va
 aside pre{font:14px/1.5 "JetBrains Mono",ui-monospace,monospace;background:var(--ground);border-radius:12px;padding:12px;margin:0;overflow:auto}
 @container(max-width:1000px){.both #key{display:var(--key,none)}}@container(max-width:652px){#key{display:var(--key,none)}}
 @container(max-width:760px){#body.both{grid-template:minmax(0,1fr) minmax(0,40%)/minmax(0,1fr)}.both aside{border-radius:20px 20px 0 0;padding:18px 18px 40px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* For a moment, under what the host lights up */
+.lit{fill:var(--lit);pointer-events:none;animation:lit 2.6s ease-out forwards}.slab[data-lit] polygon{stroke:var(--lit);stroke-width:3}@keyframes lit{0%,35%{opacity:.75}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.lit{animation-timing-function:step-end}*{transition:none!important}}

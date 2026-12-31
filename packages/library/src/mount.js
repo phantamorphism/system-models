@@ -292,8 +292,21 @@ function update(next = {}) { // text, before, documents, theme, comparing, playi
   if (read) { if (place) { view = { at: null, flow: null }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
   else if (place) goTo(place); else if (look) chrome();
 }
+// Lights up parts for a moment, such as what somebody else has just changed. What is out of sight shows on whatever holds it.
+let glow = 0;
+const dark = () => { win.clearTimeout(glow); layers.querySelectorAll('.lit').forEach(e => e.remove()); layers.querySelectorAll('[data-lit]').forEach(e => { delete e.dataset.lit; e.style.removeProperty('--lit'); }); };
+function light(names, color = 'var(--h0)') {
+  if (gone) return; dark(); const slabs = new Map([...layer.querySelectorAll('[data-slab]')].map(e => [e.dataset.slab, e])), on = new Set();
+  for (const name of names) { const n = SV.up(model, name).find(x => els.has(x) || slabs.has(x)); if (n !== undefined) on.add(n); }
+  for (const n of on) {
+    const e = els.get(n) || slabs.get(n); e.style.setProperty('--lit', color);
+    if (!els.has(n)) { e.dataset.lit = ''; continue; }
+    const r = doc.createElementNS(NS, 'ellipse'); for (const [k, v] of [['class', 'lit'], ['rx', 62], ['ry', 36]]) r.setAttribute(k, v); e.prepend(r);
+  }
+  if (on.size) glow = win.setTimeout(dark, 2600);
+}
 function destroy() {
-  if (gone) return; gone = true;
+  if (gone) return; dark(); gone = true;
   win.cancelAnimationFrame(clock); if (ro) ro.disconnect(); hosts.forEach(h => h.remove()); tokens.clear(); els.clear();
 }
 
@@ -345,5 +358,5 @@ function show2(name) { go({ at: node(name).parent }, -1, null); pick = { node: n
 const ro = win.ResizeObserver && new win.ResizeObserver(() => { if (scene && !gone) { settle(); fit(); } }); if (ro) ro.observe(stage);
 
 dress(); given.documents = [...given.documents]; rebuild(); if (options.place && Object.values(options.place).some(Boolean)) { goTo(options.place); settle(); } clock = win.requestAnimationFrame(frame);
-return { update, up: () => !gone && up(), fit: () => { if (!gone) fit(); }, destroy, get state() { return state(); }, get model() { return plain; } };
+return { update, up: () => !gone && up(), fit: () => { if (!gone) fit(); }, light, destroy, get state() { return state(); }, get model() { return plain; } };
 }

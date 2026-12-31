@@ -1,0 +1,70 @@
+# System models as a type of artifact
+
+Adds system models to [artifacts](https://github.com/phantamorphism/artifacts): documents that agents and people edit together, live, with history, drafts and merging. An agent writes the description, and everybody who has the document open sees the drawing change. Artifacts knows nothing about system models. It is handed this type and serves it.
+
+## See it
+
+From the top of the repository, with Node 22 or later and git:
+
+    npm run artifacts
+
+It starts a server on this machine with two sample documents, and prints a link to the viewer and the command that connects Claude Code. The first start gets artifacts from GitHub and installs its npm packages into `packages/artifact/.artifacts/`. To use a checkout of your own, build it there and set `ARTIFACTS=<path>`.
+
+## Put it in your server
+
+```js
+import { builtInTypes, serveArtifacts } from 'artifacts/worker';
+import { systemModels } from 'system-models-artifact';
+
+const documents = serveArtifacts({ types: [...builtInTypes, systemModels] });
+export class Artifact extends documents.Artifact {}
+export class ArtifactIndex extends documents.ArtifactIndex {}
+```
+
+`artifacts` has to be installed there as its README says. It is not on npm, so it isn't listed as a dependency here: a package of that name on npm is somebody else's.
+
+## What an agent does
+
+It reads the description as plain text, exactly as it was written, and changes it with three tools:
+
+| Tool | |
+|---|---|
+| `artifact_systemmodel_write` | the whole text: a new system, or a new start |
+| `artifact_systemmodel_edit` | `{ edits: [{ old, new }] }` replaces exact text, as in a file. All or none |
+| `artifact_systemmodel_rename` | `{ from, to }` changes a name everywhere it is used: a part, a type, a contract, a kind, a look, a flow or the system |
+
+The guide that agents get is `src/guide.md`, then `FORMAT.md`, then the words of the platform libraries. `build.js` puts it together.
+
+**Stored, with a remark:** every text, also one that can't be read yet. The reply names each new problem with its line, and so does reading the document, on lines that start with `#!`. They are not part of it, and are dropped if they come back.
+
+**Refused:** replaced text that isn't there or is there twice, a name that is taken or can't be one, an empty description, more than 5,000 lines, a line of more than 8,000 characters. And what artifacts refuses for every type, such as changing a line that somebody else has changed since it was read.
+
+## What people see
+
+The library's drawing, in the document's own frame. Level, zoom and theme stay as they are when somebody changes the document. What was changed lights up in that person's colour, or whatever holds it when it is out of sight. The part, type or flow that is picked is what an agent beside the document hears of. **Text** opens the description next to the drawing. Whoever may edit can type in it, and each pause sends the lines that changed.
+
+## How it is stored
+
+One node for each line, inside the node of the line it is indented under. So history, drafts and merges go by line, and a block moves with everything in it. Empty lines belong to the line below them. Indentation is only noted where it isn't the usual two spaces. Line breaks become `\n`; otherwise the text comes back byte for byte.
+
+- **The same line changed on both sides of a merge** is a conflict, also when different words changed. In artifacts a node that holds others can't have text, only attributes, and those aren't blended.
+- **A search** shows a line with everything inside it, so a word deep in a block comes back more than once.
+- **`from:`** finds nothing here yet: a description can `use` the libraries that come with it, but not name another document.
+- **A draft beside main** isn't there yet. The drawing can already compare two texts. Artifacts gives a viewer one of the two at a time.
+
+## Files
+
+| | |
+|---|---|
+| `src/lines.js` | text to tree and back |
+| `src/shape.js` | from one tree to another in few changes, and order after a move or merge |
+| `src/names.js` | where a description names something |
+| `src/type.js` | the type: schema, commands, checks, plain view |
+| `src/viewer.js` | the script for the browser |
+| `example/` | the server that `npm run artifacts` starts |
+
+`npm test` needs nothing from artifacts. `npm run artifacts -- --check` runs the type in the real server, with the simulated browser that artifacts has for its tests.
+
+## Licence
+
+MIT, like the rest. The platform libraries that come with it hold icons that others made. Their terms are at the start of the script that every browser gets, and in `packages/examples/ICONS.md`.
