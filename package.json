@@ -8,7 +8,8 @@
     "packages/library",
     "packages/examples",
     "packages/viewer",
-    "packages/artifact"
+    "packages/artifact",
+    "packages/blueprint"
   ],
   "engines": {
     "node": ">=20.19"
@@ -16,7 +17,8 @@
   "scripts": {
     "build": "npm run build --workspaces",
     "test": "npm run build && npm test --workspaces && node tools/test/read-code.cjs",
-    "artifacts": "node packages/artifact/example/start.js"
+    "artifacts": "node packages/artifact/example/start.js",
+    "blueprint": "node --experimental-strip-types --no-warnings packages/blueprint/example/start.js"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",

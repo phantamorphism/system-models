@@ -1,0 +1,57 @@
+## A system model
+
+A document is a system: parts inside parts, the types that move between them, and flows that say who sends what to whom. It is drawn in 3D, as a board and as text, and the flows are acted out. It is a graph of Blueprint, so everything below about graphs holds. This is what the kinds here mean.
+
+### Two ways to write it
+
+- **For a new system**, send a description to `artifact_systemmodel_describe`. It is the shortest way, see the example below.
+- **For a change**, use `artifact_systemmodel_edit` with operations by id. The query `outline` shows the ids, and `text` the whole system as a description.
+
+```
+system Photo sharing
+about People upload pictures, and everybody sees them small.
+use Cloudflare
+
+entity Photo as picture
+  id: id
+  owner: User
+message MakeThumb
+  photo: Photo
+
+person Visitor
+cfworker Photos API
+  note: Checks who is asking
+r2 Photo files
+cfqueue Thumbnail jobs
+  dead letters: Failed jobs
+cfqueue Failed jobs
+cfworker Thumbnailer
+  repeat: safe
+
+flow Upload every 9s
+  Visitor -> Photos API: Photo
+  Photos API ~> Photo files: Photo
+  Photos API -> Thumbnail jobs: MakeThumb
+flow Make thumbnails when Thumbnail jobs gets MakeThumb, 1 in 2
+  Thumbnail jobs -> Thumbnailer: MakeThumb
+  Thumbnailer <- Photo files: Photo
+```
+
+In a flow, `->` sends, `~>` streams and `<-` reads. `A or B -> C: Photo` is either one. `new Photo` starts a fresh one, `+box` marks it as it passes, `by SendMessage` names the operation of the other end's contract.
+
+### As a graph
+
+- **Parts** are nodes of kinds such as server, worker, process, queue, topic, database, table, bucket, files, actor, person, route, step, camera, model, external, browser, phone, cloud, cluster, pod, container, clock, and code: module, interface, class, function. A library brings more: put `@system-models/aws` into the vocabulary and use `sqs`, `lambda` and so on. The query `kinds` lists them.
+- **Types** are nodes of the kind entity (a noun, it owns a color wherever it travels), message (asked of someone) or event (something that happened), with their fields in `props.fields`. Their id is their name, such as `MakeThumb`. They stand in the node `types`, and so do contracts (`contract.SQS`), looks and icons. Make that node (kind `shelf`) if it isn't there.
+- **Lines** are edges: `message`, `stream` or `read`, with `props.type`, the id of the type they carry. A read goes from what is read to who reads it. `uses` joins code to code in the same running thing.
+- **Flows** need `props`: { "every": 9 } for a clock, or { "when": "thumbnail-jobs", "gets": "MakeThumb", "nth": 2, "after": 3 }. Their steps are lines, in order. A step runs once whoever starts it was last reached in the flow. Step props: `or`, `new`, `marks`, `by`.
+- **What a part is like** stands in its props: `state` (what it holds), `delivers`, `keeps`, `retries`, `works` (at a time), `lag`, `failsOneIn`, `deadLetters`, `repeat`, `copies`, `calledBy`, `limits`, `is` (the contract it keeps). It is acted out, and what follows from it is reported: things that can arrive twice where that isn't safe, failures with nowhere to go, reads that see old data.
+- A kind of your own: `artifact_systemmodel_kind` with the lines of its shape. Solids: `box W D H`, `roof W D H`, `cylinder R H`, `glass R H`, `cone BOTTOM TOP H`, `prism SIDES R H`, `ball R`, each with an optional `at X Y Z`, on a plot of 80 by 80 and 100 high. A solid without `at` stands on the last one. `right rect 8 10 10 20 ink` draws on the last solid's left, right or top face. `like: queue` makes it behave and look like one, `tag: SQS` names it. Any line about what a part is like can stand there too.
+- Looks for entities: picture, ticket, coin, page, terminal, bubble, tag, drop, key, person, bolt, box.
+
+### A good system model
+
+- Name parts after what they are in this system, and types after what they mean. One noun, one type.
+- Put into the graph what somebody would ask about. Three to seven parts on one level.
+- Every line belongs to a flow. A flow starts on a clock or when something arrives.
+- After a change ask for `issues`. What is worth a look is often a real gap in the design.

@@ -35,6 +35,8 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
 
 - A line in a flow runs once whoever starts it was last reached in that flow.
 - Linking to a container enters it through its first child.
+- `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
+- `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
 - `new` before a type starts a fresh one. `+ink`, `+box`, `+text` mark a picture as it passes.
 - Looks for entities: picture, ticket, coin, page, terminal, bubble, tag, drop, key, person, bolt, box.
 - Kinds with their own body: server, laptop, phone, board, sensor, valve, browser, tab, component, webworker, serviceworker, cloud, worker, process, cluster, pod, container, queue, topic, database, table, bucket, files, actor, person, route, step, camera, model, external, clock, module, interface, class, function. Any other word works and gets a plain block.

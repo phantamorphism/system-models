@@ -252,9 +252,9 @@ function libraryPanel() {
 }
 const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : 'a system that stands inside it')).join('') : '';
 function systemPanel() {
-  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
     + `<h3>What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
-    + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(r)}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
+    + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
 function chrome() {
   const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();

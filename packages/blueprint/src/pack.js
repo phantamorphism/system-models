@@ -1,0 +1,91 @@
+// What System models brings to Blueprint: its kinds as vocabularies, its reading of what holds between parts as checks, its
+// simulation as walks that can be played, and a few more things to ask and do. Nothing here knows Blueprint's code: a pack
+// is a plain object, and Blueprint says what goes into one.
+import { SV } from '../../library/src/core.js';
+import { check as checkText } from '../../library/src/parse.js';
+import { shelf } from '../../library/src/documents.js';
+import { fromText, isPart, toText } from './graph.js';
+import { layerOf, partKind, vocabulary } from './vocabulary.js';
+
+const OWN = 'vocab.own.json', cut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
+
+export function systemPack(documents) {
+  const layers = vocabulary(documents), libraries = new Map(documents.map(t => SV.docName(t)).filter(d => d.kind === 'library').map(d => [layerOf(d.name), d.name]));
+  const docs = text => shelf(documents, 'text', text);
+  /** a graph with what a description also needs to know: the libraries it uses and the kinds of its own */
+  const full = ({ graph, vocab }) => ({ ...graph, uses: (graph.vocabulary || []).map(v => libraries.get(v)).filter(Boolean), kinds: Object.fromEntries(Object.entries(vocab.kinds).filter(([k]) => vocab.origin.kinds[k] === OWN)) });
+
+  function check(input) {
+    const graph = full(input), { text, at } = toText(graph, { ids: true }), { problems, notices } = checkText(text, { documents }), by = new Set(graph.nodes.map(n => n.id)), out = [];
+    const about = id => by.has(id) ? { nodeId: id } : (e => e ? { nodeId: e.from } : {})(graph.edges.find(e => e.id === id));
+    for (const p of problems) out.push({ severity: 'error', code: 'system-model', path: at[p.line - 1] ?? '', message: p.message, ...about(at[p.line - 1]) });
+    for (const n of notices) out.push({ severity: 'warning', code: 'worth-a-look', path: n.at ?? '', message: n.message, ...(n.at ? about(n.at.split('/')[0]) : {}) });
+    for (const e of graph.edges) for (const end of [e.from, e.to]) { const n = graph.nodes.find(x => x.id === end); if (n && !isPart(n)) out.push({ severity: 'error', code: 'not-a-part', path: e.id, message: `${n.label} is a ${n.kind}, and lines go between parts. What a line carries stands in its prop "type"`, nodeId: n.id }); }
+    return out;
+  }
+
+  /** Runs the model without drawing it, and hears of everything that moves. `only`: this clock and no other, and it ticks once */
+  function run(input, seconds, only) {
+    const graph = full(input), { text } = toText(graph, { ids: true }), m = SV.parse(text, { docs: docs(text) }); if (m.errors.length) return null;
+    if (only) for (const f of m.flows) if (f.every && f.name !== only) f.every = 0;
+    const sim = new SV.Sim(m); let ticked = false; if (only) sim.tick = f => { if (!ticked && f.steps.length) sim.start(f, {}); ticked = true; };
+    const log = [], fly = sim.fly.bind(sim), hit = sim.hit.bind(sim), edges = new Map();
+    for (const e of graph.edges) edges.set([e.from, e.kind, e.to, e.props?.type].join('|'), e.id);
+    // The model has a line end at the innermost first part. The graph's edge may end at what is around it.
+    const up = x => SV.up(m, x), idOf = l => edges.get(l.key) ?? up(l.from).flatMap(a => up(l.to).map(b => edges.get([a, l.kind, b, l.type].join('|')))).find(Boolean);
+    sim.fly = (link, x, more, land) => { log.push({ t: sim.t, id: idOf(link), type: link.type, n: x.id, ...more }); fly(link, x, more, land); };
+    sim.hit = (node, hue, said) => { if (said) log.push({ t: sim.t, said, node }); hit(node, hue, said); };
+    for (let i = 0; i < seconds * 20 && !(ticked && !sim.q.length && !sim.tokens.length); i++) sim.step(.05);
+    return { m, sim, log, graph };
+  }
+
+  const SAID = { Failed: 'fails', Lost: 'and it is lost', Twice: 'has it twice now', 'Seen it': 'has seen it before, so nothing happens', Wakes: 'wakes up' };
+  /** One run from each clock, with everything it sets off, for the player on the board. */
+  function simulate(input, from) {
+    const out = [];
+    for (const f of input.graph.flows || []) {
+      if (!f.props?.every || from && f.id !== from) continue;
+      const r = run(input, 60, f.id); if (!r) return []; const steps = [], L = n => SV.label(r.m, n);
+      for (const e of r.log) { if (e.said) { const last = steps[steps.length - 1]; if (last) last.text = [last.text, `${L(e.node)} ${SAID[e.said] ?? e.said}`].filter(Boolean).join('. '); } else if (e.id) steps.push({ ref: e.id, text: `${e.type} ${e.n}${e.again ? ', once more' : ''}${e.dead ? ', given up on' : ''}` }); }
+      if (steps.map(s => s.ref).join() !== f.steps.map(s => s.ref).join()) out.push({ id: `run.${f.id}`, name: `Run: ${f.name}`, description: 'with everything it sets off', steps: steps.slice(0, 60) });
+    }
+    return out;
+  }
+
+  const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'read old data', stale: 'took in old data' };
+  const string = { type: 'string' };
+  return {
+    name: '@system-models/base', description: 'Systems of parts that send each other typed things.', layers, check, simulate,
+    queries: {
+      text: { description: 'the whole system as a description, which is shorter than the graph. For reading, or to give to the command describe', run: input => toText(full(input)).text },
+      run: { args: '[seconds]', description: 'acts it out and says what each part went through: what failed, was lost, came twice or waited', run(input, [seconds = '120']) {
+        const r = run(input, Math.max(5, Math.min(600, +seconds || 120))); if (!r) return 'It has problems, so it can\'t be acted out. Ask for issues.';
+        const lines = [...r.m.nodes.values()].filter(n => r.sim.got[n.name] || r.sim.tale[n.name]).map(n => `${SV.label(r.m, n.name)}: took in ${r.sim.got[n.name] || 0}${Object.entries(r.sim.tale[n.name] || {}).map(([k, v]) => `, ${v} ${TALE[k] ?? k}`).join('')}`);
+        return [`After ${Math.round(r.sim.t)} seconds of the drawing. The odds are the drawing's own, not a forecast.`, ...lines].join('\n');
+      } },
+    },
+    commands: {
+      describe: {
+        description: 'Write the whole system as a description in the text format of System models, or replace it with another. What is still there keeps its identity and history. Best for a new system. For a change to a part of it use edit.',
+        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'It starts with "system <name>". artifact_guide explains it' } } },
+        run(input, { text }) {
+          if (SV.docName(text).kind === 'library') throw new Error('this is a library. A document here is a system, and starts with "system"');
+          const { problems } = checkText(text, { documents }), lines = text.split('\n');
+          if (problems.length) throw new Error(`${problems.length === 1 ? 'one line' : `${problems.length} lines`} can't be read, so nothing was changed:\n${problems.slice(0, 12).map(p => `- line ${p.line} ${JSON.stringify(cut((lines[p.line - 1] || '').trim(), 70))}: ${p.message}`).join('\n')}`);
+          const r = fromText(text, { documents, had: input.graph });
+          return { graph: { ...input.graph, ...r.graph, vocabulary: ['@system-models/base', ...r.uses.map(layerOf)] }, kinds: r.kinds };
+        },
+      },
+      kind: {
+        description: 'Define a kind of part for this system, or change it: how it looks in 3D, what it is like and how it behaves. Then use it as the kind of a node. Without lines the word gets a plain block. The lines are those of a shape in artifact_guide, such as "like: queue", "tag: SQS", "box 70 30 6", "keeps: 14 days".',
+        input: { type: 'object', required: ['name'], properties: { name: { ...string, minLength: 1, maxLength: 40 }, lines: { ...string, description: 'One a line' } } },
+        run(input, { name, lines = '' }) {
+          if (!/^[a-z]\w*$/.test(name)) throw new Error('a kind is named with one word that starts with a small letter');
+          const kinds = full(input).kinds, tag = (lines.match(/^\s*tag:\s*(.+)$/m) || [])[1];
+          return { graph: input.graph, kinds: { ...kinds, [name]: partKind(tag || name, lines.trim() ? { shape: lines.replace(/^\n+|\s+$/g, '') } : {}) } };
+        },
+      },
+    },
+  };
+}
+export { toText };

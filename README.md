@@ -81,6 +81,7 @@ A text that is wrong or half written never throws.
 | `packages/viewer/` | the viewer: a page of its own that uses the library as any other page would |
 | `packages/examples/` | `system-models-examples`: the example systems in `systems/`, the platform libraries in `libraries/`, each built as a module of its own |
 | `packages/artifact/` | `system-models-artifact`: system models as a type of [artifacts](https://github.com/phantamorphism/artifacts), documents that agents and people edit together. `npm run artifacts` shows it |
+| `packages/blueprint/` | A prototype: system models as a graph, on top of Blueprint, which is not in this repository. See its [README](packages/blueprint/README.md). |
 | `FORMAT.md` | the whole language, written so that an agent can use it |
 | `tools/look.cjs` | checks one description and draws every level of it as PNG |
 | `tools/icons.cjs` | turns SVG icons into lines of a description |

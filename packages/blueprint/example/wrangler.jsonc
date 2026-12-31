@@ -1,0 +1,16 @@
+{
+  "name": "system-models-blueprint-example",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "send_metrics": false,
+  // What artifacts needs, besides the secret ARTIFACTS_SECRET, which start.js makes in .dev.vars. The names are fixed.
+  "durable_objects": {
+    "bindings": [
+      { "name": "ARTIFACTS", "class_name": "Artifact" },
+      { "name": "ARTIFACT_INDEX", "class_name": "ArtifactIndex" }
+    ]
+  },
+  "migrations": [{ "tag": "artifacts-v1", "new_sqlite_classes": ["Artifact", "ArtifactIndex"] }],
+  "dev": { "ip": "127.0.0.1", "port": 8812 }
+}

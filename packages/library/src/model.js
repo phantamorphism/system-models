@@ -25,15 +25,17 @@ SV.parse = function (text, ctx = {}) {
     if (top && top.what === 'contract') { if ((r = line.match(/^(\w+)\s*:\s*(.+)$/))) top.obj.rules.push({ name: r[1], types: list(r[2]), sig: r[2] }); else err(n, 'a contract line looks like "send: Order" or "find: id -> Order"'); return; }
     if (top && (top.what === 'shape' || top.what === 'look' || top.what === 'icon')) { const e = SV[top.what + 'Line'](top.obj, line); if (e) err(n, e); return; }
     if (top && top.what === 'flow') {
+      if ((r = line.match(/^called\s*:\s*(.+)$/))) { top.obj.label = r[1]; return; }
       if (!(r = line.match(/^(.+?)\s+(~>|->|<-)\s+(.+?)\s*:\s*(.+)$/))) return err(n, 'a flow line looks like "A -> B: Type"');
       const f = top.obj; later.push(() => link(f, r, n)); return;
     }
-    if (top && top.what === 'node' && top.obj.kind === 'interface' && !/^(note|is|uses)\s*:/.test(line) && (r = line.match(/^(\w+)\s*:\s*(.+)$/))) { top.obj.methods.push({ name: r[1], sig: r[2] }); return; }
+    if (top && top.what === 'node' && top.obj.kind === 'interface' && !/^(note|is|uses|called)\s*:/.test(line) && (r = line.match(/^(\w+)\s*:\s*(.+)$/))) { top.obj.methods.push({ name: r[1], sig: r[2] }); return; }
     if (top && top.what === 'node' && ((r = line.match(SV.NATURE)) || (r = line.match(SV.PARTLY)))) { const e = SV.natureLine(top.obj, r[1], r[2], true); if (e) err(n, e); return; }
     if (top && top.what === 'node' && (r = line.match(/^(uses|exposes|takes|gives)\s*:\s*(.+)$/))) {
       if (r[1] === 'uses') top.obj.uses.push(...list(r[2]).map(name => ({ name, line: n }))); else top.obj[r[1]] = list(r[2]); return;
     }
-    if (top && top.what === 'node' && (r = line.match(/^(state|is|note|from)\s*:\s*(.+)$/))) {
+    if (top && top.what === 'node' && (r = line.match(/^(state|is|note|from|called)\s*:\s*(.+)$/))) {
+      if (r[1] === 'called') { top.obj.label = r[2]; return; } // what is shown, where its name has to stay the same
       if (r[1] === 'from') { top.obj.fromLine = n; top.obj.from = r[2]; } else if (r[1] === 'state') top.obj.state = list(r[2]); else if (r[1] === 'is') { [top.obj.is, ...top.obj.also] = list(r[2]); } else top.obj[r[1]] = r[2]; return;
     }
     if (!top) {
@@ -53,6 +55,7 @@ SV.parse = function (text, ctx = {}) {
         const o = r[1] === 'shape' ? { name: w, about: null, parts: [], line: n } : { name: w, marks: [], line: n };
         if (!all.has(w)) all.set(w, o); stack.push({ indent, what: r[1], obj: o }); return;
       }
+      if ((r = line.match(/^link\s+(.+?)\s+(~>|->|<-)\s+(.+?)\s*:\s*(.+)$/))) { const q = r; later.push(() => link({ steps: [] }, q, n)); return; } // a line that no flow runs along
       if ((r = line.match(/^contract\s+(\w+)$/))) { const c = { name: r[1], rules: [] }, had = m.contracts.get(c.name); if (had) err(n, had.origin ? `contract ${c.name} already comes from ${had.origin}` : `contract ${c.name} is described twice`); else m.contracts.set(c.name, c); stack.push({ indent, what: 'contract', obj: c }); return; }
       if ((r = line.match(/^flow\s+(.+?)\s+every\s+([\d.]+)\s*s?$/))) { const f = { name: r[1], every: Math.max(.3, +r[2] || 5), steps: [] }; m.flows.push(f); stack.push({ indent, what: 'flow', obj: f }); return; }
       if ((r = line.match(/^flow\s+(.+?)\s+when\s+(.+?)\s+gets\s+(\w+)(?:\s*,\s*1 in (\d+))?(?:\s*,\s*after ([\d.]+)\s*s)?$/))) {
@@ -92,7 +95,7 @@ SV.parse = function (text, ctx = {}) {
       const key = [from, s.kind, to, s.type].join('|');
       let l = m.links.find(x => x.key === key);
       if (!l) { m.links.push(l = { key, from, to, kind: s.kind, type: s.type, flows: [] }); const e = SV.checkPorts(m, l), t = m.nodes.get(to); if (e) err(n, e); else if (s.kind !== 'read' && t.takes && !t.takes.includes(s.type)) err(n, `${SV.label(m, to)} doesn't take ${s.type}`); else { const no = SV.reaches(m, l); if (no) err(n, no); } }
-      if (!l.flows.includes(f.name)) l.flows.push(f.name);
+      if (f.name && !l.flows.includes(f.name)) l.flows.push(f.name);
       s.links.push(l);
     }
     if (s.by !== undefined) { // which operation of the other end's contract this is
@@ -169,10 +172,10 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     const o = a.nodes.get(n.name);
     if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}` }); }
     else if (o.parent !== n.parent) { mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}` }); }
-    else if (o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || SV.says(o) !== SV.says(n)) {
+    else if (L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || SV.says(o) !== SV.says(n)) {
       const M = x => (x.methods || []).map(q => `${q.name}: ${q.sig}`), asks = M(n).filter(q => !M(o).includes(q)), drops = M(o).filter(q => !M(n).includes(q));
       const add = n.state.filter(s => !o.state.includes(s)), del = o.state.filter(s => !n.state.includes(s));
-      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
+      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
     }
   }
   for (const o of a.nodes.values()) if (!m.nodes.has(o.name)) {
@@ -207,7 +210,7 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     const user = [...m.nodes.values()].find(z => z.status !== 'removed' && (word === 'contract' ? z.is === name : word === 'shape' && z.kind === name));
     out.push({ s: 'changed', def: name, at: user ? user.name : null, text: name, sub: (word === 'contract' ? (() => { const S = y => y.rules.map(r => `${r.name}: ${r.sig || r.types.join(', ')}`), plus = S(x).filter(r => !S(o).includes(r)), less = S(o).filter(r => !S(x).includes(r)); return [plus.length && `now has ${plus.join(', ')}`, less.length && `no longer has ${less.join(', ')}`].filter(Boolean).join('; ') || 'the contract reads differently'; })() : word === 'shape' && JSON.stringify(o.nature) !== JSON.stringify(x.nature) ? 'it behaves differently' : `the ${word} is drawn differently`) + by(x) });
   }
-  if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.name, sub: w });
+  if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w });
   m.changes = out;
   m.errors = m.errors.concat(a.errors.map(e => ({ line: e.line, msg: `before: ${e.msg}` })));
   return m;
