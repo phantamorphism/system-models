@@ -13,6 +13,7 @@
     "build": "node build.js",
     "test": "node test/lines.cjs && node test/names.cjs && node test/type.cjs && node test/viewer.cjs",
     "test:server": "node example/start.js --check",
+    "test:start": "node test/start.mjs",
     "start": "node example/start.js"
   },
   "dependencies": { "system-models": "0.1.0", "system-models-examples": "0.1.0" }

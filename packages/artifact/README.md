@@ -8,7 +8,11 @@ From the top of the repository, with Node 22 or later and git:
 
     npm run artifacts
 
-It starts a server on this machine with two sample documents, and prints a link to the viewer and the command that connects Claude Code. The first start gets artifacts from GitHub and installs its npm packages into `packages/artifact/.artifacts/`. To use a checkout of your own, build it there and set `ARTIFACTS=<path>`.
+It starts a server on this machine with two sample documents, and prints a link to the viewer and the command that connects Claude Code. The first start gets artifacts from GitHub and installs its npm packages into `packages/artifact/.artifacts/`. To use a checkout of your own, from commit `4a3c6e2` on, run `npm ci` and `npm run build` there and set `ARTIFACTS=<path>`.
+
+**Chat** in the viewer opens a panel in which you say what you want, and the model changes as you watch. If Claude Code or Codex is installed and signed in on this machine, it answers there without a key. Another model takes a line in `packages/artifact/example/.dev.vars`, such as `ANTHROPIC_API_KEY=...`. A key goes before the two programs, and `ARTIFACTS_CHAT` picks one. What there is to set is in [the README of artifacts](https://github.com/phantamorphism/artifacts#the-chat).
+
+Everything runs under the one command: the server, and a small helper that starts Claude Code or Codex for each message. Both listen on this machine only, and the helper takes nothing but requests that the server has signed. Ctrl-C ends all of it, and so does any other end of that command. If something runs on port 8798 already, it says so and doesn't start. `--port 9000` takes another port. The documents are in `packages/artifact/example/.wrangler/state/` and stay there, and `--state <folder>` keeps them somewhere else.
 
 ## Put it in your server
 
@@ -64,7 +68,7 @@ One node for each line, inside the node of the line it is indented under. So his
 | `src/viewer.js` | the script for the browser |
 | `example/` | the server that `npm run artifacts` starts |
 
-`npm test` needs nothing from artifacts. `npm run artifacts -- --check` runs the type in the real server, with the simulated browser that artifacts has for its tests.
+`npm test` needs nothing from artifacts. `npm run artifacts -- --check` runs the type in the real server, with the simulated browser that artifacts has for its tests. After that, `npm run test:start -w system-models-artifact` starts and ends `npm run artifacts` in every way it can end, and looks for processes that stay behind. In both, a small program stands in for Claude Code.
 
 ## Licence
 

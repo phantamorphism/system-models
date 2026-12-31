@@ -2,8 +2,9 @@
   "name": "system-models-artifact-example",
   "main": "worker.js",
   "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
   "send_metrics": false,
-  // What artifacts needs, besides the secret ARTIFACTS_SECRET, which start.js makes. The names are fixed.
+  // What artifacts needs, besides the secret ARTIFACTS_SECRET, which start.js makes in .dev.vars. The names are fixed.
   "durable_objects": {
     "bindings": [
       { "name": "ARTIFACTS", "class_name": "Artifact" },
