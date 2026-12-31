@@ -68,6 +68,15 @@ export async function run({ client, base, dir }) {
   await until(async () => (await text('photos')).includes('  bucket Thumbnails\n'), 'the words to arrive'); const last = (await changes('photos')).at(-1); ok(last.name === 'Mia' && last.ops.length === 1, 'what a person types is one change, in their name', last);
   const reader = await open({ id: 'leo', name: 'Leo' }, 'photos', 'view'); await until(() => reader.$('textarea'), 'the viewer'); ok(reader.$('textarea').readOnly, 'somebody who may only look can\'t type');
 
+  // ---- The chat beside it, with a program that plays Claude Code ----
+  const chat = await open(mia, 'photos'), outer = chat.page.window.document, press = name => [...outer.querySelectorAll('button')].find(b => b.textContent === name && !b.hidden);
+  const say = plan => { const field = outer.querySelector('#panel textarea'); field.value = JSON.stringify(plan); field.closest('form').dispatchEvent(new chat.page.window.Event('submit', { bubbles: true, cancelable: true })); };
+  await until(() => chat.root()?.querySelector('[data-node="Photo files"]') && press('Chat'), 'the chat\'s button').then(() => press('Chat').click());
+  say({ calls: [['artifact_guide', { type: 'systemmodel' }], ['artifact_read', { artifact: 'photos' }], ['artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Resizer\ndatabase Postgres\n')]] });
+  await until(() => chat.root().querySelector('[data-node="Resizer"]'), 'what the chat changed'); await until(() => press('Send') && press('Undo'), 'its end');
+  const said = (await changes('photos')).at(-1); ok(said.name === 'Claude Code' && said.for === 'Mia' && !/failed: /.test(outer.querySelector('#panel').textContent), 'the chat changes the model that is open, and it is drawn at once', said);
+  press('Undo').click(); await until(() => !chat.root().querySelector('[data-node="Resizer"]'), 'the undo'); ok(!chat.browser.blocked.length && !chat.browser.errors.length, 'and Undo takes it back', [chat.browser.blocked, chat.browser.errors]); chat.browser.close();
+
   // ---- What a draft would change, beside main ----
   await good(a, 'artifact_read', { artifact: 'photos' }); await good(a, 'artifact_fork', { artifact: 'photos', draft: 'lean' });
   await good(a, 'artifact_systemmodel_edit', { artifact: 'photos@lean', edits: [
