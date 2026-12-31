@@ -1,5 +1,5 @@
 // Where Blueprint comes from. It is private, so nothing of it is in this repository: BLUEPRINT=<path> says where a checkout
-// is, on the branch artifact-format or later. Without it, a folder beside this repository is tried.
+// is. Without it, the folder "blueprint" beside this repository is tried.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,8 +9,8 @@ const here = fileURLToPath(new URL('..', import.meta.url)), beside = path.resolv
 
 /** Builds Blueprint's type, gets artifacts the way Blueprint does, and makes both known here. Gives what starts a server. */
 export async function blueprint() {
-  const own = process.env.BLUEPRINT, tried = own ? [path.resolve(own)] : ['blueprint-format', 'blueprint'].map(d => path.join(beside, d)), dir = tried.map(d => path.join(d, 'packages/artifact')).find(d => fs.existsSync(path.join(d, 'src/type.ts')));
-  if (!dir) throw new Error(`There is no Blueprint with a document type in ${tried.join(' or ')}. Set BLUEPRINT to a checkout of its branch artifact-format.`);
+  const own = process.env.BLUEPRINT, tried = own ? [path.resolve(own)] : [path.join(beside, 'blueprint')], dir = tried.map(d => path.join(d, 'packages/artifact')).find(d => fs.existsSync(path.join(d, 'src/type.ts')));
+  if (!dir) throw new Error(`There is no Blueprint with a document type in ${tried.join(' or ')}. Set BLUEPRINT to an up-to-date checkout of it.`);
   if (!fs.existsSync(path.join(dir, '../../node_modules'))) throw new Error(`Blueprint in ${path.resolve(dir, '../..')} is not installed yet. Run "bun install" there.`);
   execFileSync('bun', ['build.ts'], { cwd: dir, stdio: 'inherit' });
   const from = f => import(pathToFileURL(path.join(dir, 'example', f)).href), { artifacts } = await from('artifacts.ts'), { serve } = await from('serve.ts'), documents = artifacts();

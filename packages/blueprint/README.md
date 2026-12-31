@@ -1,8 +1,8 @@
-# System models on Blueprint, a prototype
+# System models on Blueprint
 
-The same systems, kept as a graph instead of as text. Blueprint is a graph engine with a document type of its own for [artifacts](https://github.com/phantamorphism/artifacts). It brings the document, the questions and commands that agents use, history, drafts and the board. This folder brings what makes it a system: the kinds of parts, how they look, the checks, the simulation and the 3D view. Nothing is decided by it, and `packages/artifact` is not affected.
+The same systems, kept as a graph instead of as text. Blueprint is a graph engine with a document type of its own for [artifacts](https://github.com/phantamorphism/artifacts). It brings the document, the questions and commands that agents use, history, drafts and the board. This folder brings what makes it a system: the kinds of parts, how they look, the checks, the simulation and the 3D view. `packages/artifact` stays as it is: `npm run artifacts` keeps a system as text, with the text to type in beside the drawing.
 
-**Blueprint is not in this repository, and neither is anything built from it.** You need a checkout of it on the branch `artifact-format`. Without one this folder still builds and its tests still run, but it can't be started.
+**Blueprint is not in this repository, and neither is anything built from it.** You need a checkout of it. Without one this folder still builds and its tests still run, but it can't be started.
 
 ## See it
 
@@ -10,9 +10,9 @@ With Node 22.6 or later, [Bun](https://bun.sh) and git, and with `bun install` r
 
     BLUEPRINT=<path to Blueprint> npm run blueprint
 
-It prints a link to the viewer, with four of the examples in it. Without `BLUEPRINT` it tries the folders `blueprint-format` and `blueprint` beside this repository. The first start gets artifacts from GitHub into the checkout of Blueprint. `ARTIFACTS=<path>` takes a checkout of your own, from commit `7e6efb0` on.
+It prints a link to the viewer, with four of the examples in it. Without `BLUEPRINT` it tries the folder `blueprint` beside this repository. The first start gets artifacts from GitHub into the checkout of Blueprint. `ARTIFACTS=<path>` takes a checkout of your own, from commit `0020b2a` on.
 
-It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Ctrl-C ends everything it started, and so does any other end of that command.
+It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Documents of `npm run artifacts` can't be opened here, nor the other way round: keep the two folders apart. To take one along, give its text to `describe`. Ctrl-C ends everything it started, and so does any other end of that command.
 
 ## What is there
 

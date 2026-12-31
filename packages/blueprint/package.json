@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "SEE LICENSE IN README.md",
-  "description": "System models as an extension of Blueprint: its graph is the document, and this brings the kinds, the checks, the simulation and the 3D view. A prototype.",
+  "description": "System models as an extension of Blueprint: its graph is the document, and this brings the kinds, the checks, the simulation and the 3D view.",
   "type": "module",
   "scripts": {
     "build": "node build.js",
