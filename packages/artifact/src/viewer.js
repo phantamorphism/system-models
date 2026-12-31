@@ -1,7 +1,7 @@
 // What draws a system model in the browser, inside the frame of artifacts. `artifact` is all it has there, see
 // "artifacts/viewer". The drawing is the library's. Around it there is a strip with what can't be read, and the text.
 // build.js puts the platform libraries in front of this as PLATFORMS.
-import { mount } from 'system-models';
+import { mount, parse } from 'system-models';
 import { block, read, said } from './lines.js';
 import { change, replace } from './edits.js';
 
@@ -16,9 +16,11 @@ const css = `
 @media(max-width:760px){.halves{flex-direction:column}.text{flex:0 0 45%;border-inline-end:0;border-bottom:1px solid var(--line)}}`;
 const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
 const textOf = data => data.lines.map(l => l[1]).join('\n') + data.end;
+/** One version of the document: its text, its lines as a tree, and their IDs in the same order. */
+const version = data => { const text = textOf(data); return { text, ...read(text), ids: data.lines.map(l => l[0]) }; };
 
 artifact.viewer((element, now) => {
-  let text = textOf(now.data), tree = read(text);
+  let here = version(now.data), past = now.before ? version(now.before) : null; // past is only there while two versions are compared: here is then what came of it
   const wrong = el('button', { type: 'button', className: 'wrong', hidden: true }), open = el('button', { type: 'button', textContent: 'Text' });
   const area = el('textarea', { spellcheck: false, ariaLabel: 'The description', wrap: 'off' }), said_ = el('span'), theirs = el('button', { type: 'button', textContent: 'Drop mine' }), note = el('p', { hidden: true }, said_, theirs);
   const half = el('div', { className: 'text', hidden: true }, area, note), drawing = el('div', { className: 'drawing' });
@@ -28,23 +30,26 @@ artifact.viewer((element, now) => {
   // ---- The drawing ----
   let problems = [], state = null, model = null; // it already calls while it is being mounted
   model = mount(drawing, {
-    text, documents: PLATFORMS, theme: now.theme, scroll: 'drawing',
+    text: here.text, before: past && past.text, comparing: !!past, documents: PLATFORMS, theme: now.theme, scroll: 'drawing',
     onProblems(list) { problems = list; wrong.hidden = !list.length; wrong.textContent = list.length === 1 ? `Line ${list[0].line}: ${list[0].message}` : `${list.length} lines can't be read, the first is line ${list[0]?.line}`; },
     onChange(s) { state = s; if (model) tell(); },
   });
 
-  /** The line where something is described. */
-  const lineOf = ({ node, at, type, flow }) => {
-    if (type) return tree.items.find(x => new RegExp(`^(entity|message|event)\\s+${type}(\\s|$)`).test(said(x.text)));
-    if (node || !flow && at) { const n = model.model.nodes.get(node || at); return n && tree.items.find(x => x.line === n.line); }
-    return flow && tree.items.find(x => { const s = said(x.text); return s.startsWith('flow ') && [' every ', ' when '].some(w => s.slice(5).trimStart().startsWith(flow + w)); });
+  const modelOf = v => v === here ? model.model : v.model ??= parse(v.text, { documents: PLATFORMS });
+  /** The line of a version where something is described. */
+  const lineOf = (v, { node, at, type, flow }) => {
+    if (type) return v.items.find(x => new RegExp(`^(entity|message|event)\\s+${type}(\\s|$)`).test(said(x.text)));
+    if (node || !flow && at) { const n = modelOf(v).nodes.get(node || at); return n && v.items.find(x => x.line === n.line); }
+    return flow && v.items.find(x => { const s = said(x.text); return s.startsWith('flow ') && [' every ', ' when '].some(w => s.slice(5).trimStart().startsWith(flow + w)); });
   };
-  const idOf = x => now.data.lines[tree.items.indexOf(x)]?.[0];
-  function tell() { const x = lineOf(state); artifact.select(x ? [idOf(x)] : [], x ? block(tree.root, x).slice(0, 2000) : ''); }
+  function tell() { // what is gone is still drawn in a comparison, and is described only in the version before
+    for (const v of past ? [here, past] : [here]) { const x = lineOf(v, state); if (x) { artifact.select([v.ids[v.items.indexOf(x)]], block(v.root, x).slice(0, 2000)); return; } }
+    artifact.select([], '');
+  }
 
   /** The parts that a changed line is about: its own, the two ends of a step, or all that send and get a type. */
-  const about = x => {
-    const m = model.model, chain = []; for (let up = x; up && up.text !== undefined; up = up.parent) chain.push(up);
+  const about = (v, x) => {
+    const m = modelOf(v), chain = []; for (let up = x; up && up.text !== undefined; up = up.parent) chain.push(up);
     for (const up of chain) { const part = [...m.nodes.values()].find(n => n.line === up.line && n.kind !== 'shelf'); if (part && m.kind !== 'library') return [part.name]; }
     const top = said(chain[chain.length - 1].text), [word, name] = top.split(/\s+/);
     if (word === 'flow') {
@@ -57,10 +62,11 @@ artifact.viewer((element, now) => {
     if (word === 'shape') return [...m.nodes.values()].filter(n => n.kind === name).map(n => n.name);
     return [];
   };
-  const light = ({ ids, color }) => { const set = new Set(ids); model.light(now.data.lines.flatMap(([id], i) => set.has(id) ? about(tree.items[i]) : []), color); };
+  const light = ({ ids, color }) => { const set = new Set(ids); model.light((past ? [here, past] : [here]).flatMap(v => v.ids.flatMap((id, i) => set.has(id) ? about(v, v.items[i]) : [])), color); };
 
   // ---- The text beside it. What somebody types goes to the server as one small replacement, once they pause ----
-  let base = text, sending = null, late = null, pause = 0; // base: the text that what is in the field was made from
+  // While two versions are compared the field shows what came of it, and what somebody had typed waits in `aside`.
+  let base = here.text, sending = null, late = null, pause = 0, aside = null; // base: the text that what is in the field was made from
   const say = (words, mine) => { note.hidden = !words; said_.textContent = words || ''; theirs.hidden = !mine; };
   const put = value => { // others' changes, with the cursor where it was in the words
     if (area.value === value) return; const [a, b] = [area.selectionStart, area.selectionEnd], top = area.scrollTop, had = area.value; let i = 0; while (i < had.length && had[i] === value[i]) i++;
@@ -74,24 +80,34 @@ artifact.viewer((element, now) => {
     base = next; put(mixed); say('');
   };
   const send = async () => {
-    clearTimeout(pause); const mine = !sending && now.editable && change(base, area.value); if (!mine) return;
+    clearTimeout(pause); const mine = !sending && !past && now.editable && change(base, area.value); if (!mine) return;
     sending = area.value;
-    const { ok, text: why } = await artifact.run('edit', { edits: [{ old: mine.old, new: mine.new }] }), was = sending, next = late ?? (ok ? was : text); sending = late = null;
+    const { ok, text: why } = await artifact.run('edit', { edits: [{ old: mine.old, new: mine.new }] }), was = sending, next = late ?? (ok ? was : here.text); sending = late = null;
+    if (past) { if (ok) base = was; return; } // the rest is done when they stop comparing
     if (ok) { take(next, was); if (area.value !== base) typed(); } else { take(next, base); if (area.value !== base) say(`Not saved: ${why}`, true); }
   };
   const typed = () => { clearTimeout(pause); pause = setTimeout(send, 700); };
   area.oninput = typed; area.onblur = send;
-  theirs.onclick = () => { clearTimeout(pause); base = text; put(text); say(''); };
+  theirs.onclick = () => { clearTimeout(pause); base = here.text; put(here.text); say(''); };
   const show = on => { half.hidden = !on; open.setAttribute('aria-pressed', String(on)); if (!on) send(); };
   open.onclick = () => show(half.hidden);
   wrong.onclick = () => { show(true); const lines = area.value.split('\n'), n = Math.min(problems[0].line, lines.length), from = lines.slice(0, n - 1).reduce((k, l) => k + l.length + 1, 0); area.focus(); area.setSelectionRange(from, from + lines[n - 1].length); area.scrollTop = Math.max(0, (n - 6) * 21); };
-  const allow = () => { area.readOnly = !now.editable; if (!now.editable && area.value !== base) say('This can\'t be changed any more. What you typed last is not saved.', true); };
-  area.value = text; allow(); tell();
+  const allow = () => { area.readOnly = !now.editable; if (!now.editable && !past && area.value !== base) say('This can\'t be changed any more. What you typed last is not saved.', true); };
+  area.value = here.text; allow(); tell();
 
   return {
     update(next) {
-      now = next; const to = textOf(now.data);
-      if (to !== text) { text = to; tree = read(text); model.update({ text, theme: now.theme }); tell(); if (sending !== null) late = text; else take(text, base); } else model.update({ theme: now.theme });
+      const was = { text: here.text, before: past && past.text }; now = next; here = version(now.data); past = now.before ? version(now.before) : null;
+      const { text } = here, before = past && past.text, begins = past && was.before === null, ends = !past && was.before !== null;
+      // Where they are and how far they have zoomed in stays, but whoever asks what changed gets the list of it, which is at the top.
+      model.update({ text, before, theme: now.theme, ...((begins || ends) && { comparing: !!past }), ...(begins && { place: {} }) });
+      if (text !== was.text || before !== was.before) tell();
+      if (begins) { aside = area.value; say(''); }
+      if (past) put(text);
+      else {
+        if (ends) { area.value = aside ?? base; aside = null; }
+        if (sending !== null) late = text; else if (ends || text !== was.text) { take(text, base); if (ends && area.value !== base) typed(); }
+      }
       allow(); if (now.changed) light(now.changed);
     },
     end() { clearTimeout(pause); model.destroy(); },

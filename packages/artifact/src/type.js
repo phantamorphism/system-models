@@ -118,7 +118,7 @@ export const typeWith = ({ command, defineType, EditError, escape, only }, { scr
     },
 
     // Each line goes over the wire by itself, with its ID, so a change to one is a small message.
-    viewer: { script, data(doc) { const tree = treeOf(doc); return { lines: rows(tree).map(r => [r.node.id, r.text]), end: endOf(tree) }; } },
+    viewer: { script, compares: true, data(doc) { const tree = treeOf(doc); return { lines: rows(tree).map(r => [r.node.id, r.text]), end: endOf(tree) }; } },
 
     view(doc) {
       const tree = treeOf(doc), text = write(tree), { problems, kind } = look(text), wrong = new Set(problems.map(p => p.line)), { items } = read(text), wide = s => s.replace(/\t/g, '  ').length;

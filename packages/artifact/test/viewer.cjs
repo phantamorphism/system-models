@@ -8,7 +8,7 @@ function open(text, more = {}) {
   const dom = new JSDOM('<!DOCTYPE html><body><div id="viewer"></div></body>', { runScripts: 'outside-only', pretendToBeVisual: false }), w = dom.window, doc = new Document(type, text), errors = [];
   let q = new Map(), n = 0, clock = 0; w.requestAnimationFrame = f => (q.set(++n, f), n); w.cancelAnimationFrame = i => q.delete(i); w.ResizeObserver = class { observe() {} disconnect() {} }; w.matchMedia = () => ({ matches: false }); w.Element.prototype.setPointerCapture = () => {}; w.structuredClone = v => w.JSON.parse(JSON.stringify(v));
   const page = { w, doc, errors, picked: null, sent: [], editable: true, theme: 'light', ...more, tick(k = 1) { while (k--) { clock += 33; const a = q; q = new Map(); a.forEach(f => f(clock)); } }, frames: () => q.size };
-  const now = (changed = null) => w.JSON.parse(JSON.stringify({ data: type.viewer.data(doc.doc), editable: page.editable, theme: page.theme, user: 'Mia', changed }));
+  const now = (changed = null) => w.JSON.parse(JSON.stringify({ data: type.viewer.data(page.merged ?? doc.doc), ...(page.past && { before: type.viewer.data(page.past) }), editable: page.editable, theme: page.theme, user: 'Mia', changed }));
   page.show = ids => page.running.update(now(ids && { ids, by: 'Leo', color: '#c05' }));
   page.others = (old, next) => { doc.run('edit', { edits: [{ old, new: next }] }); page.show([...new Set(doc.ops.filter(o => o[0] !== 'delete').map(o => o[1]))]); };
   w.artifact = {
@@ -67,6 +67,32 @@ const lit = p => [...p.root.querySelectorAll('.lit')].map(e => e.parentElement.d
     const sent = p.sent.length; await p.area.onblur(); ok(p.sent.length === sent, 'and sends nothing');
   }
   { const p = open('system S\nserver A\n', { editable: false }); p.button('Text').click(); ok(p.area.readOnly && p.area.value === 'system S\nserver A\n' && p.$('.text p').hidden, 'a reader can still see the text'); }
+  { // a draft beside main: what it adds, changes and takes away
+    const main = photos, p = open(main, { editable: true }), was = p.doc.doc, id = w => p.doc.id(w), bucket = id('bucket Photo files'), marks = s => [...p.root.querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join();
+    p.doc.run('edit', { edits: [{ old: '  bucket Photo files\n', new: '  r2 Originals\n' }, { old: 'Name the file ~> Photo files', new: 'Name the file ~> Originals' }, { old: 'Thumbnailer <- Photo files', new: 'Thumbnailer <- Originals' }, { old: '  topic Photo events\n', new: '  topic Photo events\n    keeps: 7 days\n' }] });
+    // Said again as a removal and an addition, because a reworded line keeps its ID.
+    const merged = p.doc.doc, old = merged.nodes.get(bucket); if (old) { const { Edit } = require('./kit.cjs'), e = new Edit(merged), at = old.parent, c = merged.nodes.get(at).children; e.remove(bucket); e.insert({ parent: at, after: c[c.indexOf(bucket) - 1] ?? null }, 'line', { ...old.props }); p.doc.doc = e.doc; }
+    p.show(); p.tick(30); p.tap('Photos API'); p.tick(30); ok(!marks('added') && !p.root.querySelector('#changes[aria-pressed="true"]'), 'a draft on its own shows no comparison');
+    p.past = was; p.editable = false; p.show(); p.tick(30);
+    ok(marks('added') === 'Originals' && marks('removed') === 'Photo files' && marks('changed').includes('Photo events'), 'compared, parts that are new, gone and altered are marked', ['added', 'removed', 'changed'].map(marks));
+    ok(p.root.querySelector('#panel h2').textContent === 'What changed' && /Originals/.test(p.root.querySelector('#panel').textContent), 'and listed, from the top');
+    p.tap('Photo files'); ok(p.picked.ids.join() === bucket && p.picked.words === '  bucket Photo files', 'a part that is gone is selected by the line it had', p.picked);
+    p.tap('Originals'); ok(p.picked.ids.join() === id('r2 Originals'), 'a new one by the line it has', p.picked);
+    p.root.querySelector('[data-crumb=""]').click(); p.tap('Photos API'); p.tick(30); p.root.querySelector('#in').click(); const zoom = p.view();
+    p.doc.run('edit', { edits: [{ old: '      step Read a page\n', new: '      step Read a page\n        note: Ten at a time\n' }] }); p.show([id('note: Ten at a time')]); ok(p.view() === zoom && lit(p) !== '' && p.root.querySelector('#crumbs').textContent.includes('Photos API'), 'a change meanwhile keeps the level and the zoom, and lights up', lit(p));
+    p.root.querySelector('#changes').click(); p.doc.run('edit', { edits: [{ old: 'Ten at a time', new: 'Twenty at a time' }] }); p.show(); ok(!marks('added') && p.root.querySelector('#changes').getAttribute('aria-pressed') === 'false', 'whoever switches the marks off in the drawing is left alone'); p.root.querySelector('#changes').click();
+    p.past = null; p.editable = true; p.show(); p.tick(3); ok(!marks('removed') && !p.parts().includes('Photo files') && p.root.querySelector('#changes').hidden, 'and afterwards it is the draft alone');
+    p.running.end();
+    const q = open(main, { past: was, editable: false }); q.tick(2); ok(q.root.querySelector('#panel h2')?.textContent === 'What changed', 'a viewer that starts while they compare shows it at once'); q.running.end();
+  }
+  { // what is typed and what is compared stay apart
+    const p = open('system S\nserver A\nserver B\n'); p.button('Text').click(); const was = p.doc.doc, both = new Document(type, 'system S\nserver Main\nserver A\nserver B\n').doc, compare = on => { p.past = on ? was : null; p.merged = on ? both : null; p.editable = !on; p.show(); };
+    p.type('system S\nserver A\nserver Bee\n'); compare(true); ok(p.area.readOnly && p.area.value.includes('server Main') && !p.area.value.includes('Bee') && p.$('.text p').hidden, 'while they compare, the text is what came of it', p.area.value);
+    await p.area.onblur(); ok(!p.sent.length, 'and nothing is sent');
+    compare(false); ok(p.area.value === 'system S\nserver A\nserver Bee\n' && !p.area.readOnly, 'then what was typed is back', p.area.value); await p.area.onblur(); ok(p.doc.text === p.area.value && p.sent.length === 1, 'and is saved, to the draft');
+    let go; p.held = new Promise(r => { go = r; }); p.type(p.area.value.replace('Bee', 'Bay')); const sending = p.area.onblur(); compare(true); const show = p.show; p.show = () => {}; go(); await sending; p.held = null; p.show = show; compare(false);
+    ok(p.doc.text.includes('server Bay') && p.area.value === p.doc.text && p.$('.text p').hidden, 'also when they start to compare while it is on its way', [p.doc.text, p.area.value]); p.running.end();
+  }
   { // a platform library, with its icons
     const p = open('system S\nuse AWS\nlambda Resize\nsqs Jobs\nflow F every 2s\n  Jobs -> Resize: M\nmessage M\n  id: id\n'); p.tick(3); ok(p.$('.wrong').hidden && p.parts().join() === 'Resize,Jobs' || p.parts().length === 2, 'parts of the platform libraries are drawn', p.$('.wrong').textContent);
     const head = type.viewer.script.slice(0, type.viewer.script.indexOf('const PLATFORMS')); ok(['AWS Architecture Icons', 'Google Cloud product icons', 'Phosphor Icons', 'Apache License', 'konpa', 'Paweł Kuna', 'CC0', 'BSD-3-Clause'].every(w => head.includes(w)), 'and the script starts with the terms of their icons');
