@@ -1,0 +1,22 @@
+system New system
+about Change anything on the left and the model follows.
+
+entity Note as page
+  id: id
+  text: text
+message SaveNote
+  note: Note
+
+browser Browser
+  tab Notes tab
+    component Editor
+      state: draft
+
+server Server
+  actor Note keeper
+    state: note, editors
+  database Notes
+
+flow Save every 5s
+  Editor -> Note keeper: SaveNote
+  Note keeper -> Notes: Note

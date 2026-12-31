@@ -1,0 +1,41 @@
+system Provider platform
+about Takes a charge, weighs the risk and asks the bank. It stands inside Card payment, and also on its own.
+use Finance
+
+entity RiskScore as drop
+  payment: Payment
+  score: percent
+
+# "outside" parts stand in for whoever this system talks to.
+# They fall away when it is stood inside another system.
+outside phone Any shopper
+outside cloud Any shop
+outside bank Any bank
+
+cloud Edge
+  worker Provider API
+    is: Chargeable
+cluster Core
+  pod Payments pod
+    actor Payment record
+      state: payment, risk score, attempts
+  pod Risk pod
+    model Risk model
+vault Card vault
+  table cards
+  table payments
+
+flow Save a card every 8s
+  Any shopper -> Provider API: Card
+  Provider API -> cards: Card
+  Provider API -> Any shopper: Card
+
+flow Take a charge every 9s
+  Any shop -> Provider API: Charge
+  Provider API -> Payment record: Charge
+  Payment record <- Risk model: RiskScore
+  Payment record -> payments: Payment
+  Payment record -> Any bank: Authorise
+  Any bank -> Payment record: PaymentSettled
+  Payment record -> payments: Payment
+  Payment record -> Any shop: PaymentSettled

@@ -1,0 +1,71 @@
+system Agent framework
+about Agents are durable objects. They message each other, borrow containers and reach real machines.
+
+entity Task as ticket
+  id: id
+  goal: text
+  parent: Task?
+entity Command as terminal
+  argv: text[]
+  cwd: path
+entity File as page
+  path: path
+  bytes: bytes
+entity Thought as bolt
+  prompt: text
+  reply: text
+message Ask
+  task: Task
+  from: Agent
+message Answer
+  task: Task
+  summary: text
+message Run
+  command: Command
+event Exited
+  command: Command
+  code: int
+
+contract Agent
+  takes: Ask, Exited
+  gives: Answer, Run
+
+person You
+
+cloud Cloud
+  actor Lead agent
+    is: Agent
+    state: history, open tasks, who is helping
+  actor Helper agent
+    is: Agent
+    state: history, open tasks, container
+  container Sandbox
+    process Shell
+      state: running commands
+    files Workspace
+  bucket Blob store
+
+server Workshop machine
+  process SSH service
+    state: open shells
+  files Shared folder
+
+external Model provider
+  model Language model
+
+flow Delegate every 11s
+  You -> Lead agent: Ask
+  Lead agent <- Language model: Thought
+  Lead agent -> Helper agent: Ask
+  Helper agent -> Shell: Run
+  Shell <- Blob store: File
+  Shell -> Workspace: File
+  Shell -> Helper agent: Exited
+  Helper agent -> Lead agent: Answer
+  Lead agent -> You: Answer
+
+flow Work on a machine every 9s
+  Lead agent -> SSH service: Run
+  SSH service <- Shared folder: File
+  SSH service -> Lead agent: Exited
+  Lead agent -> Blob store: File

@@ -1,0 +1,152 @@
+# How a system is described
+
+Plain text. Indentation means "inside". An agent can write or edit it; the page draws every level, flow and change from it.
+Examples: `systems/*.txt`. Run `python3 build.py` to rebuild the page (`dist/index.html`).
+
+    system Photo sharing
+    about One line on what it is for.
+
+    entity Photo as picture        # a noun. It owns a colour, wherever it travels
+      id: id
+      owner: User                  # a field may be another type
+    message UploadPhoto            # asked of someone. Takes the colour of the entity it carries
+      photo: Photo
+    event PhotoReady               # something that happened
+      photo: Photo
+
+    contract FrameSource           # a promise several things can keep
+      gives: Frame
+
+    cloud Cloudflare               # <kind> <name>, names are unique in a system
+      worker Photos API
+        route POST /photos
+          step Check session
+            note: Optional, one sentence
+      actor Lead agent
+        is: Agent                  # keeps this contract
+        state: history, open tasks
+
+    flow Upload every 9s                                   # starts on a clock
+      Upload button -> Check session: UploadPhoto          # sends
+      Check session ~> Photo files: Photo                  # streams
+      Check session <- sessions: Session                   # reads
+      Camera or Network stream ~> Frame source: Frame      # either one
+    flow Make thumbnails when Thumbnail jobs gets MakeThumb, 1 in 5   # starts on an arrival
+
+- A line in a flow runs once whoever starts it was last reached in that flow.
+- Linking to a container enters it through its first child.
+- `new` before a type starts a fresh one. `+ink`, `+box`, `+text` mark a picture as it passes.
+- Looks for entities: picture, ticket, coin, page, terminal, bubble, tag, drop, key, person, bolt, box.
+- Kinds with their own body: server, laptop, phone, board, sensor, valve, browser, tab, component, webworker, serviceworker, cloud, worker, process, cluster, pod, container, queue, topic, database, table, bucket, files, actor, person, route, step, camera, model, external, clock, module, interface, class, function. Any other word works and gets a plain block.
+- New bodies and icons are defined in the same text, at the top level:
+
+      shape gateway                      # then use it as a kind: gateway Front gate
+        about: checks who may come in
+        box 70 30 6                      # width, depth, height
+        box 12 26 46 at -26 0 6          # "at X Y Z" is the middle of its base. Without it, a solid stands on the last one
+        box 12 26 46 at 26 0 6
+          right rect 8 10 10 20 ink      # draws on the last solid: its left, right or top face
+        prism 6 24 14 at 0 0 52          # sides, radius, height
+
+      look receipt                       # then: entity Receipt as receipt
+        path M7 0H31V27L19 24L7 27Z      # marks on a card 38 wide and 28 high
+        line 12 8 26 8 white
+
+  - Solids: box, roof (width depth height), cylinder, glass (radius height), cone (bottom top height), prism (sides radius height), ball (radius).
+  - Marks: rect X Y W H, circle X Y R, line X Y X Y, path (SVG path data), text X Y SIZE WORDS. All but text can end with a style: on a face ink, dark, screen, slot, fade, light; on an icon colour, white, deep, ink.
+  - A plot is 80 by 80 and 100 high; anything bigger is shrunk to fit. Far solids are drawn first, whatever the order in the text.
+  - A shape can borrow: `like: queue` makes it behave like a queue, and look like one unless it has solids of its own. `like` can name another shape too.
+  - `tag: SQS` names it, on a small nameplate if it has no icon. `in: pod` makes it an error to put one anywhere else.
+  - A shape or look named like a built-in one replaces it in that system. Each system has its own.
+- Documents refer to each other by the name on their first line. There are no addresses or versions: a set of documents is one folder.
+
+      library Finance                    # types, shapes, looks and contracts, no parts or flows
+      entity Money as tag
+        value: decimal
+
+      system Card payment
+      use Finance                        # or: use Finance, People
+      external Payment provider
+        from: Provider platform          # a whole system stands in this part
+
+      system Provider platform
+      outside cloud Any shop             # stands in for whoever it talks to
+
+  - `use` brings in everything a library holds, including what that library uses. Imported entities keep the library's colour where they can.
+  - The same name from two places with different meanings is an error, never a silent pick.
+  - `outside` parts let a system be drawn on its own. They fall away when it stands in another, and what they used to send has to come from the host.
+  - Lines to a system's inner parts read `Payment provider/Payment record`. The part's own name leads to its first inner part.
+  - Lines that cross in or out are checked against what the inner system says it takes and gives, from its lines to and from its `outside` parts.
+  - Circles are reported. A change in a library or an inner system shows under What changed in every system built on it, and is accepted in its own document.
+- Libraries that come with it: Cloudflare, AWS, Google Cloud, Kubernetes and Databases, each with a library of icons beside it (sources and terms in ICONS.md). `use AWS`, then `sqs Order queue`. No two of them use the same word, so one system can use them all. Open a library on the page to see its words.
+- Code goes inside whatever runs it (a process, a worker, a pod), and holds only more code. Describe what others depend on, not every function:
+
+      worker Sales API
+        module booking
+          exposes: placeBooking, BookingStore     # what other modules may use
+          function placeBooking
+            takes: BuySeat                        # a flow that sends it anything else is an error
+            gives: Booking
+            uses: BookingStore, other/helper      # depends on. "module/name" when two share a name
+          interface BookingStore                  # one method a line, and it counts as a contract
+            save: Booking
+            find: id -> Booking?
+        module storage
+          class AuroraStore
+            is: BookingStore                      # keeps that interface
+
+  - `tools/read-code.cjs SRC_DIR --host "worker API"` reads a TypeScript project and prints this level. For a change, run it on both versions and give each the other with `--with`, so both are folded the same way. It says on stderr what it left out. See `systems/code.*.txt`.
+  - `is: One, Two` when a class keeps more than one interface.
+  - `uses` stays inside one running thing. Between two of them, write a message in a flow.
+  - Inside code the page draws dependencies, and the messages that cross the edge. Following a flow shows the messages between functions.
+  - The page points out, under Worth a look: modules that depend on each other in a circle, use of a part its module doesn't expose, and use of a class directly when it keeps an interface. What changed says which of those are new.
+- Icons: any SVG file becomes an `icon` block. `node tools/icons.cjs NAME=FILE.svg --from "Pack, version, licence"` prints it (also `PACK.json#icon` for Iconify sets and React icon modules), and dropping an SVG on the page does the same.
+
+      icon rocket                        # marks on a card 100 by 100. "fill COLOUR PATH", "cut" for even-odd, "line COLOUR WIDTH PATH"
+        from: Tabler, MIT
+        fill #326ce5 M0 0L100 0L100 100Z
+
+      shape launcher
+        like: worker
+        cylinder 30 8
+        icon rocket 64 14                # SIZE DEPTH: cut out in clay, standing. "icon rocket 50 6 lies" lays it flat. "at X Y Z" places it
+
+  - `as: published` in an icon block keeps the artwork exactly as its owner drew it, on a card facing us. Use it for packs whose terms don't let you change the artwork.
+  - A shape with `like: queue` and nothing but icons keeps the queue's own body, with the icon on it or behind it (y below -9).
+  - `entity Photo as rocket` uses an icon as the look of what moves.
+- What a part really does. A kind says it in its shape block, a part can say otherwise, and it is acted out:
+
+      shape sqs
+        like: queue
+        tag: SQS                         # its name in messages. Drawn as a nameplate only when there is no icon
+        is: SQS                          # the contract below comes with it
+        delivers: at least once          # or at most once, exactly once, about once. At least once: some things arrive twice
+        keeps: 14 days                   # holds what nobody has taken, so a failure is tried again
+        retries: 3
+        works: 10 at a time              # the rest wait in line
+        lag: 2 s                         # reads can be this far behind (seconds on the drawing, not a promise)
+        called by: lambda, worker        # who can reach it. Anything else is an error. Matches a kind or what it is like, or anything around the caller
+        written by: aurora               # only who may change it. Anyone may still read
+        calls: lambda, sqs               # who it can send to
+        limit: 256 KB a message          # any number of these, shown in the panel
+      contract SQS                       # its real operations, one a line
+        SendMessage: body -> message id
+
+      sqs Orders                         # on a part, any of the lines above, and:
+        fails: 1 in 5                    # for the drawing: every other failure works on a second try
+        dead letters: Failed orders      # draws the line there
+        repeat: safe                     # also fine on a kind. Getting the same thing twice does no harm
+        copies: 3
+
+      flow Buy every 4s
+        Shop -> Orders: PlaceOrder by SendMessage    # which operation. Checked against the contract
+      flow Expire when Seat map gets Hold, after 10s # an alarm or a delay
+
+  - `works` and `fails` on a part you can step into hold for whatever crosses into it.
+  - Old data read from something that lags is followed onwards, into whatever stores it and whoever reads that.
+  - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, and reads that can see old data right after a write.
+  - What changed says what a swap does to behaviour, not only to names.
+- A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand.
+
+Code: `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `route.js` finds the roads, `sim.js` runs the flows, `app.js` is the page.
+Tests (they need RESVG, JSDOM and TYPESCRIPT set to where those packages are): `test/walk.cjs` presses everything in a simulated document; `test/shapes.cjs` defines new shapes; `test/docs.cjs` and `test/pages.cjs` check documents that refer to each other; `test/code.cjs` checks code and the platform libraries; `test/icons.cjs` checks SVG reading and adding icons; `test/read-code.cjs` checks the TypeScript reader; `test/still.cjs` draws stills. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

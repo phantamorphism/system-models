@@ -1,0 +1,73 @@
+system Video captions
+about Every uploaded video gets captions written by a model. What happens to a failed one, or one that arrives twice, is decided by the parts, not by the code.
+use Google Cloud
+
+entity Video as picture
+  id: id
+  title: text
+  file: text
+  seconds: int
+  state: waiting | captioned
+entity Captions as page
+  video: id
+  language: text
+  lines: text[]
+entity CaptionRow as tag
+  video: id
+  seconds: int
+  tokens: int
+message UploadVideo
+  video: Video
+event VideoStored
+  video: Video
+  generation: int
+message MakeCaptions
+  video: Video
+  language: text
+
+browser Creator's browser
+  component Upload form
+  component Video page
+    state: video, captions
+
+cloud Captions project
+  cloudstorage Uploads
+  eventarc Upload events
+  cloudrun Planner
+    repeat: safe
+    note: Creates the video's record first, and that fails if there already is one
+    function onUpload
+      takes: VideoStored
+      uses: CaptionQueue
+    interface CaptionQueue
+      add: Video, language
+    class TaskQueue
+      is: CaptionQueue
+  cloudtasks Caption jobs
+    retries: 4
+    note: One task for each video, so nothing has to stay on and wait for work
+  cloudrun Captioner
+    fails: 1 in 3
+  agentplatform Caption model
+  cloudstorage Caption files
+  firestore Videos
+  bigquery Caption usage
+
+flow Upload a video every 7s
+  Upload form -> Uploads: UploadVideo by insert
+  Uploads -> Upload events: VideoStored
+  Upload events -> onUpload: VideoStored by POST
+  onUpload -> Videos: Video by CreateDocument
+  onUpload -> TaskQueue: MakeCaptions
+  TaskQueue -> Caption jobs: MakeCaptions by CreateTask
+
+flow Write captions when Caption jobs gets MakeCaptions
+  Caption jobs -> Captioner: MakeCaptions by POST
+  Captioner <- Caption model: Captions by generateContent
+  Captioner -> Caption files: Captions by insert
+  Captioner -> Videos: Video by Commit
+  Captioner -> Caption usage: CaptionRow by AppendRows
+  Videos ~> Video page: Video
+
+flow Read captions every 9s
+  Video page <- Caption files: Captions by get

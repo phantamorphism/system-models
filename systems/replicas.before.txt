@@ -1,0 +1,110 @@
+system Shop database
+about A shop on Postgres. One copy takes the writes, two answer reads, and a log keeps search up to date.
+use Databases
+
+entity Account as person
+  id: id
+  name: text
+  address: text
+  updatedAt: time
+entity Order as ticket
+  id: id
+  account: id
+  shipTo: text
+  total: decimal
+entity Product as tag
+  id: id
+  title: text
+  price: decimal
+  version: int
+message ChangeAddress
+  account: Account
+event AddressSaved
+  account: Account
+message ReadAccount
+  account: Account
+message PlaceOrder
+  order: Order
+message ChangePrice
+  product: Product
+event ProductChanged
+  product: Product
+message FindProducts
+  product: Product
+
+browser Shopper's browser
+
+process Shop API
+  step Save address
+    note: Saves, reads the account back, and leaves that copy in the cache for the next page
+  step Place order
+    note: Takes the delivery address from the cached account
+  step Search shop
+    note: Search gives the ids, and the replicas give the prices, which can be a moment old
+
+pooler Write pool
+  note: Its connections go to the primary
+pooler Read pool
+  note: Its connections go to the replicas
+
+postgres Shop Postgres
+  writer Primary
+  reader Replicas
+    copies: 2
+    lag: 6 s
+    note: Well under a second behind on a quiet day. Drawn slower here, so you can see it
+
+redis Account cache
+  state: accounts, for ten minutes
+
+process Price import
+  note: New prices from suppliers
+
+changecapture Change reader
+kafka Product changes
+  note: One key per product, so changes to one product stay in order. A repeat does no harm, the indexer skips it
+  repeat: safe
+process Search indexer
+  note: Skips a version it already has
+  repeat: safe
+elasticsearch Product search
+
+flow Search every 8s
+  Shopper's browser -> Search shop: FindProducts
+  Search shop <- Product search: Product by search
+  Search shop -> Read pool: FindProducts by transaction
+  Read pool <- Replicas: Product by SELECT
+  Read pool -> Search shop: Product
+  Search shop -> Shopper's browser: Product
+
+flow Change my address every 16s
+  Shopper's browser -> Save address: ChangeAddress
+  Save address -> Write pool: ChangeAddress by transaction
+  Write pool -> Primary: ChangeAddress by UPDATE
+  Primary ~> Replicas: Account
+  Primary -> Write pool: AddressSaved
+  Write pool -> Save address: AddressSaved
+  Save address -> Write pool: ReadAccount by transaction
+  Write pool <- Primary: Account by SELECT
+  Write pool -> Save address: Account
+  Save address -> Account cache: Account by SET
+  Save address -> Shopper's browser: Account
+
+flow Order every 11s
+  Shopper's browser -> Place order: PlaceOrder
+  Place order <- Account cache: Account by GET
+  Place order -> Write pool: PlaceOrder by transaction
+  Write pool -> Primary: PlaceOrder by INSERT
+
+flow Change prices every 32s
+  Price import -> Write pool: ChangePrice by transaction
+  Write pool -> Primary: ChangePrice by UPDATE
+  Primary ~> Replicas: Product
+  Primary ~> Change reader: Product by stream
+
+flow Pass changes on when Change reader gets Product
+  Change reader -> Product changes: ProductChanged by send
+
+flow Index when Product changes gets ProductChanged
+  Product changes -> Search indexer: ProductChanged
+  Search indexer -> Product search: Product by index

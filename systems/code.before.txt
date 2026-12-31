@@ -1,0 +1,128 @@
+system Real code
+about Read from the source of @puppeteer/browsers 2.11.2, the tool that downloads browsers for tests. Google, Apache-2.0
+# The types and the code are printed by tools/read-code.cjs from the .ts files in the npm package, and not touched since:
+#   node tools/read-code.cjs 2.11.2/src --with 2.12.0/src --host "process Install command"
+
+entity InstallOptions
+  cacheDir: text
+  platform: BrowserPlatform?
+  browser: Browser
+  buildId: text
+  buildIdAlias: text?
+  downloadProgressCallback: 'default' | callback?
+  baseUrl: text?
+  unpack: boolean?
+  forceFallbackForTesting: boolean?
+  installDeps: boolean?
+
+# What each class offers to others
+contract InstalledBrowser
+  path: -> text
+  readMetadata: -> Metadata
+  writeMetadata: Metadata
+contract Cache
+  rootDir: -> text
+  browserRoot: Browser -> text
+  metadataFile: Browser -> text
+  readMetadata: Browser -> Metadata
+  writeMetadata: Browser, Metadata
+  resolveAlias: Browser, alias -> text?
+  installationDir: Browser, BrowserPlatform, buildId -> text
+  clear: -> nothing
+  uninstall: Browser, BrowserPlatform, buildId
+  getInstalledBrowsers: -> InstalledBrowser[]
+  computeExecutablePath: ComputeExecutablePathOptions -> text
+contract CLI
+  run: argv
+contract Process
+  nodeProcess: -> ChildProcess
+  close: -> nothing
+  hasClosed: -> nothing
+  kill: -> nothing
+  getRecentLogs: -> text[]
+  waitForLineOutput: RegExp, timeout? -> text
+
+process Install command
+  module Cache.ts
+    exposes: InstalledBrowser, Cache
+    class InstalledBrowser
+      is: InstalledBrowser
+      uses: Cache
+    class Cache
+      is: Cache
+      uses: InstalledBrowser, browser-data
+  module CLI.ts
+    exposes: CLI
+    class CLI
+      state: allow cache path override
+      is: CLI
+      uses: Cache, InstalledBrowser, browser-data, install, launch and others
+  module fileUtil.ts
+    note: Offers unpackArchive
+  module httpUtil.ts
+    note: Offers headHttpRequest, downloadFile, getJSON, getText
+  module install.ts
+    note: Also offers getInstalledBrowsers, uninstall, canDownload
+    exposes: install
+    function install
+      note: Downloads and unpacks the browser archive according to the InstallOptions
+      takes: InstallOptions
+      uses: Cache, InstalledBrowser, browser-data, fileUtil.ts, httpUtil.ts
+  module launch.ts
+    exposes: Process, launch and others
+    class Process
+      state: exited, hooks ran, logs
+      is: Process
+    function launch and others
+      note: computeSystemExecutablePath, computeExecutablePath, launch
+      uses: Cache, Process, browser-data
+  module browser-data
+    note: Offers resolveBuildId, resolveSystemExecutablePaths, getVersionComparator, downloadUrls, executablePathByBrowser
+    uses: httpUtil.ts
+
+# By hand from here on, each from what the source says.
+# What travels. CLI.ts reads browser@build, chrome.ts and install.ts name the addresses and the lists.
+message InstallCommand
+  browser: Browser
+  build: text
+entity DownloadAddress as key
+  url: text
+entity BrowserArchive as box
+  file: text
+entity VersionList as page
+  channels: text
+entity BuildDownloads as page
+  platform: text
+  url: text
+message ResolveBuild
+  browser: Browser
+  tag: text
+
+person Developer
+files Browser cache
+  note: The folder in cacheDir, one folder for each browser and build
+cloud Google
+  bucket Chrome downloads
+    note: storage.googleapis.com/chrome-for-testing-public
+  files Chrome version lists
+    note: googlechromelabs.github.io/chrome-for-testing
+
+# npx @puppeteer/browsers install chrome@stable
+flow Install Chrome every 10s
+  Developer -> CLI: InstallCommand by run
+  CLI -> browser-data: ResolveBuild
+  browser-data -> httpUtil.ts: ResolveBuild
+  httpUtil.ts <- Chrome version lists: VersionList
+  CLI -> install: InstallOptions
+  install <- browser-data: DownloadAddress
+  install -> httpUtil.ts: DownloadAddress
+  httpUtil.ts <- Chrome downloads: BrowserArchive
+  install -> fileUtil.ts: BrowserArchive
+  fileUtil.ts -> Browser cache: BrowserArchive
+
+# install.ts catches a failed download and asks the lists for another address.
+flow First address fails every 17s
+  CLI -> install: InstallOptions
+  install -> httpUtil.ts: DownloadAddress
+  httpUtil.ts <- Chrome version lists: BuildDownloads
+  httpUtil.ts <- Chrome downloads: BrowserArchive

@@ -1,0 +1,74 @@
+system Card payment
+about One order, paid by card. The money is only certain once the bank says so.
+
+# Money, cards and charges come from a library, so every system means the same thing by them.
+use Finance
+
+entity Order as ticket
+  id: id
+  items: Item[]
+  total: Money
+  status: open | paid | shipped
+entity Entry as page
+  payment: Payment
+  account: text
+  debit: Money
+  credit: Money
+message PlaceOrder
+  order: Order
+  card: Card
+event OrderPaid
+  order: Order
+
+phone Shopper's phone
+  browser Mobile browser
+    tab Checkout tab
+      component Card form
+        note: The card number goes to the provider, never to the shop
+      component Order status
+        state: order
+
+cloud Shop
+  worker Checkout API
+    route POST /orders
+    route POST /webhooks
+      step Check signature
+      step Ignore repeats
+        state: seen event ids
+  actor Order keeper
+    state: order, attempts, retry key
+  topic Order events
+  database Ledger
+    table orders
+    table entries
+
+# This part is a whole system of its own, described in its own document.
+external Payment provider
+  from: Provider platform
+
+bank Shopper's bank
+
+server Warehouse
+  process Packing service
+    state: orders to pack
+
+flow Pay every 10s
+  Card form -> Payment provider: Card
+  Payment provider -> Card form: Card
+  Card form -> POST /orders: PlaceOrder
+  POST /orders -> Order keeper: PlaceOrder
+  Order keeper -> orders: Order
+  Order keeper -> Payment provider: Charge
+
+flow Ask the bank when Payment provider/Payment record gets Charge
+  Payment provider/Payment record -> Shopper's bank: Authorise
+
+flow Settle when Shopper's bank gets Authorise
+  Shopper's bank -> Payment provider/Payment record: PaymentSettled
+  Payment provider/Payment record -> Check signature: PaymentSettled
+  Check signature -> Ignore repeats: PaymentSettled
+  Ignore repeats -> Order keeper: PaymentSettled
+  Order keeper -> entries: Entry
+  Order keeper -> Order events: OrderPaid
+  Order events -> Order status: OrderPaid
+  Order events -> Packing service: OrderPaid

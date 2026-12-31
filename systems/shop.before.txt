@@ -1,0 +1,99 @@
+system Shop on Kubernetes
+about A shop whose carts live in the cluster. One cart pod takes the writes, the other copies it, and each has a volume.
+use Kubernetes
+
+entity Cart as tag
+  id: id
+  lines: CartLine[]
+  version: int
+entity CartLine as box
+  sku: text
+  quantity: int
+entity Order as ticket
+  id: id
+  cart: Cart
+  total: decimal
+  status: placed | paid | refused
+entity DeliveryPrice as coin
+  region: text
+  price: decimal
+entity PodAddress as key
+  name: text
+  ip: text
+message AddToCart
+  cart: Cart
+  line: CartLine
+message PlaceOrder
+  order: Order
+message ChargeCard
+  order: Order
+message SweepCarts
+  cart: Cart
+  olderThan: days
+event CartSaved
+  cart: Cart
+event CardCharged
+  order: Order
+
+browser Shopper's browser
+
+cluster Shop cluster
+  namespace shop
+    gateway Front gate
+    kservice Storefront address
+    deployment Storefront
+      copies: 3
+      retries: 2
+    configmap Delivery prices
+  namespace carts
+    kservice Cart address
+      note: Headless. It gives out each pod's own address, so a caller can pick the pod that takes writes.
+    statefulset Cart store
+      copies: 2
+      pod carts-0
+        state: carts
+        note: Takes every write, and answers the reads that have to be right.
+      pod carts-1
+        state: copy of carts
+        lag: 3 s
+        note: A copy, ready to take over.
+    volumeclaim data-carts-0
+    volumeclaim data-carts-1
+    cronjob Nightly sweep
+    kjob Sweep old carts
+      repeat: safe
+
+external Card processor
+  fails: 1 in 4
+  repeat: safe
+  note: Charges once for each order id, however often it is asked.
+database Orders
+
+flow Add to the cart every 7s
+  Shopper's browser -> Front gate: AddToCart by route
+  Front gate -> Storefront address: AddToCart by connect
+  Storefront address -> Storefront: AddToCart
+  Storefront <- Cart address: PodAddress by resolve
+  Storefront -> carts-0: AddToCart
+  carts-0 -> Storefront: CartSaved
+  Storefront <- carts-0: Cart
+  Storefront -> Shopper's browser: Cart
+
+flow Keep the cart when carts-0 gets AddToCart
+  carts-0 -> data-carts-0: Cart
+  carts-0 ~> carts-1: Cart
+  carts-1 -> data-carts-1: Cart
+
+flow Check out every 11s
+  Shopper's browser -> Front gate: PlaceOrder by route
+  Front gate -> Storefront address: PlaceOrder by connect
+  Storefront address -> Storefront: PlaceOrder
+  Storefront <- Delivery prices: DeliveryPrice by mount
+  Storefront <- carts-0: Cart
+  Storefront -> Card processor: ChargeCard
+  Card processor -> Storefront: CardCharged
+  Storefront -> Orders: Order
+
+flow Sweep every 16s
+  Nightly sweep -> Sweep old carts: SweepCarts by create
+  Sweep old carts -> carts-0: SweepCarts

@@ -1,0 +1,84 @@
+system Photo sharing
+about Upload a photo in the browser, see it everywhere a moment later.
+
+# Types first: the nouns, then the messages and events that carry them.
+entity Photo as picture
+  id: id
+  owner: User
+  taken: time
+  thumb: url
+entity User as person
+  id: id
+  name: text
+entity Session as key
+  user: User
+  expires: time
+message UploadPhoto
+  photo: Photo
+  file: bytes
+message ListPhotos
+  owner: User
+  before: time
+message PhotoPage
+  photos: Photo[]
+message MakeThumb
+  photo: Photo
+  width: int
+event PhotoReady
+  photo: Photo
+
+# Then what exists. Indentation is what sits inside what.
+laptop Someone's laptop
+  browser Browser
+    tab Photos tab
+      component Upload button
+        state: chosen file
+      component Photo grid
+        state: visible photos
+      webworker Resize worker
+        note: Shrinks the file before it leaves the tab
+    serviceworker Offline cache
+      state: last page of photos
+
+cloud Cloudflare
+  worker Photos API
+    route POST /photos
+      step Check session
+      step Name the file
+    route GET /photos
+      step Read a page
+  queue Thumbnail jobs
+  topic Photo events
+  bucket Photo files
+
+cluster Kubernetes
+  pod Thumbs pod
+    process Thumbnailer
+      state: current job
+
+database Postgres
+  table sessions
+  table photos
+
+# Then what happens. -> sends, ~> streams, <- reads.
+flow Upload every 9s
+  Upload button -> Resize worker: UploadPhoto
+  Resize worker -> Check session: UploadPhoto
+  Check session <- sessions: Session
+  Check session -> Name the file: UploadPhoto
+  Name the file ~> Photo files: Photo
+  Name the file -> photos: Photo
+  Name the file -> Thumbnail jobs: MakeThumb
+
+flow Make thumbnails when Thumbnail jobs gets MakeThumb
+  Thumbnail jobs -> Thumbnailer: MakeThumb
+  Thumbnailer <- Photo files: Photo
+  Thumbnailer -> photos: Photo
+  Thumbnailer -> Photo events: PhotoReady
+  Photo events -> Photo grid: PhotoReady
+
+flow Browse every 7s
+  Photo grid -> Offline cache: ListPhotos
+  Offline cache -> Read a page: ListPhotos
+  Read a page <- photos: PhotoPage
+  Read a page -> Photo grid: PhotoPage

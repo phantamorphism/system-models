@@ -1,0 +1,104 @@
+system Live chat
+about Every room is one Durable Object. It holds the open sockets, stores the messages and passes each one on. Members who are away get one alert for everything they missed.
+use Cloudflare
+
+entity Message as bubble
+  id: id
+  author: Member
+  text: text
+  sentAt: time
+  file: File?
+entity Member as person
+  id: id
+  name: text
+  alerts: on | off
+  unread: int
+entity Session as key
+  token: text
+  member: Member
+  expires: time
+entity File as picture
+  key: text
+  type: text
+  bytes: int
+
+message JoinRoom
+  room: text
+  session: Session
+  lastSeen: id?
+message Say
+  message: Message
+event MessagePosted
+  message: Message
+message SendDigest
+  at: time
+  since: time
+message PushAlert
+  messages: Message[]
+  member: Member
+message AddUnread
+  member: Member
+  count: int
+message UploadFile
+  file: File
+message SetAlarm
+  at: time
+
+browser Chat app
+  component Message list
+    state: messages, last one seen
+  component Composer
+    state: draft
+
+cloud Cloudflare network
+  cfworker Chat API
+    route GET /room
+      note: Checks the session and hands the WebSocket upgrade to the room. After that this Worker is out of the way
+    route PUT /file
+  kv Sessions
+  durableobject Room
+    note: One for each room name
+    dosockets Open sockets
+      state: member and last one seen, for each socket
+    step Post message
+      note: Gives it an id and a time, stores it, passes it on
+    dostorage Message log
+      state: messages, time of the last digest
+      repeat: safe
+    doalarm Room alarm
+      state: when to send the next digest
+    step Send digest
+      fails: 1 in 4
+      note: Adds to each member's unread count, then calls the push service. When that does not answer it throws, so the alarm runs again
+  d1 Members
+  r2 Shared files
+
+external Push service
+
+flow Join a room every 9s
+  Message list -> GET /room: JoinRoom by fetch
+  GET /room <- Sessions: Session by get
+  GET /room -> Open sockets: JoinRoom by acceptWebSocket
+  Open sockets <- Message log: Message by exec
+  Open sockets ~> Message list: Message
+
+flow Say something every 4s
+  Composer -> Open sockets: Say by webSocketMessage
+  Open sockets -> Post message: Say
+  Post message -> Message log: Message by exec
+  Post message -> Open sockets: MessagePosted
+  Open sockets ~> Message list: MessagePosted
+
+flow Share a file every 13s
+  Composer -> PUT /file: UploadFile by fetch
+  PUT /file -> Shared files: File by put
+
+flow Plan the digest when Post message gets Say, 1 in 2
+  Post message -> Room alarm: SetAlarm by setAlarm
+
+flow Send the digest when Room alarm gets SetAlarm, after 10s
+  Room alarm -> Send digest: SendDigest
+  Send digest <- Message log: Message by exec
+  Send digest <- Members: Member by batch
+  Send digest -> Members: AddUnread by batch
+  Send digest -> Push service: PushAlert

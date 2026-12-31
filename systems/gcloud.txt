@@ -1,0 +1,632 @@
+library Google Cloud
+about Google Cloud's usual building blocks, by the names they have now, with what each one promises.
+use Google Cloud icons
+
+# Where code runs
+
+shape cloudrun
+  tag: Cloud Run
+  is: CloudRun
+  about: containers behind one stable address. More copies when it is busy, none when nobody calls
+  works: 80 at a time
+  limit: 80 requests at once in each copy by default, 1,000 at most
+  limit: 60 minutes a request at most, 5 by default. An open WebSocket counts as one request
+  limit: 32 MiB a request or answer over HTTP/1
+  limit: copies share nothing, and files written inside one go when it stops
+  box 76 74 5
+  box 60 16 24 at 0 -24 5
+  box 60 16 24 at 0 1 5
+  box 60 16 24 at 0 26 5
+    left rect 4 4 3 16 dark
+    left rect 11 4 3 16 dark
+    left rect 18 4 3 16 dark
+    left rect 25 4 3 16 dark
+    left rect 32 4 3 16 dark
+    left rect 39 4 3 16 dark
+    left rect 46 4 3 16 dark
+    left rect 53 4 3 16 dark
+    right line 8 2 8 22
+  icon cloudrunicon 44 6 at 0 -24 29
+contract CloudRun
+  GET: path, headers -> answer
+  POST: body -> answer. Any 2xx tells Pub/Sub, Eventarc or Cloud Tasks that the work is done
+  WebSocket: messages both ways, until the request times out
+  update_traffic: share of requests -> revision
+
+shape runfunction
+  tag: Cloud Run function
+  is: CloudRunFunctions
+  about: one handler, deployed from source and run as a Cloud Run service. Started by a request or by an event through Eventarc
+  limit: 60 minutes for a request, 9 for an event when made with the Cloud Functions API
+  limit: a failed event is tried again only if its trigger says so
+  prism 8 38 8 at 2 2 0
+  prism 8 28 10 at 6 6 8
+  prism 8 19 7 at 8 8 18
+    top path M5 -16L-11 4H-2L-5 17L11 -4H2Z ink
+  box 26 8 18 at -20 -20 8
+  icon serverlessicon 44 6 at -20 -20 26
+contract CloudRunFunctions
+  http: request -> answer
+  cloudEvent: event -> nothing. Returning without an error accepts it
+
+shape runjob
+  tag: Cloud Run job
+  is: CloudRunJobs
+  about: a container that runs to the end and stops, as one task or thousands side by side. It has no public address
+  retries: 3
+  limit: 7 days a task at most, 12 hours with a GPU
+  limit: 10,000 tasks in one run at most
+  limit: a failed task is run again from its start, 3 times by default and 10 at most
+  box 78 70 5
+  box 50 11 9 at -11 -4 5
+  box 28 11 9 at -22 11 5
+  box 40 11 9 at -16 26 5
+  box 6 50 24 at 33 11 5
+    right rect 0 0 10 8 ink
+    right rect 20 0 10 8 ink
+    right rect 40 0 10 8 ink
+    right rect 10 8 10 8 ink
+    right rect 30 8 10 8 ink
+    right rect 0 16 10 8 ink
+    right rect 20 16 10 8 ink
+    right rect 40 16 10 8 ink
+  icon cloudrunicon 42 6 at -8 -28 8
+contract CloudRunJobs
+  run: overrides, task count -> execution
+  cancel: execution
+  patch: image, tasks, retries, timeout
+
+shape workerpool
+  tag: Worker pool
+  is: CloudRunWorkerPools
+  about: Cloud Run containers that stay on and pull their own work. They have no address, so nothing can call them
+  called by: queue, topic, gsubscription, kafka
+  limit: the number of copies is yours to set, unless you add an autoscaler
+  limit: scaling on CPU is in preview and never goes below 1
+  box 78 58 6
+  box 66 12 26 at 0 -20 6
+  cylinder 11 16 at -25 12 6
+  cylinder 4 8 at -25 12 22
+  cylinder 9 6 at -25 12 30
+  cylinder 11 16 at 0 12 6
+  cylinder 4 2 at 0 12 22
+  cylinder 9 6 at 0 12 24
+  cylinder 11 16 at 25 12 6
+  cylinder 4 11 at 25 12 22
+  cylinder 9 6 at 25 12 33
+  icon cloudrunicon 44 6 at 0 -20 32
+contract CloudRunWorkerPools
+  patch: image, number of copies -> revision
+  delete: worker pool
+
+shape gke
+  tag: GKE
+  like: cluster
+  is: GKE
+  about: Kubernetes with the control plane run by Google. In Autopilot mode Google runs the machines too
+  limit: 5,000 machines a cluster in Autopilot, 65,000 in Standard
+  limit: 256 pods a machine at most in Autopilot, 512 in Standard
+  prism 6 39 8
+  prism 6 17 16 at -13 -13 8
+  box 20 20 9 at 22 -14 8
+  box 7 7 7 at 17 -14 17
+  box 7 7 7 at 27 -14 17
+  box 20 20 9 at 16 16 8
+  box 7 7 7 at 11 16 17
+  box 7 7 7 at 21 16 17
+  box 20 20 9 at -14 22 8
+  box 7 7 7 at -19 22 17
+  icon gkeicon 44 6 at -13 -13 24
+contract GKE
+  create: cluster, Autopilot or Standard
+  update: cluster
+  setSize: node pool, machines
+  setAutoscaling: node pool, fewest and most machines
+  rollback: node pool upgrade
+
+shape computeengine
+  tag: Compute Engine
+  like: server
+  is: ComputeEngine
+  about: a virtual machine that is yours to run, patch and restart
+  limit: one in a managed instance group is made again when it fails
+  box 8 8 5 at -26 -20 0
+  box 8 8 5 at 26 -20 0
+  box 8 8 5 at -26 20 0
+  box 8 8 5 at 26 20 0
+  box 66 54 32 at 0 0 5
+    left rect 4 4 34 11 dark
+    left rect 4 18 34 11 dark
+    left line 8 9.5 22 9.5 light
+    left line 8 23.5 22 23.5 light
+    left circle 58 7 2 ink
+    left circle 58 14 2 ink
+    left rect 44 21 17 3 slot
+    left rect 44 26 17 3 slot
+    right rect 6 6 42 2.500 dark
+    right rect 6 12 42 2.500 dark
+    right rect 6 18 42 2.500 dark
+    right rect 6 24 42 2.500 dark
+  icon computeengineicon 46 6 at 0 -8 37
+contract ComputeEngine
+  insert: machine type, disks, image -> instance
+  start: instance
+  stop: instance
+  suspend: instance, memory kept
+  resume: instance
+  delete: instance
+
+# How work and events travel
+
+shape pubsub
+  tag: Pub/Sub
+  like: topic
+  is: PubSub
+  about: a topic. Every subscription gets its own copy of every message, by push or by pull
+  delivers: at least once
+  keeps: 7 days, 31 at most
+  limit: in no order, unless messages share an ordering key and are published in one region
+  limit: exactly once only on a pull subscription, read from one region
+  limit: a failure is tried again until the message expires. With a dead letter topic, after 5 to 100 tries it goes there
+  limit: 10 MB a message
+  limit: 1 MB a second for each ordering key
+  cylinder 18 22 at 2 -20 0
+  cylinder 13 6 at 2 -20 22
+  box 8 20 6 at 2 -2 0
+  box 72 8 6 at 0 9 0
+  box 21 24 8 at -28 26 0
+  box 21 24 8 at 0 26 0
+  box 21 24 8 at 28 26 0
+  box 12 12 12 at -28 27 8
+  box 12 12 12 at 0 27 8
+  box 12 12 12 at 28 27 8
+  icon integrationicon 44 6 at 2 -20 28
+contract PubSub
+  Publish: up to 1,000 messages, ordering key -> message ids
+  CreateSubscription: push, pull or export, filter, retry policy, dead letter topic
+  StreamingPull: messages as they come, over one open connection
+  Acknowledge: ack ids
+  ModifyAckDeadline: ack ids, seconds. 0 hands the message back
+
+shape gsubscription
+  tag: Subscription
+  is: PubSubSubscription
+  about: one reader's own copy of a Pub/Sub topic. Its order, retries and dead letters are set here, not on the topic
+  delivers: at least once
+  keeps: 7 days, 31 at most
+  limit: a message not acknowledged in 10 s comes back. 600 s at most, and the reader can ask for longer
+  limit: with an ordering key, one message sent again brings back all the later ones for that key
+  limit: exactly once only for pull, read from one region
+  limit: dead letters after 5 to 100 tries, counted roughly. Without a dead letter topic it is tried until it expires
+  limit: gone after 31 days with no reader
+  box 60 48 4
+  box 60 4 9 at 0 -22 4
+  box 4 44 9 at -28 2 4
+  box 46 34 6 at 2 4 4
+    top line 6 8 40 8
+    top line 6 15 32 15
+  cylinder 2.500 14 at -26 -20 13
+  cylinder 2.500 14 at 26 -20 13
+  cylinder 2.500 18 at 26 20 4
+  cylinder 2.500 18 at -26 20 4
+  box 60 48 4 at 0 0 26
+  box 4 44 7 at -28 2 30
+  box 46 32 4 at 2 6 30
+    top line 6 9 40 9
+    top line 6 16 32 16
+    top line 6 23 38 23
+  icon integrationicon 42 6 at 0 -21 30
+contract PubSubSubscription
+  Pull: how many -> messages
+  StreamingPull: messages as they come, over one open connection
+  Acknowledge: ack ids
+  ModifyAckDeadline: ack ids, seconds. 0 hands the message back
+  Seek: a time or a snapshot -> messages replayed
+
+shape cloudtasks
+  tag: Cloud Tasks
+  like: queue
+  is: CloudTasks
+  about: a queue that calls an address for you, one request a task, at the pace you set
+  delivers: at least once
+  keeps: 31 days
+  limit: the queue sets the pace. 500 calls a second and 1,000 at once unless you say less
+  limit: in no particular order
+  limit: a failure is tried again, 100 times unless you say otherwise, then the task is deleted. It has no dead letters of its own
+  limit: a task can wait up to 30 days before it runs
+  limit: a task with a name used before is refused, for up to 24 hours after that one is gone
+  icon integrationicon 44 6 at 0 -20 14
+contract CloudTasks
+  CreateTask: address, body, name, when to run -> task
+  BufferTask: body -> task. The queue holds the address
+  DeleteTask: task
+  PauseQueue: nothing is sent, tasks still come in
+  ResumeQueue: queue
+  PurgeQueue: deletes every task
+
+shape eventarc
+  tag: Eventarc
+  is: Eventarc
+  about: filters events from Google services and your own, and hands each one to whatever asked for that type
+  delivers: at least once
+  keeps: 24 hours
+  calls: cloudrun, runfunction, runjob, gke, cluster, gcworkflow, pubsub, computeengine, gloadbalancer, eventarc
+  limit: in no order
+  limit: tried again for 24 hours, waiting 10 to 600 s between tries, then dropped
+  limit: a trigger made on Cloud Run's own console page tries once, unless you change that
+  limit: dead letters are set on the Pub/Sub subscription under it, in Standard only
+  limit: 512 KB an event in Standard, 1 MB in Advanced
+  limit: only Advanced reaches Cloud Run jobs and Pub/Sub topics
+  box 78 72 5
+  box 74 8 34 at 0 -14 5
+    left circle 14 18 8.500 dark
+    left rect 29 10 16 16 dark
+    left path M52 26L60 10L68 26Z dark
+  box 13 38 4 at -23 14 5
+  box 13 38 4 at 0 14 5
+  box 13 38 4 at 23 14 5
+  ball 7.500 at -23 20 9
+  box 13 13 13 at 0 20 9
+  prism 3 10 13 at 23 20 9
+  icon integrationicon 40 6 at 0 -14 39
+contract Eventarc
+  CreateTrigger: event filters, destination -> trigger
+  publish: event -> bus. Advanced only
+  CreateEnrollment: filter, pipeline. Advanced only
+  DeleteTrigger: trigger
+
+shape gcworkflow
+  tag: Workflows
+  is: GoogleWorkflows
+  about: runs steps in order and calls an address in each. It remembers where it is, for up to a year
+  delivers: at most once
+  limit: an HTTP step is tried once, unless the step says to retry
+  limit: 1 year a run at most
+  limit: 512 KB for everything a run remembers, 2 MB an answer
+  limit: 100,000 steps a run
+  limit: an HTTP step waits 5 minutes for its answer, 30 at most
+  box 36 36 14 at -20 -20 0
+  box 14 6 4 at 5 -20 0
+  box 24 24 10 at 25 -20 0
+    top line 6 11 10 17 19 7
+  box 6 12 4 at 25 -3 0
+  prism 4 17 10 at 23 20 0
+  box 12 6 4 at 3 22 0
+  box 24 24 10 at -16 22 0
+  ball 6 at -16 22 10
+  icon integrationicon 42 6 at -20 -20 14
+contract GoogleWorkflows
+  CreateExecution: arguments -> execution
+  CancelExecution: execution
+  GetExecution: execution -> state, result
+  create_callback_endpoint: method -> an address to call back
+  await_callback: waits for that call
+
+shape cloudscheduler
+  tag: Cloud Scheduler
+  like: clock
+  is: CloudScheduler
+  about: cron as a service. At the time you set it calls an address or publishes to a topic
+  delivers: at least once
+  retries: 0
+  limit: a failed run is not tried again unless you ask, 5 times at most
+  limit: never two runs of one job at once. A late one makes the next one wait
+  limit: waits 3 minutes for an answer, 30 at most
+  box 76 52 5
+  box 44 12 44 at -14 14 5
+    left circle 22 22 18 light
+    left line 22 22 22 9
+    left line 22 22 31 28
+    left circle 22 22 2.500 ink
+    left circle 22 6.500 1.300 ink
+    left circle 22 37.500 1.300 ink
+    left circle 6.500 22 1.300 ink
+    left circle 37.500 22 1.300 ink
+  cone 8 5 6 at -26 14 49
+  cone 8 5 6 at -2 14 49
+  icon integrationicon 40 6 at 19 -14 5
+contract CloudScheduler
+  CreateJob: cron line, time zone, target, retries -> job
+  RunJob: now, even while it runs
+  PauseJob: job
+  ResumeJob: job
+
+shape gloadbalancer
+  tag: Load balancer
+  is: CloudLoadBalancing
+  about: one address that sends each request to a backend, by host, path and weight
+  limit: a request with no body is tried once more after a 502, 503 or 504. A POST never is
+  limit: no health checks for Cloud Run or functions behind it
+  cylinder 16 5
+  cylinder 10 5
+  cylinder 5 26
+  box 66 8 6 at 0 0 36
+  cylinder 1.200 24 at -27 0 12
+  cylinder 1.200 24 at 27 0 12
+  cylinder 13 4 at -27 0 8
+  cylinder 13 4 at 27 0 8
+  box 11 11 11 at -27 4 12
+  box 11 11 11 at 27 4 12
+  icon gnetworkingicon 42 6 at 0 0 42
+contract CloudLoadBalancing
+  urlMap: host and path -> backend service or bucket
+  weightedBackendServices: share of requests -> each backend
+  retryPolicy: which failures, how many times, how long
+  requestMirrorPolicy: a copy of each request -> a second backend, answer ignored
+
+# Where things are kept
+
+shape cloudstorage
+  tag: Cloud Storage
+  like: bucket
+  is: CloudStorage
+  about: objects of any size in buckets. What you wrote is there for the next read and the next list
+  calls: eventarc, pubsub
+  limit: 5 TiB an object
+  limit: one write a second to the same name
+  limit: news of a change goes out at least once and in no order, through Pub/Sub or Eventarc
+  limit: public objects can be served old from a cache, for an hour unless you say otherwise
+  box 40 10 20 at -20 -26 0
+  cone 22 28 31 at 8 10 0
+    top circle 0 0 24 dark
+  box 13 13 13 at 2 12 31
+  ball 8 at 14 0 31
+  prism 6 8 12 at 14 19 31
+  icon cloudstorageicon 42 6 at -20 -26 24
+contract CloudStorage
+  insert: name, bytes, only if the generation matches -> object
+  get: name -> bytes or metadata
+  list: prefix -> names
+  compose: objects -> one object
+  rewrite: object -> another name, bucket or class
+  delete: name
+
+shape firestore
+  tag: Firestore
+  is: Firestore
+  about: documents in collections. Apps read them straight from the client and are told when they change
+  limit: 1 MiB a document in Standard edition, 16 MiB in Enterprise
+  limit: one busy document is a hot spot. It can't be split over machines
+  limit: reads are up to date unless you ask for a time in the past
+  box 70 70 5
+  box 54 10 20 at 0 -26 5
+  box 42 4 26 at -9 0 5
+  box 42 4 26 at 0 14 5
+  box 42 4 26 at 9 28 5
+    left rect 5 5 18 3 ink
+    left rect 5 11 30 2.500 fade
+    left rect 5 16 24 2.500 fade
+    left rect 5 21 28 2.500 fade
+  icon gdatabasesicon 44 6 at 0 -26 25
+contract Firestore
+  GetDocument: name -> document
+  RunQuery: filter, order -> documents
+  Commit: writes, all or none
+  BeginTransaction: reads and writes together
+  Listen: query -> every change, as it happens
+  CreateDocument: fails if the name is taken
+
+shape cloudsql
+  tag: Cloud SQL
+  like: database
+  is: CloudSQL
+  about: MySQL, PostgreSQL or SQL Server on one machine, run for you
+  limit: one machine takes every write. With high availability, a standby in another zone has the same data but serves no reads
+  limit: away for about a minute when it fails over
+  limit: 100 connections from each Cloud Run copy through the built-in connection
+  limit: 64 TB
+  cylinder 33 12
+  cylinder 29 3
+  cylinder 33 12
+  cylinder 29 3
+  cylinder 33 12
+  icon cloudsqlicon 44 6 at 0 0 42
+contract CloudSQL
+  SELECT: query -> rows
+  INSERT: rows
+  UPDATE: rows
+  BEGIN: starts a transaction
+  COMMIT: all of it, on disk in both zones when highly available
+
+shape cloudsqlreplica
+  tag: Read replica
+  is: CloudSQLReplica
+  about: a copy of a Cloud SQL database that only answers reads, and runs a little behind
+  limit: nothing can write to it but the database it copies
+  lag: 2 s
+  limit: copied after the fact, so a read can miss what was just written
+  limit: does not take over by itself when the primary fails
+  cylinder 27 11 at -8 8 0
+  cylinder 23 3 at -8 8 11
+  cylinder 27 11 at -8 8 14
+  box 22 10 10 at 28 8 4
+  box 5 20 20 at 37 8 0
+  icon cloudsqlicon 42 6 at -8 8 25
+contract CloudSQLReplica
+  SELECT: query -> rows, maybe a little old
+
+shape alloydb
+  tag: AlloyDB
+  is: AlloyDB
+  about: PostgreSQL with its storage pulled away from its machines, so each can grow without the other
+  limit: one primary takes the writes. Read pools only read
+  box 78 66 14
+    left rect 4 4 21 6 slot
+    left rect 28 4 21 6 slot
+    left rect 52 4 21 6 slot
+    right rect 5 4 26 6 slot
+    right rect 35 4 26 6 slot
+  cylinder 3 6 at -26 -14 14
+  cylinder 3 6 at -4 -14 14
+  box 40 28 13 at -15 -14 20
+  cylinder 3 5 at 26 -16 14
+  box 18 18 9 at 26 -16 19
+  cylinder 3 5 at 26 16 14
+  box 18 18 9 at 26 16 19
+  cylinder 3 5 at -2 18 14
+  box 18 18 9 at -2 18 19
+  icon alloydbicon 42 6 at -15 -14 33
+contract AlloyDB
+  SELECT: query -> rows
+  INSERT: rows
+  UPDATE: rows
+  COMMIT: all of it or none
+
+shape spanner
+  tag: Spanner
+  is: Spanner
+  about: one relational table kept in key order and cut into ranges, spread over many machines. It still commits as if it were one
+  limit: a write waits for most of the copies of its range to agree
+  limit: reads are up to date unless you ask for an older time, which is faster
+  limit: keys that only count up send every new row to the same range
+  box 18 46 24 at -28 0 0
+    left rect 4 6 10 3 ink
+    left rect 4 12 10 3 dark
+    left rect 4 18 10 3 dark
+  box 18 46 24 at 0 0 0
+    left rect 4 6 10 3 dark
+    left rect 4 12 10 3 ink
+    left rect 4 18 10 3 dark
+  box 18 46 24 at 28 0 0
+    left rect 4 6 10 3 dark
+    left rect 4 12 10 3 dark
+    left rect 4 18 10 3 ink
+    right rect 6 6 34 3 dark
+    right rect 6 12 34 3 dark
+  box 80 54 11 at 0 0 24
+    left line 26 0 26 11
+    left line 54 0 54 11
+    left text 13 8.500 8 A-H
+    left text 40 8.500 8 I-Q
+    left text 67 8.500 8 R-Z
+    top line 26 0 26 54
+    top line 54 0 54 54
+  icon spannericon 46 6 at 0 -12 35
+contract Spanner
+  executeSql: query or change -> rows
+  read: key range -> rows, in key order
+  beginTransaction: read-write, or read-only at a time
+  commit: every change, on every machine, or none
+  rollback: transaction
+
+shape bigtable
+  tag: Bigtable
+  is: Bigtable
+  about: one enormous table, mostly empty, sorted by a single row key. Very fast by key, and nothing else is indexed
+  limit: only a single row changes all at once. A batch can half succeed
+  limit: with more than one cluster the others catch up in seconds to minutes, and the last write wins
+  box 80 80 5
+    top rect 17 22 13 11.5 slot
+    top rect 33 22 13 11.5 slot
+    top rect 49 22 13 11.5 slot
+    top rect 65 22 13 11.5 slot
+    top rect 17 36.5 13 11.5 slot
+    top rect 33 36.5 13 11.5 slot
+    top rect 49 36.5 13 11.5 slot
+    top rect 65 36.5 13 11.5 slot
+    top rect 17 51 13 11.5 slot
+    top rect 33 51 13 11.5 slot
+    top rect 49 51 13 11.5 slot
+    top rect 65 51 13 11.5 slot
+    top rect 17 65.5 13 11.5 slot
+    top rect 33 65.5 13 11.5 slot
+    top rect 49 65.5 13 11.5 slot
+    top rect 65 65.5 13 11.5 slot
+  box 11 58 14 at -33 10 5
+  box 11 9 11 at 0 -12 5
+  box 11 9 11 at 32 2.500 5
+  box 11 9 11 at -16 17 5
+  box 11 9 11 at 16 17 5
+  box 11 9 11 at 0 31.500 5
+  box 40 8 6 at -22 -34 5
+  icon gdatabasesicon 44 6 at -22 -34 11
+contract Bigtable
+  ReadRows: key, prefix or range -> rows, in key order
+  MutateRow: one row, all or none
+  MutateRows: many rows, each on its own
+  CheckAndMutateRow: test, then change, as one
+  ReadModifyWriteRow: add to or append to a cell
+
+shape bigquery
+  tag: BigQuery
+  is: BigQuery
+  about: a warehouse that keeps every column apart and reads only the ones a question needs
+  limit: rows sent to the default stream can be queried at once, but may land twice
+  limit: exactly once if you make your own stream and number the rows
+  box 80 78 5
+  box 11 44 22 at -31 -10 5
+    left rect 2.500 3 6 4 dark
+    left rect 2.500 9 6 4 dark
+    left rect 2.500 15 6 4 dark
+  box 11 44 22 at -15.500 -10 5
+    left rect 2.500 3 6 4 dark
+    left rect 2.500 9 6 4 dark
+    left rect 2.500 15 6 4 dark
+  box 11 44 22 at 0 -10 5
+    left rect 2.500 3 6 4 dark
+    left rect 2.500 9 6 4 dark
+    left rect 2.500 15 6 4 dark
+  box 11 44 22 at 15.500 12 5
+    left rect 2.500 3 6 4 ink
+    left rect 2.500 9 6 4 ink
+    left rect 2.500 15 6 4 ink
+  box 11 44 22 at 31 -10 5
+    left rect 2.500 3 6 4 dark
+    left rect 2.500 9 6 4 dark
+    left rect 2.500 15 6 4 dark
+  icon bigqueryicon 46 6 at 0 -24 27
+contract BigQuery
+  AppendRows: rows, offset -> accepted
+  CreateWriteStream: committed or pending -> stream
+  BatchCommitWriteStreams: pending streams -> all visible at once
+  query: SQL -> rows
+  insert: a load, export, copy or query job -> job
+
+shape memorystore
+  tag: Memorystore
+  is: Memorystore
+  about: Valkey or Redis in memory, run for you. Fast, and not the place for the only copy of anything
+  limit: copies follow the primary late, so a failover can lose writes it had accepted
+  limit: up to 5 copies a shard. Reading from one can give an old value
+  limit: Memorystore for Memcached is deprecated and shuts down in January 2029
+  box 80 68 5
+  box 60 9 18 at 0 -26 5
+  box 72 5 24 at 0 -4 5
+  box 72 5 24 at 0 11 5
+  box 72 5 24 at 0 26 5
+    left rect 4 4 12 12 dark
+    left rect 21 4 12 12 dark
+    left rect 39 4 12 12 dark
+    left rect 56 4 12 12 dark
+    left rect 4 19 64 2.500 fade
+    right line 2 4 2 20
+  icon gdatabasesicon 44 6 at 0 -26 23
+contract Memorystore
+  GET: key -> value
+  SET: key, value, seconds to live
+  INCR: key -> number
+  EXPIRE: key, seconds
+  PUBLISH: channel, message
+  XADD: stream, fields -> id
+
+# Models
+
+shape agentplatform
+  tag: Gemini platform
+  like: model
+  is: GeminiPlatform
+  about: Google's and other makers' models behind one API, and a place to run agents. It was Vertex AI, then Gemini Enterprise Agent Platform
+  cylinder 38 5
+  cone 7 10 8 at -14 18 5
+  cone 3 19 16 at -14 18 13
+  cone 19 0 26 at -14 18 29
+  ball 4.500 at 18 24 5
+  ball 4.500 at 30 8 5
+  ball 4.500 at -32 -8 5
+  icon agentplatformicon 42 6 at 14 -16 8
+contract GeminiPlatform
+  generateContent: prompt, files -> answer
+  streamGenerateContent: prompt, files -> answer, bit by bit
+  embedContent: content -> vector
+  countTokens: content -> number
+  query: input -> answer from an agent you deployed

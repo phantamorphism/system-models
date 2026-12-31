@@ -1,0 +1,109 @@
+system Live chat
+about Every room is one Durable Object. It holds the open sockets, stores the messages and passes each one on. Members who are away get an alert.
+use Cloudflare
+
+entity Message as bubble
+  id: id
+  author: Member
+  text: text
+  sentAt: time
+  file: File?
+entity Member as person
+  id: id
+  name: text
+  alerts: on | off
+entity Session as key
+  token: text
+  member: Member
+  expires: time
+entity File as picture
+  key: text
+  type: text
+  bytes: int
+
+message JoinRoom
+  room: text
+  session: Session
+  lastSeen: id?
+message Say
+  message: Message
+event MessagePosted
+  message: Message
+message NotifyAway
+  message: Message
+  away: Member[]
+message PushAlert
+  message: Message
+  member: Member
+message UploadFile
+  file: File
+message SetAlarm
+  at: time
+message DeleteOld
+  before: time
+
+browser Chat app
+  component Message list
+    state: messages, last one seen
+  component Composer
+    state: draft
+
+cloud Cloudflare network
+  cfworker Chat API
+    route GET /room
+      note: Checks the session and hands the WebSocket upgrade to the room. After that this Worker is out of the way
+    route PUT /file
+  kv Sessions
+  durableobject Room
+    note: One for each room name
+    dosockets Open sockets
+      state: member and last one seen, for each socket
+    step Post message
+      note: Gives it an id and a time, stores it, passes it on
+    dostorage Message log
+      state: messages, clean-up time
+      repeat: safe
+    doalarm Room alarm
+      state: when to clean up next
+  cfqueue Alerts
+    dead letters: Failed alerts
+  cfqueue Failed alerts
+    note: What still fails after three more tries waits here for somebody to look
+  cfworker Alert sender
+    repeat: safe
+    fails: 1 in 4
+    note: Skips a message id it has seen. When the push service does not answer it throws, so the queue tries again
+  d1 Members
+  r2 Shared files
+
+external Push service
+
+flow Join a room every 9s
+  Message list -> GET /room: JoinRoom by fetch
+  GET /room <- Sessions: Session by get
+  GET /room -> Open sockets: JoinRoom by acceptWebSocket
+  Open sockets <- Message log: Message by exec
+  Open sockets ~> Message list: Message
+
+flow Say something every 4s
+  Composer -> Open sockets: Say by webSocketMessage
+  Open sockets -> Post message: Say
+  Post message -> Message log: Message by exec
+  Post message -> Open sockets: MessagePosted
+  Open sockets ~> Message list: MessagePosted
+  Post message -> Alerts: NotifyAway by send
+
+flow Alert whoever is away when Alerts gets NotifyAway
+  Alerts -> Alert sender: NotifyAway by queue
+  Alert sender <- Members: Member by batch
+  Alert sender -> Push service: PushAlert
+
+flow Share a file every 13s
+  Composer -> PUT /file: UploadFile by fetch
+  PUT /file -> Shared files: File by put
+
+flow Plan the clean-up when Post message gets Say, 1 in 4
+  Post message -> Room alarm: SetAlarm by setAlarm
+
+flow Clean up old messages when Room alarm gets SetAlarm, after 6s
+  Room alarm -> Message log: DeleteOld by exec

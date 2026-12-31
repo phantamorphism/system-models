@@ -1,0 +1,457 @@
+library AWS
+about The AWS services that turn up in most systems, with their real operations and what they promise about delivery.
+use AWS icons
+
+# Behaviour and numbers were read in AWS's own documentation on 31 December 2026.
+
+shape lambda
+  tag: Lambda
+  like: worker
+  is: Lambda
+  about: your code, run once per event in as many copies as it takes
+  limit: 30 minutes a run
+  limit: 1,000 copies at once for the account by default
+  limit: 6 MB in or out when the caller waits, 1 MB when it doesn't
+  box 80 80 5
+  box 22 22 12 at -27 -27 5
+  box 22 22 26 at 0 -27 5
+  box 22 22 16 at 27 -27 5
+  box 22 22 30 at -27 0 5
+  box 22 22 44 at 0 0 5
+  box 22 22 24 at 27 0 5
+  box 22 22 14 at -27 27 5
+  box 22 22 26 at 0 27 5
+  box 22 22 8 at 27 27 5
+  icon lambdaicon 46 6 at 0 0 49
+contract Lambda
+  Invoke: payload -> result, or nothing when sent as an event
+  CreateEventSourceMapping: queue or stream, batch size, most at once
+  PutFunctionConcurrency: copies kept for this function
+  PutFunctionEventInvokeConfig: tries again, oldest event, where failures go
+
+shape lambdaqueue
+  tag: Lambda event queue
+  is: LambdaEvents
+  about: the queue Lambda itself keeps in front of a function for callers that do not wait, such as SNS, S3 and EventBridge
+  delivers: at least once
+  keeps: 6 hours at most
+  retries: 2
+  calls: lambda
+  limit: a function that fails gets 2 more tries by default, after 1 and then 2 minutes
+  limit: when there is no room to run it, tried again for up to 6 hours
+  limit: then dropped, unless the function has a failure destination or a dead letter queue
+  box 80 44 5
+  box 80 34 26 at 0 0 5
+    left rect 6 5 20 16 slot
+    left rect 30 5 20 16 slot
+    left rect 54 5 20 16 slot
+    right rect 6 5 22 21 dark
+  box 80 42 6 at 0 0 31
+  icon lambdaqueueicon 40 6 at 0 0 37
+contract LambdaEvents
+  PutFunctionEventInvokeConfig: tries again, oldest event, where failures go
+  Invoke: payload, type Event -> accepted
+
+shape apigateway
+  tag: API Gateway
+  like: route
+  is: ApiGateway
+  about: the front door for HTTP, REST and WebSocket APIs, which passes each request on and waits for the answer
+  limit: waits 30 s for an answer on an HTTP API, 29 s by default on a REST API
+  limit: 10 MB a request
+  limit: 300 routes an HTTP API by default
+  box 44 12 3 at 0 34 0
+  box 80 60 6 at 0 -2 0
+  box 18 34 38 at -31 -12 6
+  box 18 34 38 at 31 -12 6
+  box 44 4 5 at 0 0 22
+  box 80 40 8 at 0 -12 44
+  icon apigatewayicon 46 6 at 0 -12 52
+contract ApiGateway
+  Invoke: method, path, body -> response
+  CreateRoute: method and path -> integration
+  CreateIntegration: a function, a queue, a workflow or a web address
+  CreateAuthorizer: whose tokens to trust
+  ManageConnections: connection id, data -> an open WebSocket
+
+shape sqs
+  tag: SQS
+  like: queue
+  is: SQS
+  about: a queue that keeps each message until somebody comes for it and deletes it
+  delivers: at least once
+  keeps: 4 days, 14 at most
+  limit: 1 MiB a message
+  limit: whoever takes a message has 30 s by default to delete it, or it comes back
+  limit: tried again until it expires, unless a dead letter queue is set to take it after a number of tries
+  icon sqsicon 48 6 at -16 -16 20
+contract SQS
+  SendMessage: body, delay -> message id
+  SendMessageBatch: up to 10 messages
+  ReceiveMessage: up to 10 -> messages, hidden from others for now
+  DeleteMessage: receipt
+  ChangeMessageVisibility: receipt, more time
+  StartMessageMoveTask: dead letters -> back to their queue
+
+shape sns
+  tag: SNS
+  like: topic
+  is: SNS
+  about: pushes a copy of each message to everyone subscribed, straight away, and keeps none of them
+  delivers: at least once
+  retries: 2
+  calls: lambda, lambdaqueue, sqs, route, worker, process, server, container, pod, external, person, phone
+  limit: a function that fails gets 2 more tries by default, from Lambda and not from SNS
+  limit: a function or queue it can't reach is tried 100,015 times over 23 days
+  limit: a subscription's dead letter queue takes only what could not be handed over
+  limit: 256 KiB a message by default, 1 MiB at most
+  cylinder 40 5
+  cone 13 9 40 at 0 0 5
+  cone 3 10 20 at -29 0 5
+  cone 3 10 20 at 0 -29 5
+  cone 3 10 20 at 29 0 5
+  cone 3 10 20 at 0 29 5
+  cone 3 10 20 at 21 21 5
+  cylinder 16 5 at 0 0 45
+  icon snsicon 46 6 at 0 0 50
+contract SNS
+  Publish: message, attributes -> message id
+  PublishBatch: up to 10 messages
+  Subscribe: endpoint, filter
+  SetSubscriptionAttributes: filter, dead letter queue
+
+shape eventbridge
+  tag: EventBridge
+  is: EventBridge
+  about: an event bus, where rules look at each event and send it on to whoever it matters to
+  delivers: at least once
+  retries: 2
+  limit: a function that fails gets 2 more tries by default, from Lambda and not from the bus
+  limit: a target it can't reach is tried for 24 hours, up to 185 times, then the event is dropped
+  limit: 5 targets a rule, 300 rules a bus in most regions
+  limit: the newer custom bus has subscribers instead of rules, and can keep events for 1 to 365 days
+  box 80 40 5
+  box 7 34 24 at -36 0 5
+  box 7 34 24 at -12 0 5
+  box 7 34 24 at 12 0 5
+  box 7 34 24 at 36 0 5
+  box 80 40 7 at 0 0 29
+  box 80 4 6 at 0 -18 36
+  box 80 4 6 at 0 18 36
+  icon eventbridgeicon 48 6 at 0 0 36
+contract EventBridge
+  PutEvents: source, type, detail
+  PutRule: pattern or schedule
+  PutTargets: rule, targets, tries, dead letter queue
+  CreateArchive: pattern, days
+  StartReplay: archive, from, to
+
+shape stepfunctions
+  tag: Step Functions
+  is: StepFunctions
+  about: a workflow that remembers where it is, and can wait, branch, try again or undo
+  delivers: exactly once
+  limit: 1 year a run, or 5 minutes for an Express workflow, which can run twice
+  limit: a failed step fails the whole run, unless you give it a retry or a catch
+  limit: 256 KiB between steps
+  limit: 25,000 events in a run's history
+  box 16 64 11 at 32 0 0
+  box 16 64 23 at 16 0 0
+  box 16 64 35 at 0 0 0
+  box 32 64 47 at -24 0 0
+  icon stepfunctionsicon 44 6 at -18 0 47
+contract StepFunctions
+  StartExecution: name, input -> execution
+  StartSyncExecution: input -> output
+  SendTaskSuccess: task token, output
+  SendTaskFailure: task token, error
+  DescribeExecution: execution -> status
+  RedriveExecution: execution
+
+shape kinesis
+  tag: Kinesis Data Streams
+  is: Kinesis
+  about: a stream split into shards, in order within each, that many readers go through at their own pace
+  delivers: at least once
+  keeps: 24 hours, 365 days at most
+  limit: 1 MB or 1,000 records in a second, for each shard
+  limit: 2 MB out a second, for each shard
+  limit: 1 MB a record, or 10 MiB if you raise it
+  box 80 80 5
+  box 80 4 12 at 0 -38 5
+  box 80 4 12 at 0 -13 5
+  box 80 4 12 at 0 13 5
+  box 80 4 12 at 0 38 5
+  box 11 13 9 at 28 -25 5
+  box 11 13 9 at 10 -25 5
+  box 11 13 9 at 32 0 5
+  box 11 13 9 at 8 0 5
+  box 11 13 9 at -25 0 5
+  box 11 13 9 at 18 25 5
+  box 11 13 9 at 0 25 5
+  box 11 13 9 at -30 25 5
+  box 18 18 30 at -16 -16 5
+  icon kinesisicon 48 6 at -16 -16 35
+contract Kinesis
+  PutRecord: partition key, data -> sequence number
+  PutRecords: up to 500 records
+  GetShardIterator: shard, from where
+  GetRecords: iterator -> records
+  SubscribeToShard: shard -> records, pushed
+
+shape s3
+  tag: S3
+  like: bucket
+  is: S3
+  about: files kept by name, which can tell others when one arrives
+  delivers: at least once
+  retries: 2
+  calls: lambda, lambdaqueue, sqs, sns, eventbridge
+  limit: 50 TB an object
+  limit: a read right after a write sees the new object
+  limit: a function that fails on the news gets 2 more tries by default, from Lambda
+  limit: news of a new object usually takes seconds, sometimes a minute or more
+  cone 25 36 40
+  cylinder 40 6
+    top circle 0 0 33 slot
+  box 14 14 8 at 21 -8 46
+  cylinder 7 9 at -10 20 46
+  icon s3icon 46 6 at -6 -6 46
+contract S3
+  PutObject: key, body
+  GetObject: key -> body
+  DeleteObject: key
+  ListObjectsV2: prefix -> keys
+  CreateMultipartUpload: key -> upload id
+  PutBucketNotificationConfiguration: which events, to whom
+
+shape dynamodb
+  tag: DynamoDB
+  like: table
+  is: DynamoDB
+  about: a table looked up by key, spread over many partitions
+  lag: 2 s
+  limit: reads can be a moment old by default. Ask for a consistent read and they are not, except on a global index
+  limit: 400 KB an item
+  box 80 42 5
+  box 22 34 42 at -27 0 5
+    left rect 3 4 6 9 ink
+    left rect 11 4 8 9 slot
+    left rect 3 16 6 9 ink
+    left rect 11 16 8 9 slot
+    left rect 3 28 6 9 ink
+    left rect 11 28 8 9 slot
+  box 22 34 42 at 0 0 5
+    left rect 3 4 6 9 ink
+    left rect 11 4 8 9 slot
+    left rect 3 16 6 9 ink
+    left rect 11 16 8 9 slot
+    left rect 3 28 6 9 ink
+    left rect 11 28 8 9 slot
+  box 22 34 42 at 27 0 5
+    left rect 3 4 6 9 ink
+    left rect 11 4 8 9 slot
+    left rect 3 16 6 9 ink
+    left rect 11 16 8 9 slot
+    left rect 3 28 6 9 ink
+    left rect 11 28 8 9 slot
+  icon dynamodbicon 46 6 at 0 0 47
+contract DynamoDB
+  GetItem: key, consistent? -> item
+  PutItem: item, condition?
+  UpdateItem: key, change, condition?
+  DeleteItem: key, condition?
+  Query: partition key, range -> items
+  TransactWriteItems: up to 100 changes, all or none
+
+shape dynamodbstream
+  tag: DynamoDB Streams
+  is: DynamoDBStreams
+  about: every change to a table, in order for each item, for others to follow
+  delivers: at least once
+  keeps: 24 hours
+  limit: a change appears in the stream once. The function reading it can still see it twice
+  limit: a batch that fails is tried again until it works or expires, and what is behind it waits
+  limit: 2 readers a shard
+  box 80 40 5
+  box 6 32 30 at -34 0 5
+  box 6 32 30 at -22 0 5
+  box 6 32 30 at -10 0 5
+  box 6 32 30 at 2 0 5
+  box 6 32 30 at 14 0 5
+  box 6 32 30 at 26 0 5
+  icon dynamodbstreamicon 40 6 at 0 0 35
+contract DynamoDBStreams
+  DescribeStream: stream -> shards
+  GetShardIterator: shard, from where
+  GetRecords: iterator -> changes
+
+shape aurora
+  tag: Aurora
+  like: database
+  is: Aurora
+  about: Postgres or MySQL with one writer and up to 15 readers, all over the same shared storage
+  limit: readers are usually much less than 100 ms behind the writer
+  limit: if the writer goes, a reader takes its place, and calls fail for a moment
+  limit: storage grows to 256 TiB, copied across 3 zones
+  cylinder 40 14
+  cylinder 36 3
+  cylinder 40 6
+  cylinder 17 24 at -12 -12 23
+  cylinder 10 12 at 22 -10 23
+  cylinder 10 12 at 16 16 23
+  cylinder 10 12 at -10 22 23
+  icon auroraicon 44 6 at -12 -12 47
+contract Aurora
+  ExecuteStatement: sql, parameters -> rows
+  BatchExecuteStatement: sql, many parameters
+  BeginTransaction: database -> transaction id
+  CommitTransaction: transaction id
+  RollbackTransaction: transaction id
+  FailoverDBCluster: which reader takes over
+
+shape ecscluster
+  tag: ECS cluster
+  like: cluster
+  is: ECSCluster
+  about: the ground that ECS tasks and services run on, on Fargate or on your own instances
+  limit: 5,000 services
+  box 80 80 6
+    top rect 6 6 32 28 slot
+    top rect 42 6 32 28 slot
+    top rect 6 46 32 28 slot
+    top rect 42 46 32 28 slot
+  box 6 6 44 at -36 -36 6
+  box 6 6 44 at 36 -36 6
+  box 6 6 44 at -36 36 6
+  box 6 6 44 at 36 36 6
+  box 80 6 6 at 0 -36 50
+  box 80 6 6 at 0 36 50
+  box 10 80 6 at 0 0 50
+  icon ecsclustericon 44 6 at 0 0 56
+contract ECSCluster
+  RunTask: task definition, up to 10 copies
+  CreateService: task definition, how many
+  ListTasks: -> tasks
+
+shape ecsservice
+  tag: ECS service
+  is: ECSService
+  in: ecscluster
+  about: keeps the number of tasks you asked for running, and replaces any that stop or turn unhealthy
+  limit: 5,000 tasks
+  box 80 76 5
+  box 64 28 20 at 0 18 5
+    left rect 6 4 3 12 slot
+    left rect 13 4 3 12 slot
+    left rect 20 4 3 12 slot
+    left rect 27 4 3 12 slot
+    left rect 34 4 3 12 slot
+    left rect 41 4 3 12 slot
+    left rect 48 4 3 12 slot
+    left rect 55 4 3 12 slot
+  box 64 28 20 at 0 -18 5
+    left rect 6 4 3 12 slot
+    left rect 13 4 3 12 slot
+    left rect 20 4 3 12 slot
+    left rect 27 4 3 12 slot
+    left rect 34 4 3 12 slot
+    left rect 41 4 3 12 slot
+    left rect 48 4 3 12 slot
+    left rect 55 4 3 12 slot
+  box 64 28 20 at 0 0 25
+    left rect 6 4 3 12 slot
+    left rect 13 4 3 12 slot
+    left rect 20 4 3 12 slot
+    left rect 27 4 3 12 slot
+    left rect 34 4 3 12 slot
+    left rect 41 4 3 12 slot
+    left rect 48 4 3 12 slot
+    left rect 55 4 3 12 slot
+  icon ecsserviceicon 40 6 at 0 0 45
+contract ECSService
+  CreateService: task definition, how many
+  UpdateService: new task definition, how many
+  DescribeServices: -> wanted, running, deployments
+
+shape ecstask
+  tag: ECS task
+  like: container
+  is: ECSTask
+  in: ecscluster
+  about: one running copy of a task definition, gone for good once it stops
+  limit: 10 containers
+  box 76 34 34
+    left rect 6 4 3 26 slot
+    left rect 13 4 3 26 slot
+    left rect 20 4 3 26 slot
+    left rect 27 4 3 26 slot
+    left rect 34 4 3 26 slot
+    left rect 41 4 3 26 slot
+    left rect 48 4 3 26 slot
+    left rect 55 4 3 26 slot
+    left rect 62 4 3 26 slot
+    left rect 69 4 3 26 slot
+    right rect 3 3 13 28 slot
+    right rect 18 3 13 28 slot
+  icon ecstaskicon 40 6
+contract ECSTask
+  RunTask: task definition, up to 10 copies
+  StopTask: task, reason
+  DescribeTasks: -> status
+  ExecuteCommand: container, command
+
+shape ec2
+  tag: EC2
+  like: server
+  is: EC2
+  about: a virtual machine that you look after yourself
+  limit: stopping it loses what is in memory and on its own disks, and usually its public address
+  limit: what is on attached EBS volumes stays
+  box 44 44 3
+  box 52 52 11
+    left rect 4 2.5 26 6 slot
+    left circle 37 5.5 2 ink
+    left circle 44 5.5 2 ink
+  box 44 44 3
+  box 52 52 11
+    left rect 4 2.5 26 6 slot
+    left circle 37 5.5 2 ink
+    left circle 44 5.5 2 ink
+  box 44 44 3
+  box 52 52 11
+    left rect 4 2.5 26 6 slot
+    left circle 37 5.5 2 ink
+    left circle 44 5.5 2 ink
+  icon ec2icon 46 6
+contract EC2
+  RunInstances: image, type, how many
+  StopInstances: instances
+  StartInstances: instances
+  RebootInstances: instances
+  TerminateInstances: instances
+
+shape cognito
+  tag: Cognito
+  is: Cognito
+  about: signs people in and hands out tokens that your own services check
+  limit: a token is good for 5 minutes to 1 day, as you choose
+  limit: signing out does not stop a token already given, where a service only checks its signature
+  limit: 120 sign-ins a second by default
+  box 80 76 5
+  box 36 46 34 at -20 -8 5
+    left rect 5 6 26 12 dark
+    right rect 8 6 30 14 dark
+  box 44 54 5 at -20 -8 39
+  box 7 7 22 at 6 30 5
+  box 5 48 5 at 6 6 21
+  cone 9 5 22 at 27 14 5
+  ball 7 at 27 14 26
+  icon cognitoicon 44 6 at -18 -8 44
+contract Cognito
+  SignUp: name, password
+  InitiateAuth: name -> challenge or tokens
+  RespondToAuthChallenge: session, answer -> tokens
+  GetUser: access token -> user
+  RevokeToken: refresh token
+  GlobalSignOut: access token

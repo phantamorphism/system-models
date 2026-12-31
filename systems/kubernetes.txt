@@ -1,0 +1,334 @@
+library Kubernetes
+about What runs in a cluster, and what stands in front of it. The words cluster and container are always there.
+use Kubernetes icons
+
+# ---- where things run ----
+
+shape namespace
+  tag: Namespace
+  about: a fenced-off part of a cluster, with names of its own
+  is: KubeNamespace
+  limit: a fence for names, not for traffic. Without a network policy, any pod can call in from outside
+  limit: namespaces can't stand inside one another
+  box 78 78 5
+  icon namespaceicon 58 9 lies
+  box 5 5 24 at -35 -35 5
+  box 5 5 24 at 35 -35 5
+  box 5 5 24 at -35 35 5
+  box 5 5 24 at 35 35 5
+  box 65 2 4 at 0 -35 20
+  box 2 65 4 at -35 0 20
+  box 65 2 4 at 0 -35 11
+  box 2 65 4 at -35 0 11
+
+shape knode
+  tag: Node
+  like: server
+  about: a machine that pods run on
+  is: KubeNode
+  limit: belongs to the whole cluster, not to a namespace
+  box 66 48 13
+    left rect 5 4 34 5 slot
+    left circle 59 6.5 2 ink
+  box 60 42 3
+  box 66 48 13
+    left rect 5 4 34 5 slot
+    left circle 59 6.5 2 ink
+  box 60 42 3
+  box 66 48 13
+    left rect 5 4 34 5 slot
+    left circle 59 6.5 2 ink
+  icon knodeicon 52 14
+
+shape pod
+  tag: Pod
+  like: pod
+  about: containers that run together on one node, and come and go
+  limit: its containers share one network address and its volumes
+  limit: files written outside a volume claim go when the pod goes
+  cylinder 34 8
+  icon kpodicon 48 14 at 0 0 8
+  glass 34 62 at 0 0 8
+
+# ---- what keeps pods running ----
+
+shape deployment
+  tag: Deployment
+  about: keeps a number of identical pods running. Any of them can be replaced by any other
+  is: KubeDeployment
+  limit: a rollout may take 25% of the pods away, and add 25% more, unless told otherwise
+  limit: pods have no lasting name and no volume of their own
+  box 78 70 6
+  icon kdeploymenticon 62 12 at 0 -20 6
+  cylinder 10 9 at -26 20 6
+  ball 9 at -26 20 12
+  cylinder 10 9 at 0 20 6
+  ball 9 at 0 20 12
+  cylinder 10 9 at 26 20 6
+  ball 9 at 26 20 12
+
+shape statefulset
+  tag: StatefulSet
+  about: numbered pods that keep their name and their own volume when they are replaced
+  is: StatefulSet
+  limit: starts and updates one pod at a time, in order, unless told otherwise
+  limit: scaling down or deleting it leaves the volumes where they are
+  limit: needs a headless Service, which gives each pod its name
+  icon statefulseticon 60 12 at 0 -26 12
+  box 78 24 12 at 0 -26 0
+  cylinder 12 8 at -26 18 0
+  cylinder 12 8 at 0 18 0
+  cylinder 12 8 at 26 18 0
+  cylinder 12 8 at -26 18 10
+  cylinder 12 8 at 0 18 10
+  cylinder 12 8 at 26 18 10
+  box 17 17 15 at -26 18 18
+    left text 8.5 12 12 0
+  box 17 17 15 at 0 18 18
+    left text 8.5 12 12 1
+  box 17 17 15 at 26 18 18
+    left text 8.5 12 12 2
+
+shape daemonset
+  tag: DaemonSet
+  about: one pod on every node, for what each machine needs
+  is: DaemonSet
+  limit: grows with the nodes, so it can't be autoscaled
+  box 22 60 30 at -27 0 0
+    left rect 4 14 14 3 slot
+  box 22 60 30 at 0 0 0
+    left rect 4 14 14 3 slot
+  box 22 60 30 at 27 0 0
+    left rect 4 14 14 3 slot
+  icon daemonseticon 58 12 at 0 -18 30
+  ball 9 at -27 20 30
+  ball 9 at 0 20 30
+  ball 9 at 27 20 30
+
+shape kjob
+  tag: Job
+  about: pods that run until the work is done, then stop
+  is: KubeJob
+  retries: 6
+  box 66 24 14 at 0 28 0
+  box 66 24 28 at 0 4 0
+  box 66 28 42 at 0 -22 0
+  icon kjobicon 56 12 at 0 -22 42
+
+shape cronjob
+  tag: CronJob
+  like: clock
+  about: starts a Job on a schedule
+  is: CronJob
+  limit: may now and then start a run twice, or not at all, so the work should be safe to repeat
+  limit: lets a new run start while the last one is still going, unless told otherwise
+  box 70 34 6
+  box 66 12 72 at 0 -4 6
+  icon cronjobicon 60 8 at 0 6 12
+  cylinder 4 16 at -20 -4 74
+  cylinder 4 16 at 20 -4 74
+
+shape sidecar
+  tag: Sidecar
+  about: a helper container that starts before the main one and stops after it
+  is: Sidecar
+  in: pod
+  limit: shares the pod's network and volumes
+  limit: what it asks for in CPU and memory is added to what the pod asks for
+  box 34 56 34 at -22 -8 0
+  box 16 6 6 at 3 -20 6
+  box 16 6 6 at 3 6 6
+  cylinder 17 10 at 22 6 0
+  icon sidecaricon 44 14 at 22 6 10
+
+shape podautoscaler
+  tag: Pod autoscaler
+  about: adds and removes pods as load changes
+  is: HorizontalPodAutoscaler
+  limit: looks every 15 seconds, unless told otherwise
+  limit: can't scale a DaemonSet
+  box 78 34 6
+  box 6 10 84 at -36 0 6
+  box 6 10 84 at 36 0 6
+  box 78 14 6 at 0 0 90
+  box 60 16 5 at 0 0 28
+  icon podautoscalericon 54 12 at 0 0 33
+
+# ---- how traffic gets in and around ----
+
+shape kservice
+  tag: Service
+  about: one steady name and address for pods that come and go
+  is: KubeService
+  limit: sends only to pods that pass their readiness check
+  limit: picks a pod at random by default, so two calls in a row can reach different pods
+  box 14 74 7 at -28 0 0
+  box 14 74 7 at 28 0 0
+  box 70 14 7 at 0 0 7
+  cone 9 26 22 at 0 0 14
+  icon kserviceicon 60 14
+
+shape ingress
+  tag: Ingress
+  like: route
+  about: lets web traffic in, by host and path. Kubernetes has frozen it and recommends Gateway
+  is: KubeIngress
+  calls: kservice, bucket
+  limit: HTTP and HTTPS only
+  limit: does nothing until an Ingress controller runs in the cluster
+  box 16 30 38 at -30 0 0
+  box 16 30 38 at 30 0 0
+  box 76 30 9 at 0 0 38
+  icon ingressicon 52 14
+
+shape gateway
+  tag: Gateway
+  like: route
+  about: a way in with listeners that routes attach to. The successor to Ingress
+  is: KubeGateway
+  limit: needs a controller that implements its GatewayClass
+  limit: takes routes only from its own namespace, unless told otherwise
+  cylinder 15 52 at -26 0 0
+  cone 18 0 20 at -26 0 52
+  cylinder 15 52 at 26 0 0
+  cone 18 0 20 at 26 0 52
+  box 34 14 14 at 0 0 38
+  icon kgatewayicon 46 12 at 0 20 14
+  box 30 26 14 at 0 20 0
+
+shape netpolicy
+  tag: Network policy
+  about: says which pods may call the ones inside it. Give it a "called by" line and it is acted out
+  is: NetworkPolicy
+  limit: does nothing unless the cluster's network plugin enforces it
+  box 78 12 11
+  box 72 12 11
+  box 78 12 11
+  icon netpolicyicon 56 12
+
+# ---- what pods read and keep ----
+
+shape configmap
+  tag: ConfigMap
+  like: files
+  about: settings that are not secret, read by pods in the same namespace
+  is: ConfigMap
+  lag: 3 s
+  limit: 1 MiB
+  limit: files in a pod follow a change after a while. Environment variables don't
+  box 74 62 10
+  box 60 4 62 at 0 -24 10
+  box 60 4 54 at 0 -14 10
+  icon configmapicon 56 8 at 0 4 10
+
+shape secret
+  tag: Secret
+  about: passwords, tokens and keys that pods can read
+  is: KubeSecret
+  lag: 3 s
+  limit: 1 MiB
+  limit: stored unencrypted in etcd unless you turn encryption on
+  limit: anyone who can create a pod in the namespace can read it
+  box 66 40 58
+  icon ksecreticon 50 8 at 2 24 5
+  box 7 7 24 at -18 0 58
+  box 7 7 24 at 18 0 58
+  box 43 7 7 at 0 0 82
+
+shape volumeclaim
+  tag: Volume claim
+  like: files
+  about: a request for storage that outlives the pod using it
+  is: PersistentVolumeClaim
+  called by: pod, deployment, statefulset, daemonset, kjob, cronjob
+  limit: ReadWriteOnce means one node at a time, not one pod
+  cylinder 34 14
+  cylinder 30 4
+  cylinder 34 14
+  cylinder 30 4
+  cylinder 34 14
+  icon volumeclaimicon 56 10 lies
+
+# ---- what each one offers ----
+
+contract KubeNamespace
+  create: name -> an empty namespace
+  resolve: service.namespace -> a Service in it
+  resourceQuota: totals -> anything over them is refused
+
+contract KubeNode
+  heartbeat: node -> Lease
+  cordon: node -> no new pods on it
+
+contract KubeDeployment
+  scale: number of pods
+  rollout: pod template -> new pods for old, bit by bit
+  rollback: revision
+  pause: rollout
+  resume: rollout
+
+contract StatefulSet
+  scale: number of pods -> added or removed in order
+  rollingUpdate: pod template -> highest number first
+  resolve: name-0.service -> that very pod
+  claim: volumeClaimTemplates -> one volume a pod
+
+contract DaemonSet
+  runOnNode: new node -> a pod on it
+  rollingUpdate: pod template
+
+contract KubeJob
+  create: pod template -> pods until enough succeed
+  readStatus: -> succeeded, failed
+  suspend: true or false
+  delete: job
+
+contract CronJob
+  schedule: cron line, time zone
+  createJob: at each time -> a Job
+  suspend: true or false
+
+contract Sidecar
+  start: before the main container
+  localhost: port -> the sidecar, from inside the pod
+  terminate: after the main container
+
+contract HorizontalPodAutoscaler
+  getMetrics: -> CPU, memory or your own
+  scale: Deployment or StatefulSet -> number of pods
+
+contract KubeService
+  resolve: name -> cluster IP, or each pod's IP when headless
+  connect: cluster IP, port -> one ready pod
+  watchEndpoints: -> addresses of ready pods
+
+contract KubeIngress
+  route: host, path -> Service
+  terminateTLS: host
+
+contract KubeGateway
+  listen: port, protocol
+  attachRoute: HTTPRoute, GRPCRoute, TLSRoute
+  route: host, path, headers -> backend
+
+contract NetworkPolicy
+  ingress: pods, namespaces, ports -> allowed in
+  egress: pods, namespaces, ports -> allowed out
+
+contract ConfigMap
+  update: data
+  mount: -> files, which follow later changes
+  env: -> variables, fixed when the container starts
+  watch: -> changes
+
+contract KubeSecret
+  update: data
+  mount: -> files, which follow later changes
+  env: -> variables
+  watch: -> changes
+
+contract PersistentVolumeClaim
+  request: size, access mode, storage class
+  bind: claim -> a volume of its own
+  mount: path -> files
+  delete: claim, once no pod uses it

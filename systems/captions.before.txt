@@ -1,0 +1,87 @@
+system Video captions
+about Every uploaded video gets captions written by a model. What happens to a failed one, or one that arrives twice, is decided by the parts, not by the code.
+use Google Cloud
+
+entity Video as picture
+  id: id
+  title: text
+  file: text
+  seconds: int
+  state: waiting | captioned | failed
+entity Captions as page
+  video: id
+  language: text
+  lines: text[]
+entity CaptionRow as tag
+  video: id
+  seconds: int
+  tokens: int
+message UploadVideo
+  video: Video
+event VideoStored
+  video: Video
+  generation: int
+message MakeCaptions
+  video: Video
+  language: text
+
+browser Creator's browser
+  component Upload form
+  component Video page
+    state: video, captions
+
+cloud Captions project
+  cloudstorage Uploads
+  eventarc Upload events
+  cloudrun Planner
+    repeat: safe
+    note: Creates the video's record first, and that fails if there already is one
+    function onUpload
+      takes: VideoStored
+      uses: CaptionQueue
+    interface CaptionQueue
+      add: Video, language
+    class TopicQueue
+      is: CaptionQueue
+  pubsub Caption jobs
+    retries: 4
+    dead letters: Failed captions
+  workerpool Captioner
+    works: 2 at a time
+    copies: 2
+    fails: 1 in 3
+    repeat: safe
+    note: Looks at the video's record before it starts, so a job that comes twice is done once
+  agentplatform Caption model
+  cloudstorage Caption files
+  firestore Videos
+  bigquery Caption usage
+  pubsub Failed captions
+  runjob Failure report
+    repeat: safe
+    note: Runs every hour and marks the videos that could not be captioned
+
+flow Upload a video every 7s
+  Upload form -> Uploads: UploadVideo by insert
+  Uploads -> Upload events: VideoStored
+  Upload events -> onUpload: VideoStored by POST
+  onUpload -> Videos: Video by CreateDocument
+  onUpload -> TopicQueue: MakeCaptions
+  TopicQueue -> Caption jobs: MakeCaptions by Publish
+
+flow Write captions when Caption jobs gets MakeCaptions
+  Caption jobs -> Captioner: MakeCaptions
+  Captioner <- Videos: Video by GetDocument
+  Captioner <- Caption model: Captions by generateContent
+  Captioner -> Caption files: Captions by insert
+  Captioner -> Videos: Video by Commit
+  Captioner -> Caption usage: CaptionRow by AppendRows
+  Videos ~> Video page: Video
+
+flow Mark what failed every 16s
+  Failure report <- Failed captions: MakeCaptions by StreamingPull
+  Failure report -> Videos: Video by Commit
+  Videos ~> Video page: Video
+
+flow Read captions every 9s
+  Video page <- Caption files: Captions by get

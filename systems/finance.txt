@@ -1,0 +1,58 @@
+library Finance
+about Money, cards and the messages about them. Any system that says "use Finance" gets the same ones.
+
+entity Payment as coin
+  id: id
+  amount: Money
+  for: text
+  status: pending | settled | failed
+entity Card as card
+  token: text
+  last4: text
+entity Money as tag
+  value: decimal
+  currency: text
+message Charge
+  payment: Payment
+  retryKey: id
+message Authorise
+  payment: Payment
+event PaymentSettled
+  payment: Payment
+  at: time
+
+# Whoever keeps this can take the place of anyone else who does.
+contract Chargeable
+  takes: Card, Charge
+  gives: PaymentSettled
+
+shape bank
+  about: where the money actually is
+  box 72 60 5
+  box 64 52 5
+  box 46 34 32
+    left rect 15 8 16 24 ink
+  cylinder 4 32 at -26 20 10
+  cylinder 4 32 at -9 20 10
+  cylinder 4 32 at 9 20 10
+  cylinder 4 32 at 26 20 10
+  cylinder 4 32 at 26 0 10
+  cylinder 4 32 at 26 -20 10
+  box 66 54 7 at 0 0 42
+  roof 66 54 20
+
+shape vault
+  about: a store that is hard to open
+  box 58 50 66
+    left rect 7 7 44 50 slot
+    left circle 29 32 13 ink
+    left circle 29 32 8 slot
+    left line 29 23 29 41
+    left line 20 32 38 32
+    right line 10 14 40 14
+    right line 10 50 40 50
+
+look card
+  rect 1 2 36 24
+  rect 1 7 36 5 ink
+  line 6 19 17 19 white

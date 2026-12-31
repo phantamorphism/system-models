@@ -1,0 +1,99 @@
+system Order pipeline
+about An order is taken at once and fulfilled behind a queue, because the warehouse is slow and often busy.
+use AWS
+
+entity Line as tag
+  sku: text
+  quantity: int
+entity Order as ticket
+  id: id
+  lines: Line[]
+  total: decimal
+  status: placed | reserved | paid
+entity Payment as coin
+  orderId: id
+  amount: decimal
+  reference: text
+entity Invoice as page
+  orderId: id
+  payment: Payment
+  pdf: bytes
+message PlaceOrder
+  order: Order
+  idempotencyKey: text
+event OrderPlaced
+  order: Order
+  placedAt: time
+message SendReceipt
+  order: Order
+message ReserveStock
+  order: Order
+message ShipOrder
+  order: Order
+message ChargeCard
+  payment: Payment
+
+browser Shopper's browser
+  component Checkout page
+    state: basket, order id
+
+cloud AWS region
+  apigateway Shop API
+    route POST /orders
+  lambda Place order
+    note: Saves the order, hands it over and answers. It never waits for the warehouse.
+  dynamodb Orders
+  sns Placed orders
+    note: A topic now, so that receipts can listen too. The dead letter queue moved with it, to the subscription.
+    dead letters: Failed orders
+  sqs Failed orders
+    keeps: 14 days
+    note: Takes only what SNS could not hand to Lambda. An order that Reserve stock keeps failing on was handed over, so it never comes here.
+  lambdaqueue Stock events
+    note: Nobody wrote this one. Lambda keeps it because SNS does not wait for the function. After 3 tries in all it drops the order.
+    repeat: safe
+  lambda Reserve stock
+    note: The code did not change. Its limit of two at a time went away with the queue's trigger.
+    fails: 1 in 4
+    repeat: safe
+  lambdaqueue Receipt events
+    repeat: safe
+  lambda Send receipt
+  stepfunctions Fulfilment
+    step Charge card
+      note: Passes the order id, so the processor charges an order once.
+    step File invoice
+  s3 Invoices
+
+external Card processor
+external Warehouse
+  note: An old system that takes two calls at a time and times out when it is busy.
+  works: 2 at a time
+phone Shopper's phone
+
+flow Place an order every 3s
+  Checkout page -> POST /orders: PlaceOrder by Invoke
+  POST /orders -> Place order: PlaceOrder by Invoke
+  Place order -> Orders: Order by PutItem
+  Place order -> Placed orders: OrderPlaced by Publish
+
+flow Tell everyone when Placed orders gets OrderPlaced
+  Placed orders -> Stock events: OrderPlaced by Invoke
+  Placed orders -> Receipt events: OrderPlaced by Invoke
+
+flow Reserve the stock when Stock events gets OrderPlaced
+  Stock events -> Reserve stock: OrderPlaced by Invoke
+  Reserve stock -> Warehouse: ReserveStock
+  Reserve stock -> Orders: Order by UpdateItem
+  Reserve stock -> Charge card: ShipOrder by StartExecution
+
+flow Charge the card when Charge card gets ShipOrder
+  Charge card -> Card processor: ChargeCard
+  Card processor ~> File invoice: Payment
+
+flow File the invoice when File invoice gets Payment
+  File invoice -> Invoices: Invoice by PutObject
+
+flow Send the receipt when Receipt events gets OrderPlaced
+  Receipt events -> Send receipt: OrderPlaced by Invoke
+  Send receipt -> Shopper's phone: SendReceipt

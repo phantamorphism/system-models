@@ -1,0 +1,100 @@
+system Ticket sales
+about Seats go in seconds, so one object owns the seat map. The code inside Sales API is drawn too.
+use Cloudflare, AWS, Databases
+
+entity Seat as tag
+  row: text
+  number: int
+  heldUntil: time?
+entity Booking as ticket
+  id: id
+  seat: Seat
+  buyer: text
+  status: held | paid
+message HoldSeat
+  seat: Seat
+message BuySeat
+  booking: Booking
+event SeatTaken
+  seat: Seat
+message SendTicket
+  booking: Booking
+
+phone Fan's phone
+  browser Fan's browser
+    component Seat picker
+      state: chosen seat
+    component My tickets
+
+cloud Cloudflare network
+  cfworker Sales API
+    # Code. "uses" is what depends on what, "is" is who keeps an interface.
+    module web
+      function holdSeat
+        takes: HoldSeat
+        uses: SeatHolds
+      function buySeat
+        takes: BuySeat
+        uses: placeBooking
+    module booking
+      exposes: placeBooking, SeatHolds, BookingStore
+      function placeBooking
+        takes: BuySeat
+        gives: Booking
+        uses: BookingStore, SeatHolds, priceOf
+      function priceOf
+        note: Private to this module
+      interface SeatHolds
+        hold: Seat -> time
+        release: Seat
+      interface BookingStore
+        save: Booking
+        find: id -> Booking?
+    module adapters
+      class SeatMapClient
+        is: SeatHolds
+      class AuroraStore
+        is: BookingStore
+  durableobject Seat map
+    state: seats, holds, open sockets
+  cfqueue Ticket jobs
+  cfworker Ticket mailer
+    repeat: safe
+    note: It skips a booking whose ticket already went out
+    module mail
+      function drawTicket
+      function sendTicket
+        takes: SendTicket
+        uses: drawTicket
+  r2 Ticket files
+  hyperdrive Booking pool
+
+cloud AWS region
+  aurora Bookings
+    writer Bookings writer
+    reader Bookings reader
+
+flow Hold a seat every 4s
+  Seat picker -> holdSeat: HoldSeat
+  holdSeat -> SeatMapClient: HoldSeat
+  SeatMapClient -> Seat map: HoldSeat
+  Seat map ~> Seat picker: SeatTaken
+
+flow Buy every 9s
+  Seat picker -> buySeat: BuySeat
+  buySeat -> placeBooking: BuySeat
+  placeBooking -> AuroraStore: Booking
+  AuroraStore -> Booking pool: Booking
+  Booking pool -> Bookings writer: Booking
+  placeBooking -> Ticket jobs: SendTicket
+
+flow Replicate when Bookings writer gets Booking
+  Bookings writer ~> Bookings reader: Booking
+
+flow Send the ticket when Ticket jobs gets SendTicket
+  Ticket jobs -> sendTicket: SendTicket
+  sendTicket -> Ticket files: Booking
+  sendTicket -> My tickets: SendTicket
+
+flow Look up my tickets every 8s
+  My tickets <- Bookings reader: Booking

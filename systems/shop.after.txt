@@ -1,0 +1,88 @@
+system Shop on Kubernetes
+about The cart pods became an ordinary Deployment, which rolls out faster. Their names and their volumes went with the StatefulSet.
+use Kubernetes
+
+entity Cart as tag
+  id: id
+  lines: CartLine[]
+  version: int
+entity CartLine as box
+  sku: text
+  quantity: int
+entity Order as ticket
+  id: id
+  cart: Cart
+  total: decimal
+  status: placed | paid | refused
+entity DeliveryPrice as coin
+  region: text
+  price: decimal
+message AddToCart
+  cart: Cart
+  line: CartLine
+message PlaceOrder
+  order: Order
+message ChargeCard
+  order: Order
+message SweepCarts
+  cart: Cart
+  olderThan: days
+event CartSaved
+  cart: Cart
+event CardCharged
+  order: Order
+
+browser Shopper's browser
+
+cluster Shop cluster
+  namespace shop
+    gateway Front gate
+    kservice Storefront address
+    deployment Storefront
+      copies: 3
+      retries: 2
+    configmap Delivery prices
+  namespace carts
+    kservice Cart address
+      note: Has a cluster address now, and picks any ready pod for each call.
+    deployment Cart store
+      copies: 3
+      lag: 3 s
+      pod Any cart pod
+        state: carts in scratch space
+        lag: 3 s
+        note: Carts are in an emptyDir, which goes when the pod does. The pods copy each other a little late.
+    cronjob Nightly sweep
+    kjob Sweep old carts
+      repeat: safe
+
+external Card processor
+  fails: 1 in 4
+  repeat: safe
+  note: Charges once for each order id, however often it is asked.
+database Orders
+
+flow Add to the cart every 7s
+  Shopper's browser -> Front gate: AddToCart by route
+  Front gate -> Storefront address: AddToCart by connect
+  Storefront address -> Storefront: AddToCart
+  Storefront -> Cart address: AddToCart by connect
+  Cart address -> Any cart pod: AddToCart
+  Any cart pod -> Storefront: CartSaved
+  Storefront <- Any cart pod: Cart
+  Storefront -> Shopper's browser: Cart
+
+flow Check out every 11s
+  Shopper's browser -> Front gate: PlaceOrder by route
+  Front gate -> Storefront address: PlaceOrder by connect
+  Storefront address -> Storefront: PlaceOrder
+  Storefront <- Delivery prices: DeliveryPrice by mount
+  Storefront <- Any cart pod: Cart
+  Storefront -> Card processor: ChargeCard
+  Card processor -> Storefront: CardCharged
+  Storefront -> Orders: Order
+
+flow Sweep every 16s
+  Nightly sweep -> Sweep old carts: SweepCarts by create
+  Sweep old carts -> Cart address: SweepCarts by connect
+  Cart address -> Any cart pod: SweepCarts

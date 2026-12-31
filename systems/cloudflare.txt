@@ -1,0 +1,372 @@
+library Cloudflare
+about Cloudflare's developer platform. What each part promises was read in its documentation on 31 December 2026.
+use Cloudflare icons
+
+shape cfworker
+  tag: Worker
+  like: worker
+  about: code run for each request, close to whoever asks, that keeps nothing for the next one
+  is: Workers
+  limit: 128 MB of memory
+  limit: 5 minutes of CPU a request at most
+  limit: 6 connections open at once, 10,000 calls to other services a request
+  prism 6 38 7
+  prism 6 27 5
+  icon cfworkericon 74 20 at 0 0 12
+
+shape durableobject
+  tag: Durable Object
+  like: actor
+  about: one object for one name, with a thread and a database of its own. Alarms and open sockets wake it
+  is: DurableObjects
+  called by: cfworker, durableobject, cfworkflow
+  works: 1 at a time
+  limit: reached through a binding, from a Worker, a Workflow or another object
+  limit: 10 GB of its own storage, transactional, that nothing else can open
+  limit: waiting for its storage holds other calls back. Waiting for a fetch lets them in
+  limit: one alarm at a time. It runs at least once, so it can run twice, with up to 6 retries
+  limit: when idle it loses its memory but keeps its storage and its open sockets
+  limit: about 1,000 requests a second
+  cylinder 40 8
+  cylinder 14 12 at 0 -14 8
+  cylinder 14 12 at 0 -14 22
+  cylinder 14 12 at 0 -14 36
+  glass 25 78 at 0 -14 8
+  icon durableobjecticon 54 12 at 0 28 8
+
+# What is inside a Durable Object, for when one is worth opening up.
+shape dosockets
+  tag: WebSockets
+  like: route
+  in: durableobject
+  about: open sockets. Each one is opened through a Worker, and then ends here
+  is: DurableObjectSockets
+  called by: anyone
+  limit: they stay open while the object sleeps, and a message wakes it
+  limit: variables are gone after a sleep. What is attached to a socket is not
+  limit: 32 MiB a message coming in
+  box 78 34 12 at 0 16 0
+  cylinder 6 10 at -28 22 12
+  cylinder 6 10 at -9 22 12
+  cylinder 6 10 at 10 22 12
+  cylinder 6 10 at 29 22 12
+  box 78 20 34 at 0 -14 0
+  icon dosocketsicon 60 12 at 0 -14 34
+
+shape dostorage
+  tag: Object storage
+  like: database
+  in: durableobject
+  about: SQLite in the same place as the code. No other object can open it
+  is: DurableObjectStorage
+  called by: durableobject
+  limit: 10 GB an object
+  limit: writes with no wait between them happen together or not at all
+  limit: answers leave the object only once what they rest on is stored
+  cylinder 38 8
+  cylinder 28 14 at 0 0 10
+  icon dostorageicon 62 26 at 0 0 24
+
+shape doalarm
+  tag: Alarm
+  like: clock
+  in: durableobject
+  about: the one time at which the object wakes itself
+  is: DurableObjectAlarm
+  called by: durableobject
+  delivers: at least once
+  retries: 6
+  limit: there is only one. Setting it again replaces the time that was set
+  limit: it does not repeat by itself
+  limit: retries start after 2 seconds and wait longer each time. After the sixth it stops
+  limit: 15 minutes a run
+  box 56 40 12
+  icon doalarmicon 70 16 at 0 0 12
+
+shape cfqueue
+  tag: Queues
+  like: queue
+  about: work for later, pushed in batches to one consumer Worker or pulled over HTTP
+  is: Queues
+  delivers: at least once
+  keeps: 4 days
+  retries: 3
+  calls: cfworker
+  limit: pushes only to a Worker. Anything else pulls and acknowledges
+  limit: no promise about order
+  limit: batches of 10 unless set, 100 at most. One failure retries the whole batch, unless a message was acknowledged by itself
+  limit: 128 KB a message, 5,000 messages a second
+  limit: out of retries, a message is deleted unless there is a dead letter queue
+  icon cfqueueicon 74 14 at 0 -20 8
+
+shape r2
+  tag: R2
+  like: bucket
+  about: object storage that also speaks S3
+  is: R2
+  limit: every read sees the latest write, unless it goes through a cached domain
+  limit: one write a second to the same key
+  limit: 5 TiB an object, 5 GiB in one put
+  limit: new and deleted objects can be announced to a queue
+  cone 26 38 34
+  icon r2icon 56 16 at 0 0 34
+
+shape d1
+  tag: D1
+  like: database
+  about: a SQLite database with no server to run
+  is: D1
+  works: 1 at a time
+  limit: 10 GB a database, so use many small ones
+  limit: a batch is one transaction
+  limit: replicas, if turned on, can be behind. A session keeps its own reads in order
+  box 70 50 10
+  box 62 42 24
+    left rect 5 4 52 4 slot
+    left rect 5 10 52 4 slot
+    left rect 5 16 52 4 slot
+  icon d1icon 52 14 at 0 0 34
+
+shape kv
+  tag: KV
+  like: database
+  about: a value for every key, cached everywhere, for things read often and changed seldom
+  is: WorkersKV
+  lag: 4 s
+  limit: a write can take 60 seconds or more to show everywhere
+  limit: one write a second to the same key. The last one wins
+  limit: 25 MiB a value
+  box 40 40 40
+  icon kvicon 46 12 at 0 0 40
+  box 16 16 16 at 31 31 0
+  box 16 16 16 at -31 31 0
+  box 16 16 16 at 31 -31 0
+  box 16 16 16 at -31 -31 0
+
+shape hyperdrive
+  tag: Hyperdrive
+  about: connections kept open to a Postgres or MySQL you already have, with a cache of its answers
+  is: Hyperdrive
+  called by: cfworker, durableobject, cfworkflow
+  lag: 3 s
+  limit: reads are cached for 60 seconds unless told otherwise, and a write does not clear them
+  limit: 60 seconds a query
+  box 10 56 26 at -34 0 0
+  box 10 56 26 at 34 0 0
+  box 58 10 10 at 0 -18 8
+  box 58 10 10 at 0 0 8
+  box 58 10 10 at 0 18 8
+  icon hyperdriveicon 58 12 at 0 -18 26
+
+shape k2
+  tag: K2
+  like: topic
+  about: an ordered log of events. Every subscription reads all of it, at its own pace
+  is: K2
+  delivers: at least once
+  keeps: 7 days
+  calls: nobody
+  limit: it is read, never pushed. A batch is leased for 5 minutes, then handed out again if nobody acknowledged it
+  limit: reading removes nothing. Time does, after 7 days unless set, 30 at most
+  limit: workers that share a subscription can finish out of order
+  limit: 1 MB a record, 100 subscriptions a stream
+  box 80 44 6
+  box 10 34 22 at -33 0 6
+  box 10 34 22 at -20 0 6
+  box 10 34 22 at -7 0 6
+  box 10 34 22 at 6 0 6
+  box 10 34 22 at 19 0 6
+  icon k2icon 50 12 at -6 0 28
+
+shape vectorize
+  tag: Vectorize
+  about: finds what is most alike, from embeddings
+  is: Vectorize
+  lag: 3 s
+  limit: a write answers at once and can be found a few seconds later
+  limit: 20 million vectors an index, 1,536 dimensions each
+  prism 8 38 7
+  icon vectorizeicon 66 14 at 0 -8 7
+  ball 7 at -16 24 7
+  ball 5 at 0 28 7
+  ball 9 at 18 21 7
+
+shape pipeline
+  tag: Basin Pipelines
+  about: takes in a heavy stream, reshapes it with SQL and lays it down as files in R2
+  is: BasinPipelines
+  delivers: exactly once
+  calls: r2
+  limit: files are written every 5 minutes unless told otherwise, every 10 seconds at best
+  limit: an event that does not fit the schema is accepted, then dropped
+  limit: 5 MB a request, 1 GB a second a stream
+  box 78 60 12
+  icon pipelineicon 64 14 at 6 14 12
+  cylinder 8 24 at -20 -16 12
+  cone 9 19 28 at -20 -16 36
+
+shape cfworkflow
+  tag: Workflows
+  about: a long job in steps. What a step returned is kept, and only the step that failed runs again
+  is: Workflows
+  retries: 5
+  limit: a step can run more than once, so make it safe to repeat
+  limit: 1 MiB from a step, 10,000 steps unless raised to 25,000
+  limit: sleeps for up to 5 years, and waits 24 hours for an event unless told otherwise
+  box 24 44 40 at -26 14 0
+  box 24 44 25 at 0 14 0
+  box 24 44 10 at 26 14 0
+  box 78 18 40 at 0 -24 0
+  icon cfworkflowicon 60 12 at 0 -24 40
+
+shape workersai
+  tag: Workers AI
+  like: model
+  about: open models that run on Cloudflare, called through a binding
+  is: WorkersAI
+  limit: 300 text generations a minute, 20 for the models that need a paid plan, 3,000 embeddings
+  box 64 64 8 at 0 0 5
+  box 5 78 4 at -20 0 0
+  box 5 78 4 at 0 0 0
+  box 5 78 4 at 20 0 0
+  box 78 5 4 at 0 -20 0
+  box 78 5 4 at 0 0 0
+  box 78 5 4 at 0 20 0
+  icon workersaiicon 68 16 at 0 0 13
+
+shape crontrigger
+  tag: Cron
+  like: clock
+  about: wakes a Worker or a Workflow on a schedule, in UTC
+  is: CronTriggers
+  calls: cfworker, cfworkflow
+  limit: set to the minute, and a run has 15 minutes
+  limit: a changed schedule takes up to 15 minutes to spread
+  cylinder 30 6
+  cylinder 9 10
+  icon crontriggericon 72 16 at 0 0 16
+
+shape cfcontainer
+  tag: Containers
+  like: container
+  about: any image, started, stopped and fronted by a Durable Object of its own
+  is: Containers
+  called by: durableobject
+  limit: a fresh disk every time it starts
+  limit: it can be stopped at any time, and started again somewhere else
+  limit: up to 8 vCPU, 24 GiB of memory and 40 GB of disk
+  cylinder 40 6
+  box 58 34 34
+    left rect 4 5 4 24 dark
+    left rect 12 5 4 24 dark
+    left rect 20 5 4 24 dark
+    left rect 28 5 4 24 dark
+    left rect 36 5 4 24 dark
+    left rect 44 5 4 24 dark
+  icon cfcontainericon 52 14
+
+shape browserrun
+  tag: Browser Run
+  like: browser
+  about: a browser with nobody at it, driven by code
+  is: BrowserRun
+  limit: 200 open at once, 3 new ones a second
+  limit: closes after 60 seconds with nothing to do, 20 minutes if asked
+  box 74 64 6
+  icon browserrunicon 62 6 at 0 -22 6
+  icon browserrunicon 62 6 at 0 0 6
+  icon browserrunicon 62 6 at 0 22 6
+
+contract Workers
+  fetch: Request -> Response
+  queue: a batch of messages
+  scheduled: the schedule that woke it
+  waitUntil: work that outlives the answer
+contract DurableObjects
+  getByName: name -> stub
+  fetch: Request -> Response
+  acceptWebSocket: socket, which may stay open while it sleeps
+  webSocketMessage: socket, message
+  setAlarm: time
+  alarm: which attempt this is
+  transactionSync: writes that happen together or not at all
+contract DurableObjectSockets
+  acceptWebSocket: socket
+  getWebSockets: -> open sockets
+  serializeAttachment: what to remember about this socket
+  webSocketMessage: socket, message
+  webSocketClose: socket, why
+contract DurableObjectStorage
+  exec: SQL -> rows
+  put: key, value
+  get: key -> value?
+  transactionSync: writes that happen together or not at all
+  getBookmarkForTime: time -> a point to go back to
+contract DurableObjectAlarm
+  setAlarm: time
+  getAlarm: -> time?
+  deleteAlarm: nothing is set any more
+  alarm: which attempt this is
+contract Queues
+  send: body, delay?
+  sendBatch: up to 100 bodies
+  ack: message
+  retry: message, delay?
+  pull: how many, for how long -> messages, leases
+contract R2
+  put: key, bytes, onlyIf? -> object, or nothing if the condition failed
+  get: key -> object?
+  head: key -> size, etag?
+  list: prefix -> objects
+  delete: keys
+  createMultipartUpload: key -> upload
+contract D1
+  prepare: SQL -> statement
+  batch: statements -> results, in one transaction
+  withSession: bookmark? -> session
+contract WorkersKV
+  get: key -> value?
+  getWithMetadata: key -> value, metadata
+  put: key, value, expirationTtl?
+  list: prefix -> keys
+  delete: key
+contract Hyperdrive
+  connectionString: where a Postgres driver connects
+contract K2
+  send: records, all stored or none
+  consume: subscription, worker -> batch, lease
+  ack: batch
+  nack: batch
+  extend: batch
+contract Vectorize
+  upsert: vectors -> mutation id
+  insert: vectors -> mutation id
+  query: vector, topK -> matches
+  getByIds: ids -> vectors
+  deleteByIds: ids -> mutation id
+contract BasinPipelines
+  send: records
+contract Workflows
+  create: id?, params -> instance
+  createBatch: up to 100 of them
+  get: id -> instance
+  sendEvent: type, payload
+  restart: from the start, or a named step
+  terminate: rollback?
+contract WorkersAI
+  run: model, input -> answer, or a stream of it
+contract CronTriggers
+  scheduled: cron, the time it was due
+contract Containers
+  start: image, environment
+  getTcpPort: port -> a way in
+  exec: command
+  setInactivityTimeout: time
+  snapshotContainer: -> snapshot
+  destroy: at once
+contract BrowserRun
+  launch: keep_alive? -> browser
+  screenshot: url -> picture
+  pdf: url -> document
+  markdown: url -> text
+  crawl: url -> pages

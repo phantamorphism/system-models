@@ -1,0 +1,89 @@
+system Camera app
+about Frames flow through filters on the phone. Some become jobs that run in the background.
+
+entity Frame as picture
+  seq: int
+  taken: time
+  image: bytes
+entity Job as ticket
+  id: id
+  frame: Frame
+  status: queued | running | done
+entity Result as tag
+  bib: int
+  time: time
+  from: Job
+message SubmitJob
+  job: Job
+message JobAccepted
+  job: Job
+message ListResults
+  since: time
+event ResultFound
+  result: Result
+
+# Anything that "is: FrameSource" can stand in for anything else that is.
+contract FrameSource
+  gives: Frame
+
+phone Timing phone
+  camera Hardware camera
+    is: FrameSource
+  process Frame flow
+    step Frame source
+      is: FrameSource
+      note: Takes frames from the camera or from the stream, and hides which
+    step Draw overlay
+      is: FrameSource
+    step Detect bibs
+      is: FrameSource
+    step Write text
+      is: FrameSource
+  process Camera screen
+    component Preview
+      state: current frame
+    actor Job submitter
+      state: pending jobs, last frame
+
+board Remote camera
+  camera Network stream
+    is: FrameSource
+
+server API machine
+  process API server
+    route POST /jobs
+    route GET /results
+  queue Job queue
+  database Race database
+    table jobs
+    table results
+
+server Background machine
+  process Bib worker
+    state: current job
+  files Saved frames
+
+flow Frames every 1.1s
+  Hardware camera or Network stream ~> Frame source: Frame
+  Frame source ~> Draw overlay: Frame
+  Draw overlay ~> Detect bibs: Frame +ink
+  Detect bibs ~> Write text: Frame +box
+  Write text ~> Preview: Frame +text
+  Write text ~> Job submitter: Frame +text
+
+flow Submit a job when Job submitter gets Frame, 1 in 5
+  Job submitter -> POST /jobs: SubmitJob
+  POST /jobs -> jobs: Job
+  POST /jobs -> Job queue: Job
+  POST /jobs -> Job submitter: JobAccepted
+
+flow Background work when Job queue gets Job
+  Job queue -> Bib worker: Job
+  Bib worker <- Saved frames: Frame
+  Bib worker -> results: Result
+  Bib worker -> jobs: Job
+
+flow Show results every 8s
+  Preview -> GET /results: ListResults
+  GET /results <- results: Result
+  GET /results -> Preview: ResultFound

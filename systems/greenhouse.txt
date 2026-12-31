@@ -1,0 +1,64 @@
+system Greenhouse
+about Probes in the soil, a small computer in the barn that decides, and a phone that hears about it.
+
+entity Reading as drop
+  zone: text
+  moisture: percent
+  at: time
+entity Watering as bolt
+  zone: text
+  seconds: int
+entity Alert as bubble
+  zone: text
+  what: text
+message OpenValve
+  watering: Watering
+event ValveClosed
+  watering: Watering
+  litres: number
+message SendDay
+  reading: Reading
+
+board Bench controller
+  sensor Soil probe
+  sensor Air sensor
+  process Radio firmware
+    state: battery, last sent
+  valve Drip valve
+
+server Barn computer
+  topic Local broker
+  actor Climate keeper
+    state: moisture by zone, last watering, target
+  clock Night timer
+  database Readings log
+
+cloud Cloud
+  worker Sync worker
+  database History
+
+phone Grower's phone
+  component Today screen
+    state: latest readings
+  component Alerts
+
+flow Measure every 1.8s
+  Soil probe or Air sensor -> Radio firmware: Reading
+  Radio firmware ~> Local broker: Reading
+  Local broker ~> Climate keeper: Reading
+  Local broker ~> Readings log: Reading
+
+flow Water when Climate keeper gets Reading, 1 in 5
+  Climate keeper -> Drip valve: OpenValve
+  Drip valve -> Climate keeper: ValveClosed
+
+flow Tell the grower when Climate keeper gets ValveClosed
+  Climate keeper -> Sync worker: Alert
+  Sync worker -> History: Alert
+  Sync worker -> Alerts: Alert
+
+flow Nightly sync every 9s
+  Night timer -> Readings log: SendDay
+  Readings log ~> Sync worker: Reading
+  Sync worker ~> History: Reading
+  Sync worker -> Today screen: Reading
