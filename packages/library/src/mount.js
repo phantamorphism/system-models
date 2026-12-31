@@ -276,10 +276,10 @@ function live() {
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
 const state = () => ({ at: view.at, flow: view.flow, node: pick.node || null, type: pick.type || null, comparing: compare, playing, differs: differs(), problems: problems(), notices: notices() });
 function goTo({ at = null, flow = null, node: n = null, type: t = null }) { // names that aren't there lead to the top
-  if (n && node(n)) { show(n); return; }
+  const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
   if (!at || !node(at)?.children.length) at = null; if (!flow || !model.flows.some(f => f.name === flow)) flow = null; if (flow) at = null;
   if (at !== view.at || flow !== view.flow) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
-  pick = t && type(t) ? { type: t } : {}; focus(); chrome();
+  pick = within ? { node: n } : t && type(t) ? { type: t } : {}; focus(); chrome();
 }
 function update(next = {}) { // text, before, documents, theme, comparing, playing, place and the listeners. The rest is settled when it is mounted
   if (gone) return; let read = false, look = false; const has = k => next[k] !== undefined;

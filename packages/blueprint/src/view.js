@@ -18,7 +18,7 @@ blueprint.view({
     let now = first, model = null, quiet = true;
     const find = id => now.graph.nodes.find(n => n.id === id) ?? now.before?.graph.nodes.find(n => n.id === id);
     /** the drawing knows parts and types. What is inside the shelf of types is shown at the top */
-    const placeOf = ({ focus, selected }) => { const s = selected && find(selected), f = focus !== 'root' && find(focus); return s && isPart(s) ? { node: s.id } : s && ['entity', 'message', 'event'].includes(s.kind) ? { type: s.id } : f && isPart(f) ? { at: f.id } : {}; };
+    const placeOf = ({ focus, selected }) => { const s = selected && find(selected), f = focus !== 'root' && find(focus); return s && isPart(s) ? { node: s.id, ...(f && isPart(f) && { at: f.id }) } : s && ['entity', 'message', 'event'].includes(s.kind) ? { type: s.id } : f && isPart(f) ? { at: f.id } : {}; };
     const outer = name => name && (find(name) ? name : name.split('/')[0]); // inside a system that stands in a part, that part is what the graph knows
     model = mount(element, {
       text: textOf(first), before: first.before && textOf(first.before), comparing: !!first.before, documents: PLATFORMS, theme: first.theme, scroll: 'drawing', controls: 'play', place: placeOf(first.place),

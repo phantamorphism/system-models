@@ -1,7 +1,7 @@
 import type { Documents, Notice, Problem, SystemModel } from './parse.js';
 export * from './parse.js';
 
-/** Where the reader is. Give one of them. An empty place is the top. */
+/** Where the reader is. Give one of them, or `at` with a `node` inside it. An empty place is the top. */
 export interface Place {
   /** Inside this part. */
   at?: string | null;
