@@ -19,6 +19,16 @@ for (const [name, text] of systems) {
   for (const t of [text, back, byId.text]) { const again = whole(fromText(t, { documents: all, had: first })); if (sorted(again) !== sorted(first)) ok(false, `${name}: read again, everything keeps its id`, [first, again].map(g => [g.nodes.map(x => x.id).join(' '), g.edges.map(e => e.id).join(' '), JSON.stringify(g.flows)])); }
 }
 
+// A part and what it is sent may share a name: a type's id is its name, and the part gets another id beside it.
+{
+  const text = 'system Shared names\n\nentity Look\n  id: id\nmessage Record\n  look: Look\n\nservice Record\n  step Add\n  database Look\nworker Reader\n\nflow Keep every 4s\n  Reader -> Record: Record\n  Add -> Look: Look\n';
+  const graph = whole(fromText(text)), back = toText(graph).text, at = name => graph.nodes.find(n => n.label === name && n.kind !== 'message' && n.kind !== 'entity');
+  ok(back === text && !compare(text, back).changes.length && at('Record').id !== 'Record' && graph.nodes.some(n => n.id === 'Record' && n.kind === 'message'), 'a part with the name of a message, and one with the name of an entity, come back as themselves', back);
+  // What was stored before this was mended has the same ids, and was written out with `called`. Both are read into it.
+  const old = text.replace('service Record\n', 'service record\n  called: Record\n').replace('-> Record: Record', '-> record: Record'); for (const t of [old, back, toText(graph, { ids: true }).text]) if (sorted(whole(fromText(t, { had: graph }))) !== sorted(graph)) ok(false, 'and keep their ids', t);
+  ok(toText({ ...graph, nodes: graph.nodes.map(n => n.id === at('Look').id ? { ...n, label: 'reader' } : n) }).text.includes('database look\n    called: reader'), 'a part that is called what another part goes by still goes by its id');
+}
+
 // A run of a flow goes through everything it sets off, along lines that are there.
 const pack = systemPack(all), run = id => {
   const r = fromText(documents.find(d => d.id === id).text, { documents: all }), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), graph = { ...r.graph, vocabulary: r.uses.map(layerOf) };
