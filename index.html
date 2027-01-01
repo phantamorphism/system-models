@@ -1533,7 +1533,7 @@ function route(cols, lines) {
 SV.dataScene = (m, showGone = true) => {
   const S = { view: { at: null, flow: null, data: true }, model: m, items: new Map(), slabs: [], roads: [], laneOf: new Map(), repOf: new Map(), cards: [], lines: [] };
   const size = t => Math.max(SV.wide(t.name, 18) + 74, ...rowsOf(t).map(x => SV.wide(x.name, 14.5) + Math.min(x.type.length, 24) * 7.3 + 46));
-  const all = SV.entities(m, showGone), w = Math.round(Math.min(W[1], Math.max(W[0], ...all.map(size))));
+  const all = SV.entities(m, showGone), w = Math.ceil(Math.min(W[1], Math.max(W[0], ...all.map(size))));
   S.cards = all.map(t => { const rows = rowsOf(t), head = HEAD + (t.origin ? SUB : 0); return { name: t.name, type: t, rows, w, head, h: head + rows.length * ROW + FOOT, x: 0, y: 0 }; });
   S.lines = SV.relations(m, showGone);
   if (S.cards.length) route(columns(S.cards, S.lines, w), S.lines);
@@ -2094,8 +2094,12 @@ function typePanel(t) {
     + (model.kind === 'library' ? usedBy() : `<h3>Where it travels</h3>`) + (model.kind === 'library' ? '' : own.map(l => `<button class="row" data-link="${model.links.indexOf(l)}"><b>${esc(L(l.from))} → ${esc(L(l.to))}</b>${l.status ? `<span class="mk ${l.status}" title="${l.status}"></span>` : ''}<small>${t.name === l.type ? '' : 'as ' + esc(l.type) + ', '}${l.kind === 'read' ? 'read' : l.kind === 'stream' ? 'streamed' : 'sent'} in ${esc([...new Set(l.flows.map(f => { const q = model.flows.find(x => x.name === f); return q && q.label || f; }))].join(', '))}</small></button>`).join('') || '<p>Nothing carries it yet.</p>');
 }
 function dataPanel() { // what the drawing says, in words
-  const many = { one: t => t, maybe: t => `perhaps ${/^[aeiou]/i.test(t) ? 'an' : 'a'} ${t}`, many: t => `any number of ${t}` }, all = SV.entities(model, compare), rel = scene.lines.filter(l => l.status !== 'removed');
-  const says = t => [rel.filter(l => l.from === t.name).map(l => `${l.field}: ${many[l.far](l.to)}`).join(', '), (who => who.length && `named by ${who.join(', ')}`)([...new Set(rel.filter(l => l.to === t.name && l.from !== t.name).map(l => l.from))])].filter(Boolean).join('. ');
+  const all = SV.entities(model, compare), rel = scene.lines.filter(l => l.status !== 'removed'), only = (a, k) => [...new Set(a.map(x => x[k]))];
+  const says = t => {
+    const mine = rel.filter(l => l.from === t.name), who = only(rel.filter(l => l.to === t.name && l.from !== t.name), 'from');
+    const field = row => { const ls = mine.filter(l => l.row === row), to = only(ls, 'to').join(' or '); return `${ls[0].field}: ${ls[0].far === 'many' ? 'any number of ' + to : to + (ls[0].far === 'maybe' && ls.length === 1 ? ' or none' : '')}`; };
+    return [only(mine, 'row').map(field).join(', '), who.length && `Named by ${who.join(', ')}`].filter(Boolean).join('. ');
+  };
   return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3>Entities</h3>` + all.map(t => `<button class="row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('');
 }
 function flowPanel(f) {
