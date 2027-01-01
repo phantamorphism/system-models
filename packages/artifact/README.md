@@ -22,7 +22,11 @@ The document is called what the file is called, here `shop`, and the command pri
 
 ### In Cell
 
-It also opens in [Cell](https://github.com/phantamorphism/workerd-desktop), in a window, with no server to start yourself. From the top of the repository:
+It also opens in [Cell](https://github.com/phantamorphism/workerd-desktop), in a window, with no server to start yourself. Cell gets it from Git, with Node and npm, and says when there is a new version:
+
+    cell install phantamorphism/system-models
+
+From a folder of yours, to work on it, from the top of the repository:
 
     npm run cell                      # builds what the app runs. Again after every update
     npm run cell -- --documents       # once, if you have documents from npm run artifacts: copies them, with their history
