@@ -35,6 +35,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 ![The data model of a bike hire system: nine entities with their fields and the lines between them](pictures/data-model.png)
 
+**In [Cell](https://github.com/phantamorphism/workerd-desktop)**, as an app in which people and agents edit systems together: `npm ci && npm run cell`, then `cell .` here. [More on that](packages/artifact/README.md#in-cell), such as bringing along documents that you have.
+
 ## Put it in a page
 
     import { mount } from 'system-models';

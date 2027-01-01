@@ -18,6 +18,8 @@
     "build": "npm run build --workspaces",
     "test": "npm run build && npm test --workspaces && node tools/test/read-code.cjs",
     "artifacts": "node packages/artifact/example/start.js",
+    "cell": "node packages/artifact/cell/prepare.js",
+    "cell:blueprint": "node --experimental-strip-types --no-warnings packages/blueprint/cell/prepare.js",
     "blueprint": "node --experimental-strip-types --no-warnings packages/blueprint/example/start.js"
   },
   "devDependencies": {

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/phantamorphism/workerd-desktop/main/app.schema.json",
+  "id": "phantamorphism.system-models",
+  "name": "System models",
+  "version": "0.1.0",
+  "description": "Systems in 3D that you can step into, drawn from a text that people and agents edit together.",
+  "icon": "packages/artifact/cell/icon.png",
+  "compatibilityDate": "2026-08-01",
+  "workers": {
+    "web": {
+      "main": "packages/artifact/cell/worker.js",
+      "compatibilityFlags": ["nodejs_compat"],
+      "objects": {
+        "Artifact": { "storageKey": "system-models-artifact-example-Artifact" },
+        "ArtifactIndex": { "storageKey": "system-models-artifact-example-ArtifactIndex" },
+        "Desk": {}, "Chat": {}, "ChatDesk": {}
+      },
+      "bindings": {
+        "ARTIFACTS": { "object": "Artifact" },
+        "ARTIFACT_INDEX": { "object": "ArtifactIndex" },
+        "DESK": { "object": "Desk" },
+        "CHATS": { "object": "Chat" },
+        "CHAT_DESKS": { "object": "ChatDesk" },
+        "CHAT_HELPER": { "service": "chat-helper" },
+        "ARTIFACTS_CHAT": { "secret": "ARTIFACTS_CHAT" },
+        "ARTIFACTS_CHAT_MODEL": { "secret": "ARTIFACTS_CHAT_MODEL" },
+        "ANTHROPIC_API_KEY": { "secret": "ANTHROPIC_API_KEY" },
+        "OPENAI_API_KEY": { "secret": "OPENAI_API_KEY" },
+        "OPENAI_BASE_URL": { "secret": "OPENAI_BASE_URL" },
+        "OPENROUTER_API_KEY": { "secret": "OPENROUTER_API_KEY" }
+      }
+    }
+  },
+  "services": {
+    "chat-helper": { "command": ["./packages/artifact/node_modules/artifacts/scripts/desktop-helper.sh"] }
+  },
+  "windows": {
+    "main": { "title": "System models", "path": "/start", "width": 1280, "height": 840 }
+  }
+}

@@ -5,13 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const COMMIT = '4a3c6e27ef1f625c7f458e8dd8c841468632f01f', FROM = 'https://github.com/phantamorphism/artifacts.git';
+export const COMMIT = 'd33fa9a112c7d47c9411072a59dd34910e029d31', FROM = 'https://github.com/phantamorphism/artifacts.git';
 const here = fileURLToPath(new URL('..', import.meta.url)), windows = process.platform === 'win32';
 
-export function artifacts() {
+/** `also`: more files that have to be there. */
+export function artifacts(also = []) {
   const own = process.env.ARTIFACTS, dir = own ? path.resolve(own) : path.join(here, '.artifacts', COMMIT.slice(0, 12));
   const run = (what, ...args) => execFileSync(what, args, { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'], shell: windows && what === 'npm' });
-  const missing = () => ['dist/worker.js', 'dist/chat.js', 'dist/helper.js', 'node_modules/wrangler/bin/wrangler.js'].find(f => !fs.existsSync(path.join(dir, f)));
+  const missing = () => ['dist/worker.js', 'dist/chat.js', 'dist/helper.js', 'node_modules/wrangler/bin/wrangler.js', ...also].find(f => !fs.existsSync(path.join(dir, f)));
   if (!own && missing()) {
     console.log(`Getting artifacts ${COMMIT.slice(0, 7)} and what it needs. Only the first time.`);
     fs.mkdirSync(dir, { recursive: true });
