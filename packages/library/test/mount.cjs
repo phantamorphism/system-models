@@ -50,6 +50,14 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   ok(p.frames() === 0 && p.seen.observers === 0 && w.document.documentElement.outerHTML === empty, 'after clean-up nothing runs and the page is as it was');
   const again = mount($('#a'), { text: text('new') }); w.tick(2); ok(parts(p.inside($('#a'))).length > 1, 'the same element can be used again'); again.destroy();
 }
+{ // what isn't built yet
+  const p = world(), { w, $ } = p, t = 'system Mine\nentity X\nserver One\nserver Two\n  planned: in spring\nserver Three\n  planned\n  process Four\nflow Go every 1s\n  One -> Two: X\nflow Later every 9s\n  planned\n  One -> Four: X\n', m = mount($('#a'), { text: t }), r = p.inside($('#a')), faint = s => [...r.querySelectorAll(`#layers ${s}.planned`)], button = r.querySelector('#built'); w.tick(60);
+  ok(faint('.item').map(e => e.dataset.node).sort().join() === 'Four,Two' && faint('.slab')[0].dataset.slab === 'Three' && new Set(faint('.lane').map(e => e.dataset.lane)).size === 2 && !r.querySelector('#key [data-k="planned"]').hidden, 'what is planned is drawn faintly, with what is inside it and the lines to it');
+  ok(!button.hidden && m.state.planned && !m.state.onlyBuilt && r.querySelectorAll('.token').length, 'and is acted out'); button.click(); w.tick(60);
+  ok(m.state.onlyBuilt && button.getAttribute('aria-pressed') === 'true' && !r.querySelectorAll('.token').length && parts(r).includes('Two'), 'until somebody asks for only what is built: then it is still there, and nothing moves to it');
+  tap(w, find(r, 'Two')); ok(/Not built yet: in spring\./.test(r.querySelector('#panel').textContent), 'its panel says when'); tap(w, find(r, 'Four')); ok(/Not built yet, like Three around it\./.test(r.querySelector('#panel').textContent), 'and why');
+  m.update({ onlyBuilt: false, text: t.replace(/  planned.*\n/g, '') }); w.tick(60); ok(button.hidden && !m.state.planned && !faint('.item').length && r.querySelector('#key [data-k="planned"]').hidden && r.querySelectorAll('.token').length, 'once all is built there is nothing to ask'); m.destroy();
+}
 { // lighting up
   const p = world(), { w, $ } = p, later = []; w.setTimeout = f => later.push(f); w.clearTimeout = () => {};
   const m = mount($('#a'), { text: 'system Mine\nserver One\n  process Two\n    actor Deep\nserver Three\n' }), r = p.inside($('#a')), lit = () => [...r.querySelectorAll('.lit')].map(e => e.parentElement.dataset.node).join(); w.tick(3);

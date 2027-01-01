@@ -8,11 +8,11 @@ import frame_ from './view.css';
 const esc = SV.esc, NS = 'http://www.w3.org/2000/svg';
 const STYLE = `<style>:host{all:initial}\n${drawing}${frame_}</style>`;
 const line = (k, w, more = '', c = 'var(--h0)') => `<path d="M${k === 'read' ? 2 : 0} 5H34" stroke="${c}" stroke-width="${w}"${more}/>`;
-const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface']];
+const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ['planned', line('planned', 6, ' stroke-opacity=".3"', 'var(--ink)'), 'not built yet']];
 const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
   <svg id="stage" role="application" aria-label="The system, drawn"></svg>
   <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
-  <div id="tools">${tools === 'play' ? '' : '<button id="changes" aria-pressed="false">What changed</button>'}<button id="play">Pause</button></div>` : ''}
+  <div id="tools">${tools === 'play' ? '' : '<button id="changes" aria-pressed="false">What changed</button>'}<button id="built" aria-pressed="false" title="Acts out only what is built, and leaves out what is planned" hidden>Only what is built</button><button id="play">Pause</button></div>` : ''}
   <div id="key">${KEY.map(([k, s, t]) => `<span data-k="${k}"><svg viewBox="0 0 34 10">${s}</svg>${t}</span>`).join('')}</div>
   <div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
 </div>`;
@@ -40,7 +40,7 @@ const differs = () => before() !== given.text || [...plain.deps.keys()].some(dri
 const L = n => SV.label(model, n);
 
 let model, plain, sim, scene, layer, labels, gone = false;
-let view = { at: null, flow: null }, pick = {}, compare = !!options.comparing, playing = options.playing === undefined ? !still : !!options.playing;
+let view = { at: null, flow: null }, pick = {}, compare = !!options.comparing, built = !!options.onlyBuilt, playing = options.playing === undefined ? !still : !!options.playing;
 let cam = { x: 0, y: 0, k: 1 }, moved = false, fitK = 1, dirty = true, move = null, els = new Map(), tokens = new Map(), fx = [], words = [], heldKey = {};
 const stage = $('stage');
 stage.innerHTML = SV.DEFS + '<g id="layers"></g><g id="labels" class="labels"></g>';
@@ -53,7 +53,7 @@ function rebuild(stay) { // a reader who stays, and has moved the drawing themse
   if (view.at && !node(view.at)?.children.length) view = { at: null, flow: null };
   if (view.flow && !model.flows.some(f => f.name === view.flow)) view.flow = null;
   if (pick.node && !node(pick.node) || pick.type && !type(pick.type)) pick = {};
-  sim = new SV.Sim(model); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
+  sim = new SV.Sim(model, { built }); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
   draw(); if (held && where === view.at + '|' + view.flow) { cam = held; moved = true; }
   chrome(); if (given.onProblems) given.onProblems(problems());
 }
@@ -209,7 +209,7 @@ function nodePanel(n) {
   for (const [k, arr, who] of [['takes', ins, 'nobody here yet'], ['gives', outs, '']]) for (const t of n[k] || []) { const b = bare(t); if (type(b) && !arr.some(o => o.t === b)) arr.push({ t: b, who: [who], lone: true }); }
   const kids = n.children.map(node), c = n.is && model.contracts.get(n.is);
   const kin = n.is ? [...model.nodes.values()].filter(x => x.is === n.is && x !== n) : [];
-  return `<div class="top">${icon(n)}<h2>${esc(L(n.name))}</h2></div><p>${esc(cap(phrase(n.kind)))}${n.parent ? `, in ${esc(L(n.parent))}` : ''}.${n.note ? ' ' + esc(n.note.replace(/[.]$/, '')) + '.' : ''}${n.outside ? ' Outside this system: it stands in for whoever is really there.' : ''}</p>`
+  return `<div class="top">${icon(n)}<h2>${esc(L(n.name))}</h2></div><p>${esc(cap(phrase(n.kind)))}${n.parent ? `, in ${esc(L(n.parent))}` : ''}.${n.note ? ' ' + esc(n.note.replace(/[.]$/, '')) + '.' : ''}${later(n)}${n.outside ? ' Outside this system: it stands in for whoever is really there.' : ''}</p>`
     + (n.from && model.deps.has(n.from) ? rowTo(n.from, given.onOpen ? 'described in its own document, open it' : 'described in its own document') : '')
     + `<div class="body"><div class="ports in">${ports(ins, 'from')}</div><div class="core">${n.methods && n.methods.length ? `<ul class="asks">${n.methods.map(q => `<li>${esc(q.name)}<small>${esc(q.sig)}</small></li>`).join('')}</ul>` : n.state.length ? `<ul>${n.state.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : `<ul><li>${kids.length ? kids.length + (kids.length === 1 ? ' thing inside' : ' things inside') : ['step', 'route', 'function'].includes(n.act) ? 'Keeps nothing' : 'No state described'}</li></ul>`}<div id="lately"></div></div><div class="ports outs">${ports(outs, 'to')}</div></div>`
     + (kids.length && view.at !== n.name ? `<button class="go" data-enter="${esc(n.name)}">Step inside</button>` : '')
@@ -223,6 +223,7 @@ function nodePanel(n) {
     + (n.is && c && !c.inCode && kin.length && !n.given ? `<p>Could be swapped for ${kin.map(k => `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>`).join(', ')}.</p>` : '')
     + (kids.length ? `<h3>Inside</h3>${kids.map(k => `<button class="row" data-${k.children.length ? 'enter' : 'show'}="${esc(k.name)}"><b>${esc(L(k.name))}</b><small>${esc(phrase(k.kind))}</small></button>`).join('')}` : '');
 }
+const until = x => x.planned === true ? '' : `: ${esc(x.planned)}`, later = n => { const p = SV.planned(model, n.name), x = p && node(p); return !p ? '' : ` <b>Not built yet${p === n.name ? '' : `, like ${esc(L(p))} around it`}${until(x)}.</b>`; };
 function typePanel(t) {
   const carry = [...model.types.values()].filter(o => o !== t && t.entity && o.entity === t.entity), own = model.links.filter(l => l.type === t.name || t.sort === 'entity' && type(l.type).entity === t.name);
   const say = t.sort === 'entity' ? 'An entity: the thing itself, wherever it shows up.' : `${t.sort === 'event' ? 'An event: something that happened' : 'A message: something asked of someone'}${t.entity && t.entity !== t.name ? `, carrying a ${esc(t.entity)}` : ''}.`;
@@ -234,7 +235,7 @@ function typePanel(t) {
 }
 function flowPanel(f) {
   const place = n => { const u = SV.up(model, n).slice(1); return u.length ? u.reverse().map(L).join(', ') : ''; };
-  return `<h2>${esc(f.label || f.name)}</h2><p>Runs ${esc(when(f))}.</p><h3>Step by step</h3>` + f.steps.map((s, i) => `<div class="row" data-step="${i}"><b>${s.kind === 'read' ? `${esc(L(s.init[0]))} reads ${esc(L(s.links[0].from))}` : `${esc(s.init.map(L).join(' or '))} → ${esc(L(s.land))}`}</b><span>${ty(s.type)}</span><small>${s.by ? esc('by ' + s.by + '. ') : ''}${esc(place(s.land))}</small></div>`).join('');
+  return `<h2>${esc(f.label || f.name)}</h2><p>Runs ${esc(when(f))}.${f.planned ? ` <b>Not built yet${until(f)}.</b>` : ''}</p><h3>Step by step</h3>` + f.steps.map((s, i) => `<div class="row" data-step="${i}"><b>${s.kind === 'read' ? `${esc(L(s.init[0]))} reads ${esc(L(s.links[0].from))}` : `${esc(s.init.map(L).join(' or '))} → ${esc(L(s.land))}`}</b><span>${ty(s.type)}</span><small>${s.by ? esc('by ' + s.by + '. ') : ''}${esc(place(s.land))}</small></div>`).join('');
 }
 function changePanel() {
   const n = s => model.changes.filter(c => c.s === s).length, w = [[n('added'), 'new'], [n('removed'), 'gone'], [n('changed'), 'altered']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
@@ -252,7 +253,7 @@ function libraryPanel() {
 }
 const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : 'a system that stands inside it')).join('') : '';
 function systemPanel() {
-  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join('')
     + `<h3>What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
     + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
@@ -261,8 +262,8 @@ function chrome() {
   if (p) p.scrollTop = 0;
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
   $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : '');
-  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('play').textContent = playing ? 'Pause' : 'Play'; }
-  const kinds = new Set(scene.roads.flatMap(r => r.lanes.map(l => l.kind))); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
+  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('built').hidden = !SV.anyPlanned(model); $('built').setAttribute('aria-pressed', built); $('view').classList.toggle('three', !$('built').hidden); $('play').textContent = playing ? 'Pause' : 'Play'; }
+  const kinds = new Set(scene.roads.flatMap(r => r.lanes.map(l => l.kind))); if (layer.querySelector('.planned')) kinds.add('planned'); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
   live(); if (given.onChange) given.onChange(state());
 }
 function live() {
@@ -274,7 +275,7 @@ function live() {
 
 // ---- what the host sees ----
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
-const state = () => ({ at: view.at, flow: view.flow, node: pick.node || null, type: pick.type || null, comparing: compare, playing, differs: differs(), problems: problems(), notices: notices() });
+const state = () => ({ at: view.at, flow: view.flow, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: built, differs: differs(), problems: problems(), notices: notices() });
 function goTo({ at = null, flow = null, node: n = null, type: t = null }) { // names that aren't there lead to the top
   const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
   if (!at || !node(at)?.children.length) at = null; if (!flow || !model.flows.some(f => f.name === flow)) flow = null; if (flow) at = null;
@@ -287,6 +288,7 @@ function update(next = {}) { // text, before, documents, theme, comparing, playi
   for (const k of ['onChange', 'onProblems', 'onOpen']) if (has(k) && next[k] !== given[k]) { look = look || k === 'onOpen'; given[k] = next[k]; }
   if (has('theme')) { given.theme = next.theme; dress(); }
   if (has('comparing') && !!next.comparing !== compare) { compare = !!next.comparing; read = true; }
+  if (has('onlyBuilt') && !!next.onlyBuilt !== built) { built = !!next.onlyBuilt; read = true; }
   if (has('playing') && !!next.playing !== playing) { playing = !!next.playing; look = true; }
   const place = next.place, named = place && Object.values(place).some(Boolean);
   if (read) { if (place) { view = { at: null, flow: null }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
@@ -323,7 +325,7 @@ roots.forEach(r => r.addEventListener('click', e => {
   else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.flow) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
 }));
 const compareNow = () => update({ comparing: !compare, place: {} }), playNow = () => update({ playing: !playing });
-if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; }
+if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; $('built').onclick = () => update({ onlyBuilt: !built }); }
 if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { // only while the focus is in here
   if (e.key === 'Escape' && up()) { e.preventDefault(); e.stopPropagation(); }
   if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playNow(); }

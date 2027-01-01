@@ -29,6 +29,12 @@ for (const [name, text] of systems) {
   ok(toText({ ...graph, nodes: graph.nodes.map(n => n.id === at('Look').id ? { ...n, label: 'reader' } : n) }).text.includes('database look\n    called: reader'), 'a part that is called what another part goes by still goes by its id');
 }
 
+// What isn't built yet stays that way.
+{
+  const text = 'system Plans\n\nentity X\n\nserver One\n  process Two\n    planned\nserver Three\n  note: Later\n  planned: second version\n\nflow Go every 4s\n  planned: in spring\n  Two -> Three: X\nflow Come every 5s\n  planned\n  Three -> Two: X\n', graph = whole(fromText(text)), back = toText(graph).text.replace(/\n\nflow Come/, '\nflow Come');
+  ok(back === text && graph.flows[0].props.planned === 'in spring' && graph.nodes.find(n => n.label === 'Two').props.planned === 'yes', 'what is planned comes back as planned', back);
+}
+
 // A run of a flow goes through everything it sets off, along lines that are there.
 const pack = systemPack(all), run = id => {
   const r = fromText(documents.find(d => d.id === id).text, { documents: all }), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), graph = { ...r.graph, vocabulary: r.uses.map(layerOf) };

@@ -30,6 +30,8 @@ export interface SystemPart {
   children: string[];
   state: string[];
   note: string | null;
+  /** Not built yet, and when it will be if the text says so. */
+  planned?: string | true;
   line: number;
   status?: Status;
 }
@@ -45,6 +47,7 @@ export interface SystemLink {
 export interface SystemFlow {
   name: string;
   label?: string;
+  planned?: string | true;
   every?: number;
   when?: { node: string; type: string; nth: number; after?: number };
 }
