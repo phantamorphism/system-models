@@ -63,7 +63,6 @@ export function editor(api, { stored, check }) {
   const typed = () => { clearTimeout(pause); pause = setTimeout(send, 700); };
   area.oninput = () => { mine = area.value; refused = ''; if (clash) { clash = false; settle(); } if (!says.hidden) draw(); typed(); };
   area.onblur = () => { if (!comparing) send(); };
-  root.addEventListener('keydown', e => { if (e.target === area && !e.ctrlKey && !e.metaKey && !e.altKey) e.stopPropagation(); });
 
   const update = now => {
     const text = stored(now), begins = !!now.before; if (mine === undefined) mine = seen = here = text;
