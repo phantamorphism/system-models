@@ -36,6 +36,12 @@ ok(parse(T + 'process P\n  module a\n    function f\n  module b\n    function f\
 one(T + 'use Kubernetes\nserver S\n  sidecar Proxy', 'lives in a pod', 'a sidecar lives in a pod');
 one(T + 'use Cell\ncellworker W\n  cellalarm A', 'lives in a cellobject', 'an alarm of Cell lives in an object');
 one(T + 'use Cell\ncellwindow W\ncellobject O\nflow F every 5s\n  W -> O: Order', "can't reach O directly", 'and a window goes through a worker to reach one');
+{ // what Cell hands on, and to whom
+  const C = T + 'use Cell\ncellapp A\n  cellworker W\n  cellqueue Q\n  cellsharedtopic E\n  celljob J\n  cellschedule S\n  cellobject O\n  cellassets F\n  cellwindow V\ncellapp B\n  cellqueue R\n  cellworker X\n', f = s => C + 'flow F every 5s\n  ' + s;
+  ok(!errs(f('S -> W: new Order\n  W -> E: Order by send\n  E -> Q: Order\n  E -> R: Order\n  Q -> W: Order\n  R -> X: Order\n  O -> J: Order by create\n  J -> Q: Order\n  V <- F: Order')).length, 'a topic goes to queues, also in another app, and a queue to its worker', errs(f('S -> W: new Order\n  W -> E: Order by send\n  E -> Q: Order\n  E -> R: Order\n  Q -> W: Order\n  R -> X: Order\n  O -> J: Order by create\n  J -> Q: Order\n  V <- F: Order')));
+  for (const [s, no] of [['E -> W: Order', 'E'], ['J -> W: Order', 'J'], ['S -> O: Order', 'S'], ['Q -> O: Order', 'Q'], ['V -> Q: Order', 'V']]) one(f(s), no, `and not ${s}`);
+  const m = parse(C), nat = n => m.nodes.get(n).nat; ok(nat('E').delivers === 'exactly once' && nat('E').keeps === '7 days' && m.nodes.get('E').is === 'CellTopic' && nat('Q').delivers === 'at least once' && nat('J').works === 1, 'a shared topic is a topic', [nat('E'), nat('Q'), nat('J')]);
+}
 one('system A\nshape odd\n  like: nonsense\nodd One', 'nothing called nonsense', 'like what?');
 for (const side of ['text']) for (const L of SV.systems.filter(x => SV.docName(x.text).kind === 'library')) {
   const l = parse(L[side]); ok(!l.errors.length, L.name + ' reads cleanly', l.errors);
