@@ -56,6 +56,9 @@ ok(on(TEXT, 'Desk', 'Order').why === 'taken' && on(TEXT, 'Nobody', 'X').why === 
   const text = 'system Real\ndoes Plan\nserver Jobs\n  does: Jobs, In/Door\nserver Other\nwith system Plan\n  server In\n    process Door\n  queue Jobs\n', lines = (...a) => { const r = on(text, ...a); return r.why ?? r.text.split('\n').flatMap((l, i) => l === text.split('\n')[i] ? [] : `${i + 1} ${l.trim()}`).join('|'); };
   ok(lines('Jobs', 'Work') === '3 server Work' && lines('Door', 'Gate') === '4 does: Jobs, In/Gate|8 process Gate' && lines('In', 'Entry') === '4 does: Jobs, Entry/Door|7 server Entry' && lines('Plan', 'Idea') === '2 does Idea|6 with system Idea', 'what a part does is named in the design', ['Jobs', 'Door', 'In', 'Plan'].map(n => lines(n, 'Zz')));
 }
+{ // groups of types
+  const r = on('system A\ngroups:\n  Order: Order, Cake\n  Rest: Ordered\nentity Order\nentity Ordered\nentity Cake\nserver Order desk\n', 'Order', 'Sale'); ok(r.text === 'system A\ngroups:\n  Order: Sale, Cake\n  Rest: Ordered\nentity Sale\nentity Ordered\nentity Cake\nserver Order desk\n', 'a type with another name stays in its group, and the group keeps its own', r.text);
+}
 { // a line that no flow runs along
   const r = on('system A\nentity X\nserver S\nserver T\nlink S or T -> S/T: X\nlink S -> T: X\n', 'X', 'Y'), t = on('system A\nentity X\nserver S\nserver T\nlink S -> T: X\n', 'S', 'U');
   ok(r.text.endsWith('S/T: Y\nlink S -> T: Y\n') && t.text.endsWith('server U\nserver T\nlink U -> T: X\n'), 'a new name reaches a line that no flow runs along', [r.text, t.text]);

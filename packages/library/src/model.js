@@ -5,11 +5,11 @@ SV.HUES = 7;
 SV.RESERVED = ['system', 'about', 'entity', 'message', 'event', 'contract', 'shape', 'look', 'flow', 'state', 'is', 'note', 'library', 'use', 'from', 'outside', 'uses', 'exposes', 'takes', 'gives', 'like', 'tag', 'module', 'interface', 'class', 'function', 'icon', 'delivers', 'keeps', 'retries', 'works', 'lag', 'limit', 'calls', 'fails', 'repeat', 'copies'];
 SV.parse = function (text, ctx = {}) {
   ctx = { docs: ctx.docs || null, trail: ctx.trail || [] };
-  const m = { name: SV.docName(text).name, kind: SV.docName(text).kind, about: '', steps: [], does: null, design: null, deps: new Map(), carried: new Map(), packed: new Set(), clashes: [], ties: [], notices: [], twins: new Map(), types: new Map(), contracts: new Map(), shapes: new Map(), looks: new Map(), icons: new Map(), nodes: new Map(), roots: [], flows: [], links: [], errors: [] };
+  const m = { name: SV.docName(text).name, kind: SV.docName(text).kind, about: '', steps: [], groups: [], does: null, design: null, deps: new Map(), carried: new Map(), packed: new Set(), clashes: [], ties: [], notices: [], twins: new Map(), types: new Map(), contracts: new Map(), shapes: new Map(), looks: new Map(), icons: new Map(), nodes: new Map(), roots: [], flows: [], links: [], errors: [] };
   const err = (n, msg) => m.errors.push({ line: n, msg });
   const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
   const stack = []; // open blocks: { indent, what, obj }
-  const later = [], { own, carried } = SV.unpack(text); if (carried.length) ctx = SV.carry(m, carried, ctx, err); let given = false; if (m.kind === 'system') m.steps = SV.stepsIn(own);
+  const later = [], { own, carried } = SV.unpack(text); if (carried.length) ctx = SV.carry(m, carried, ctx, err); let given = false; const grouped = []; if (m.kind === 'system') m.steps = SV.stepsIn(own);
   own.split('\n').forEach((raw, i) => {
     const n = i + 1, body = raw.replace(SV.COMMENT, ''); let line = body.trim();
     if (!line) return;
@@ -29,6 +29,7 @@ SV.parse = function (text, ctx = {}) {
       else err(n, 'a field looks like "name: Type"');
       return;
     }
+    if (top && top.what === 'groups') { const e = SV.groupLine(m, line, n, grouped); if (e) err(n, e); return; }
     if (top && top.what === 'contract') { if ((r = line.match(/^(\w+)\s*:\s*(.+)$/))) top.obj.rules.push({ name: r[1], types: list(r[2]), sig: r[2] }); else err(n, 'a contract line looks like "send: Order" or "find: id -> Order"'); return; }
     if (top && (top.what === 'shape' || top.what === 'look' || top.what === 'icon')) { const e = SV[top.what + 'Line'](top.obj, line); if (e) err(n, e); else if (top.what === 'shape' && /^is\s*:/.test(line)) stack.push({ indent, what: 'promise', obj: top.obj }); return; }
     if (top && top.what === 'flow') {
@@ -55,6 +56,7 @@ SV.parse = function (text, ctx = {}) {
       if (/^(system|library)\s+\S/.test(line)) return;
       if ((r = line.match(/^use\s+(.+)$/))) { for (const name of list(r[1])) { const g = SV.fetchDoc(m, name, 'library', ctx); if (g.error) err(n, g.error); else { if (g.warn) err(n, g.warn); SV.bringIn(m, g.sub, 'all'); for (const c of m.clashes.splice(0)) err(n, `${c.word} ${c.name} comes from both ${c.a} and ${c.b}`); } } return; }
       if ((r = line.match(/^about\s+(.+)$/))) { m.about = r[1]; return; }
+      if (SV.GROUPS.test(line)) { stack.push({ indent, what: 'groups' }); return; }
       if ((r = line.match(SV.STEPS))) { const all = list(r[1]), low = all.map(s => s.toLowerCase()), two = all.find((s, i) => low.indexOf(s.toLowerCase()) < i); if (m.kind === 'library') err(n, 'a library has no steps'); else if (given) err(n, 'the steps are given already, and one line holds them all'); else if (two) err(n, `${two} is in the steps twice`); given = true; return; }
       if (m.kind === 'system' && (r = line.match(/^does\s+(.+)$/))) { if (m.does) err(n, `it carries out ${m.does.name} already, and one is all it can`); else m.does = { name: r[1], line: n }; return; }
       if ((r = line.match(/^(entity|message|event)\s+(\w+)(?:\s+as\s+(\w+))?$/))) {
@@ -140,7 +142,7 @@ SV.parse = function (text, ctx = {}) {
   SV.natures(m); SV.alike(m, err);
   for (const x of m.nodes.values()) { for (const i of [x.is, ...(x.also || [])]) if (i && !m.contracts.has(i)) err(x.line, `no contract or interface called ${i}`); if (!x.act) x.act = SV.actsAs(m, x.kind); }
   SV.promises(m, err);
-  later.forEach(f => f());
+  later.forEach(f => f()); SV.group(m, grouped, err);
   SV.deadLines(m, err);
   SV.tie(m, err);
   for (const x of m.nodes.values()) { const s = !x.doc && m.shapes.get(x.kind); if (s && s.in && !SV.up(m, x.name).slice(1).some(u => s.in.includes(m.nodes.get(u).kind))) err(x.line, `a ${x.kind} lives in a ${s.in.join(' or a ')}`); }
@@ -162,8 +164,8 @@ SV.parse = function (text, ctx = {}) {
   for (const t of m.types.values()) { t.entity = carries(t); if (t.sort !== 'entity') t.hue = t.entity ? m.types.get(t.entity).hue : -1; }
   SV.foresee(m); SV.misread(m); SV.checkPlan(m); if (m.kind === 'system') SV.carryOut(m, ctx, err);
   if (m.kind === 'library') { // a library is shown as two shelves
-    const shelf = (name, kind, list) => { if (!list.length) return; m.nodes.set(name, { name, kind: 'shelf', parent: null, children: list.map(x => name + '/' + x.name), state: [], is: null, note: null, line: 1 }); m.roots.push(name); for (const x of list) m.nodes.set(name + '/' + x.name, { name: name + '/' + x.name, label: x.name, kind: kind || x.name, holds: kind ? x.name : null, parent: name, children: [], state: [], is: null, note: null, line: x.line }); };
-    shelf('Shapes', null, [...m.shapes.values()].filter(x => (x.parts.length || x.like) && !x.origin)); shelf('Icons', 'sample', m.shapes.size && [...m.shapes.values()].some(x => !x.origin) ? [] : [...m.icons.values()].filter(x => !x.origin)); shelf('Types', 'exhibit', [...m.types.values()]);
+    const shelf = (name, kind, list, group) => { if (!list.length) return; const up = group ? `${name}: ${group}` : name; m.nodes.set(up, { name: up, ...(group && { label: group }), kind: 'shelf', parent: null, children: list.map(x => name + '/' + x.name), state: [], is: null, note: null, line: 1 }); m.roots.push(up); for (const x of list) m.nodes.set(name + '/' + x.name, { name: name + '/' + x.name, label: x.name, kind: kind || x.name, holds: kind ? x.name : null, parent: up, children: [], state: [], is: null, note: null, line: x.line }); };
+    shelf('Shapes', null, [...m.shapes.values()].filter(x => (x.parts.length || x.like) && !x.origin)); shelf('Icons', 'sample', m.shapes.size && [...m.shapes.values()].some(x => !x.origin) ? [] : [...m.icons.values()].filter(x => !x.origin)); const groups = SV.typeGroups(m), own = groups.some(g => g.own); if (own) for (const g of groups) shelf('Types', 'exhibit', g.types, g.name); else shelf('Types', 'exhibit', [...m.types.values()]);
     for (const x of m.nodes.values()) x.act = SV.actsAs(m, x.kind);
     SV.natures(m);
   }
@@ -258,6 +260,7 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w + (s === 'added' && f.planned ? ', not built yet' : '') });
   if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name); if (!o || f.doc) continue; const p = [plans(o, f), ends(o, f), (f.label || f.name) !== (o.label || o.name) && `was called ${o.label || o.name}`, ...SV.flowDiff(a, o, m, f)].filter(Boolean); if (p.length) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p.join('; ') }); }
   if (a.steps.join() !== m.steps.join()) out.push({ s: !a.steps.length ? 'added' : m.steps.length ? 'changed' : 'removed', plan: true, text: 'Steps', sub: [m.steps.length && m.steps.join(', '), a.steps.length && `before: ${a.steps.join(', ')}`].filter(Boolean).join('. ') });
+  out.push(...SV.groupDiff(a, m));
   for (const d of m.carried.values()) { const o = a.carried.get(d.name); if (!o || !SV.sameText(o.text, d.text)) out.push({ s: o ? 'changed' : 'added', doc: d.name, text: d.name, sub: o ? 'the copy in here reads differently' : 'a copy of it is in here now' }); }
   for (const d of a.carried.values()) if (!m.carried.has(d.name)) out.push({ s: 'removed', doc: d.name, text: d.name, sub: 'the copy of it is no longer in here' });
   m.changes = out;
