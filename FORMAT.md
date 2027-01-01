@@ -147,7 +147,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - `works` and `fails` on a part you can step into hold for whatever crosses into it.
   - Old data read from something that lags is followed onwards, into whatever stores it and whoever reads that.
   - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, and reads that can see old data right after a write.
-  - What changed says what a swap does to behaviour, not only to names.
+  - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand.
 
 Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.

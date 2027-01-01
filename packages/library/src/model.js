@@ -158,7 +158,7 @@ SV.leaves = (m, name) => { const x = m.nodes.get(name); return x.children.length
 
 SV.says = n => JSON.stringify([n.exposes, n.takes, n.gives, n.methods || [], n.words || []]);
 
-SV.reword = (was, now) => { const W = new Map(was), N = new Map(now), low = s => s[0].toLowerCase() + s.slice(1); return [...new Set([...N.keys(), ...W.keys()])].filter(k => W.get(k) !== N.get(k)).map(k => N.has(k) ? `${low(k)} ${N.get(k)}${W.has(k) ? `, before ${W.get(k)}` : ', which it didn\'t say before'}` : `no longer ${low(k)} ${W.get(k)}`); };
+SV.reword = (was, now) => { const W = new Map(was), N = new Map(now), low = s => s[0].toLowerCase() + s.slice(1); return [...new Set([...N.keys(), ...W.keys()])].filter(k => W.get(k) !== N.get(k)).map(k => N.has(k) ? `${low(k)} ${N.get(k)}${W.has(k) ? `, before ${W.get(k)}` : ', which it didn\'t say before'}` : k === 'Dead letters' ? `no longer has dead letters go to ${W.get(k)}` : k === 'Same thing twice' ? 'getting the same thing twice may do harm' : `no longer ${low(k)} ${W.get(k)}`); };
 
 // What a change did. The result is the new model with the old, removed pieces kept as ghosts.
 SV.diff = function (before, after, docsBefore, docsAfter) {
@@ -171,11 +171,10 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   for (const n of m.nodes.values()) {
     const o = a.nodes.get(n.name);
     if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}` }); }
-    else if (o.parent !== n.parent) { mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}` }); }
-    else if (L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || SV.says(o) !== SV.says(n)) {
+    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || SV.says(o) !== SV.says(n)) {
       const M = x => (x.methods || []).map(q => `${q.name}: ${q.sig}`), asks = M(n).filter(q => !M(o).includes(q)), drops = M(o).filter(q => !M(n).includes(q));
       const add = n.state.filter(s => !o.state.includes(s)), del = o.state.filter(s => !n.state.includes(s));
-      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
+      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
     }
   }
   for (const o of a.nodes.values()) if (!m.nodes.has(o.name)) {

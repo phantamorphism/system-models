@@ -13,6 +13,11 @@ ok(c.name === 'A' && c.kind === 'system' && c.problems[0].line === 3 && c.proble
 ok(JSON.stringify(JSON.parse(JSON.stringify(c))) === JSON.stringify(c), 'what check returns is plain data');
 const seen = m => JSON.stringify([[...m.nodes.keys()], m.links.map(l => l.key), m.changes]);
 for (const d of documents.filter(d => d.changed)) ok(seen(api.compare(d.before, d.text, { documents: bare })) === seen(SV.diff(d.before, d.text, shelf('before'), shelf('text'))), `${d.name}: the change is worked out`);
+{ // a part that has moved has often changed too
+  const was = 'system A\nentity X\ncontract C\n  put: X\nserver S\n  queue Jobs\n    state: what waits\n    keeps: 1 day\n    retries: 3\n    dead letters: Lost\n  queue Lost\nserver T\n  process P\n', now = was.replace(/  queue Jobs\n(    .*\n)*/, '') + '  step Jobs\n    is: C\n    repeat: safe\n', sub = (a, b) => api.compare(a, b).changes.filter(x => x.node === 'Jobs').map(x => x.sub).join('|');
+  ok(sub(was, now) === "moved from S to T; no longer holds what waits; was a queue; now keeps C; same thing twice does no harm, which it didn't say before; no longer keeps 1 day; no longer tries again 3 times; no longer has dead letters go to Lost", 'a part that moved says what else became of it', sub(was, now));
+  const only = was.replace(/  queue Jobs\n(    .*\n)*/, ''), lines = was.match(/  queue Jobs\n(    .*\n)*/)[0]; ok(sub(was, only + lines) === 'moved from S to T' && sub(was, was) === '', 'and nothing else when it only moved', sub(was, only + lines));
+}
 ok(api.nameOf('library Things # mine\n').name === 'Things' && api.isTaken('server') && api.isTaken('flow') && !api.isTaken('gateway'), 'names and words');
 ok(api.parse('').name === 'Untitled' && !api.parse('').errors.length, 'an empty text is an empty system');
 
