@@ -65,7 +65,7 @@ The guide that agents get is `src/guide.md`, then `FORMAT.md`, then the words of
 
 The library's drawing, in the document's own frame. Level, zoom and theme stay as they are when somebody changes the document. What was changed lights up in that person's colour, or whatever holds it when it is out of sight. The part, type or flow that is picked is what an agent beside the document hears of. **Text** opens the description next to the drawing. Whoever may edit can type in it, and each pause sends the lines that changed.
 
-In a draft, **What changed** shows what merging it would do to main: new parts dark, removed ones as outlines, and a list of all of it. In an earlier version it shows what has happened since. This needs artifacts from commit `ff756af` on. With an older one there is no button.
+In a draft, **Changes** shows what merging it would do to main: new parts dark, removed ones as outlines, and a list of all of it. In an earlier version, **What changed** shows what has happened since. This needs artifacts from commit `ff756af` on. With an older one there is no button.
 
 ## How it is stored
 
