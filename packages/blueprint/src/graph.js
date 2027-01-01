@@ -10,8 +10,8 @@ import { partKind } from './vocabulary.js';
 export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document'], SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
 const LINES = { message: '->', stream: '~>', read: '<-' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
-/** `planned` in the graph: "yes", or when it will be built */
-const later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
+/** A part that isn't built yet has the status "planned", and in `planned` when it will be, if it says so. A graph from before that has "yes" there, and so has a flow, which has no status. */
+const notYet = n => n.props?.planned || (n.status === 'planned' ? 'yes' : ''), later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
 const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 /** What a part may be called in a description. Anything else goes by its id there, with what people read beside it. */
 const plain = s => !!s && s === oneLine(s) && !/(^|\s)#|->|~>|<-|:|,|\sor\s|\s(every|when|gets)\s/.test(s);
@@ -54,7 +54,7 @@ export function toText(graph, { ids = false } = {}) {
     const p = n.props || {}, say = (k, v) => put(deep + 1, `${k}: ${v}`, n.id);
     put(deep, `${p.outside && !deep ? 'outside ' : ''}${n.kind} ${name(n)}`, n.id);
     if (name(n) !== n.label) say('called', oneLine(n.label));
-    if (p.from) say('from', p.from); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (p.planned) put(deep + 1, later(p.planned), n.id);
+    if (p.from) say('from', p.from); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id);
     if (p.delivers) say('delivers', p.delivers); if (p.keeps) say('keeps', p.keeps); if (p.retries !== undefined) say('retries', p.retries); if (p.works !== undefined) say('works', `${p.works} at a time`); if (p.lag !== undefined) say('lag', p.lag ? `${p.lag} s` : 'none');
     if (p.calledBy) say('called by', p.calledBy); if (p.writtenBy) say('written by', p.writtenBy); if (p.calls) say('calls', p.calls); for (const l of p.limits || []) say('limit', oneLine(l.limit));
     if (p.repeat) say('repeat', 'safe'); if (p.failsOneIn) say('fails', `1 in ${p.failsOneIn}`); if (p.deadLetters && by.has(p.deadLetters)) say('dead letters', ref(p.deadLetters)); if (p.copies !== undefined) say('copies', p.copies);
@@ -100,6 +100,7 @@ const rest = (x, deep = 0) => x.kids.map(k => '  '.repeat(deep) + k.text + (k.ki
 export function fromText(text, { documents = [], had = null } = {}) {
   const m = SV.parse(text, { docs: shelf(documents, 'text', text) }), { root, items } = read(text), lines = new Map(items.map(x => [x.line, x])), nodes = [], edges = [], flows = [], kinds = {}, uses = [];
   const taken = new Set(['root', SHELF]), was = new Map((had?.nodes || []).map(n => [n.id, n])), extra = n => Object.fromEntries(['description', 'status', 'owner', 'tags', 'evidence', 'confidence', 'ref', 'action'].filter(k => n?.[k] !== undefined).map(k => [k, n[k]]));
+  const state = (n, planned) => { const { status, ...more } = extra(n), now = planned ? 'planned' : status === 'planned' ? undefined : status; return now === undefined ? more : { ...more, status: now }; };
   const free = base => { let id = base; for (let i = 2; taken.has(id); i++) id = `${base}-${i}`; taken.add(id); return id; };
   const def = (id, label, kind, props) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...extra(was.get(id)), ...(was.get(id)?.summary ? { summary: was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
 
@@ -131,10 +132,10 @@ export function fromText(text, { documents = [], had = null } = {}) {
     const q = n.nature || {}, id = ids.get(n.name), dead = q.dead && find(q.dead), props = {
       from: n.from, outside: n.outside || undefined, is: n.is && !n.given ? [n.is, ...(n.also || [])].join(', ') : undefined, state: n.state.length ? n.state.join(', ') : undefined,
       delivers: q.delivers, keeps: q.keeps === null ? 'nothing' : q.keeps, retries: q.retries, works: q.works, lag: q.lag, calledBy: q.calledBy?.join(', '), writtenBy: q.writtenBy?.join(', '), calls: q.calls?.join(', '), limits: q.limits?.map(limit => ({ limit })),
-      repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, copies: q.copies, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: soon(n.planned), methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
+      repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, copies: q.copies, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: n.planned === true ? undefined : n.planned || undefined, methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
     for (const k in props) if (props[k] === undefined) delete props[k];
     if (!SV.forms[n.kind] && !m.shapes.has(n.kind)) kinds[n.kind] ??= partKind(n.kind, {});
-    nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...extra(was.get(id)), ...(Object.keys(props).length ? { props } : {}) });
+    nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...state(was.get(id), n.planned), ...(Object.keys(props).length ? { props } : {}) });
   }
   if (nodes.some(n => n.parent === SHELF)) nodes.unshift({ id: SHELF, label: 'Types and contracts', kind: 'shelf', ...extra(was.get(SHELF)), summary: was.get(SHELF)?.summary ?? 'What moves through the system, and what its parts promise' });
 

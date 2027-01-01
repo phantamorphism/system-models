@@ -32,7 +32,16 @@ for (const [name, text] of systems) {
 // What isn't built yet stays that way.
 {
   const text = 'system Plans\n\nentity X\n\nserver One\n  process Two\n    planned\nserver Three\n  note: Later\n  planned: second version\n\nflow Go every 4s\n  planned: in spring\n  Two -> Three: X\nflow Come every 5s\n  planned\n  Three -> Two: X\n', graph = whole(fromText(text)), back = toText(graph).text.replace(/\n\nflow Come/, '\nflow Come');
-  ok(back === text && graph.flows[0].props.planned === 'in spring' && graph.nodes.find(n => n.label === 'Two').props.planned === 'yes', 'what is planned comes back as planned', back);
+  ok(back === text && graph.flows[0].props.planned === 'in spring', 'what is planned comes back as planned', back);
+  const at = (g, label) => g.nodes.find(n => n.label === label), says = n => `${n.status} ${n.props?.planned}`; ok(says(at(graph, 'Two')) === 'planned undefined' && says(at(graph, 'Three')) === 'planned second version' && says(at(graph, 'One')) === 'undefined undefined', 'its status says so, and its prop when', graph.nodes);
+  const old = { ...graph, nodes: graph.nodes.map(({ status, ...n }) => status ? { ...n, props: { planned: n.props?.planned ?? 'yes' } } : n) }; ok(toText(old).text === toText(graph).text && sorted(whole(fromText(toText(old).text, { had: old }))) === sorted(graph), 'what was stored before it had a status still is, and gets one', toText(old).text);
+  const live = { ...graph, nodes: graph.nodes.map(n => n.label === 'One' ? { ...n, status: 'deprecated' } : n) }, built = whole(fromText(toText(live).text.replace('    planned\n', ''), { had: live })); ok(at(built, 'Two').status === undefined && at(built, 'One').status === 'deprecated', 'once it is built it has none, and another status stays', built.nodes);
+}
+
+// Text that names a type says so, which is what Blueprint answers "what depends on this" from. And flows say what starts them.
+{
+  const { kinds, edgeKinds, flow } = systemPack(all).layers[0], named = [kinds.entity.props.fields.item.type, edgeKinds.message.props.type, flow.props.gets, kinds.server.props.takes]; ok(named.every(p => p.names.join() === 'entity,message,event') && kinds.server.props.is.names.join() === 'contract' && !kinds.entity.props.fields.item.name.names, 'what names a type is known to');
+  ok(flow.label.every(p => flow.props[p.prop]) && flow.stepProps[flow.alternative].type === 'boolean', 'and what starts a flow can be said');
 }
 
 // A document that travels with a system is one node, with its text as it is.
