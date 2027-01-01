@@ -64,6 +64,8 @@ ok(/no longer says where its code is/.test(told(lines, lines.replace('  file: db
     go('Archive'); ok(!$('#panel .file a') && $('#panel .file b').textContent === 'db/schema.sql:7', 'without an address it only says it');
     $('#panel [data-copy]').click(); ok(copied.at(-1) === 'db/schema.sql:7', 'and can be copied too');
     go('Orders'); ok(heads().includes('Files in it') && [...r.querySelectorAll('#panel [data-show] small')].some(x => x.textContent === 'Cancel order'), 'what has parts in it lists their files', heads());
+    go('code'); ok([...r.querySelectorAll('#panel [data-show]')].filter(x => x.querySelector('b').textContent === 'Dockerfile').length === 1, 'each file once');
+    go('Orders');
     r.querySelector('#panel [data-show="Cancel order"]').click(); ok(v.state.node === 'Cancel order', 'and each leads to its part');
     go('Nowhere'); ok(!heads().some(h => /code|Files/.test(h)), 'where nothing is said, there is no heading');
     const asked = []; v.update({ onFile: x => asked.push(x) }); go('Cancel order'); ok(!$('#panel .file a'), 'a host that opens files itself gets a button'); $('#panel [data-file]').click();
