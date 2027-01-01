@@ -53,6 +53,7 @@ for (const [name, text] of systems) {
 {
   const text = 'system Plans\n\nentity X\n  planned second version\n  id: id\nentity Y\n  planned\nmessage Z\n  x: X\n    planned: in spring\n  n: int\n    planned\n\nserver S\n', graph = whole(fromText(text)), at = id => graph.nodes.find(n => n.id === id);
   ok(toText(graph).text === text && at('X').status === 'planned' && at('X').props.planned === 'second version' && at('Y').status === 'planned' && !at('Y').props && at('Z').props.fields.map(f => f.planned).join() === 'in spring,yes', 'planned types and fields come back as planned', [toText(graph).text, graph.nodes]);
+  const cards = ['entity', 'message', 'event'].map(k => systemPack(all).layers[0].kinds[k]); ok(cards.every(k => k.display.list.planned === 'planned' && k.props.fields.item.planned), 'the card of a type says which of its fields are');
   const built = whole(fromText(text.replace('  planned second version\n', '').replace('    planned: in spring\n', ''), { had: graph })).nodes; ok(built.find(n => n.id === 'X').status === undefined && !('planned' in built.find(n => n.id === 'Z').props.fields[0]), 'and once they are built nothing says so');
 }
 
