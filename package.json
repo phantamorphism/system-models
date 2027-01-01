@@ -11,6 +11,9 @@
     "packages/artifact",
     "packages/blueprint"
   ],
+  "follows": {
+    "artifacts": "github:phantamorphism/artifacts#v0.3.0"
+  },
   "engines": {
     "node": ">=20.19"
   },

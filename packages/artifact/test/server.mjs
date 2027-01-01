@@ -7,7 +7,7 @@ import { documents } from '../../examples/read.js';
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x, null, 1)); throw new Error(s); } console.log('ok', s); };
 
 export async function run({ client, base, dir }) {
-  const { Browser, until } = await import(pathToFileURL(path.join(dir, 'test/e2e/browser.mjs')));
+  const { Browser, until } = await import(pathToFileURL(path.join(dir, 'test/e2e/browser.mjs'))), { buttonsOf, nameOf, tellIn } = await import(pathToFileURL(path.join(dir, 'test/page.mjs')));
   const mia = { id: 'mia', name: 'Mia' }, as = (agent, name) => client.as({ agent, name, for: mia, session: agent }, { share: 'edit', max: 'manage' });
   const [a, b] = [as('one', 'One'), as('two', 'Two')], tool = async (who, name, input) => who.call(name, input);
   const good = async (who, name, input) => { const r = await tool(who, name, input); if (!r.ok) ok(false, `${name} works`, r); return r; };
@@ -56,7 +56,7 @@ export async function run({ client, base, dir }) {
   const { changes } = client, log = await changes('shop-floor'); await client.restore('shop-floor', log.find(c => c.tool === 'artifact_systemmodel_write').seq); ok(await text('shop-floor') === TEXT, 'an earlier version comes back exactly');
 
   // ---- In the browser ----
-  const named = (page, name) => [...page.window.document.querySelectorAll('button')].find(b => [b.textContent, b.getAttribute('aria-label')].includes(name) && !b.hidden); // some are only a picture
+  const named = (page, name) => buttonsOf(page.window.document).find(b => nameOf(b) === name && !b.hidden);
   const open = async (who, name, max) => {
     const browser = new Browser(), page = await browser.open(await client.link(who, { document: name, seconds: 600, ...(max && { max }) })), frame = () => browser.pages.filter(p => p.url.pathname.startsWith('/frame/')).at(-1);
     const { window } = frame() ? frame() : await until(frame, 'the frame'), $ = s => window.document.querySelector(s), root = () => $('.system-model')?.shadowRoot;
@@ -73,8 +73,8 @@ export async function run({ client, base, dir }) {
 
   // ---- The chat beside it, with a program that plays Claude Code ----
   const chat = await open(mia, 'photos'), outer = chat.page.window.document, press = name => named(chat.page, name);
-  const say = plan => { const field = outer.querySelector('#panel textarea'); field.value = JSON.stringify(plan); field.closest('form').dispatchEvent(new chat.page.window.Event('submit', { bubbles: true, cancelable: true })); };
-  await until(() => chat.root()?.querySelector('[data-node="Photo files"]') && press('Chat'), 'the chat\'s button').then(() => press('Chat').click());
+  const say = plan => tellIn(outer.querySelector('#panel textarea'), JSON.stringify(plan));
+  await until(() => chat.root()?.querySelector('[data-node="Photo files"]') && outer.querySelector('.ui-ask'), 'the bar that opens the chat').then(() => outer.querySelector('.ui-ask').click()); await until(() => outer.querySelector('#panel textarea'), 'the chat');
   say({ calls: [['artifact_guide', { type: 'systemmodel' }], ['artifact_read', { artifact: 'photos' }], ['artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Resizer\ndatabase Postgres\n')]] });
   await until(() => chat.root().querySelector('[data-node="Resizer"]'), 'what the chat changed'); await until(() => press('Send') && press('Undo'), 'its end');
   const said = (await changes('photos')).at(-1); ok(said.name === 'Claude Code' && said.for === 'Mia' && !/failed: /.test(outer.querySelector('#panel').textContent), 'the chat changes the model that is open, and it is drawn at once', said);
@@ -85,10 +85,10 @@ export async function run({ client, base, dir }) {
   await good(a, 'artifact_systemmodel_edit', { artifact: 'photos@lean', edits: [
     { old: '  bucket Thumbnails\n', new: '' }, { old: 'database Postgres\n', new: 'server Archive\ndatabase Postgres\n' }, { old: '  topic Photo events\n', new: '  topic Photo events\n    keeps: 7 days\n' }] });
   await good(b, 'artifact_read', { artifact: 'photos' }); await good(b, 'artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Since\ndatabase Postgres\n')); // main goes on without the draft
-  const d = await open(mia, 'photos@lean'), marks = s => [...d.root().querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join(), button = () => named(d.page, 'What changed');
+  const d = await open(mia, 'photos@lean'), marks = s => [...d.root().querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join(), button = () => named(d.page, 'Changes');
   await until(() => d.root()?.querySelector('[data-node="Archive"]') && button(), 'the draft'); ok(!marks('added') && !d.root().querySelector('[data-node="Since"]'), 'a draft is drawn as it is');
   d.window.document.querySelector('textarea').value += '# not sent yet\n'; button().click();
-  await until(() => marks('removed'), 'the comparison'); ok(marks('added') === 'Archive' && marks('removed') === 'Thumbnails' && marks('changed') === 'Photo events', 'What changed marks what the draft adds, takes away and alters', ['added', 'removed', 'changed'].map(marks));
+  await until(() => marks('removed'), 'the comparison'); ok(marks('added') === 'Archive' && marks('removed') === 'Thumbnails' && marks('changed') === 'Photo events', 'Changes marks what the draft adds, takes away and alters', ['added', 'removed', 'changed'].map(marks));
   ok(d.root().querySelector('[data-node="Since"]') && !marks('removed').includes('Since') && !marks('added').includes('Since'), 'and what main has got since is not taken for a change of the draft');
   ok(d.$('textarea').readOnly && d.$('textarea').value.includes('server Since') && !d.$('textarea').value.includes('not sent'), 'the text is what a merge would give');
   await good(b, 'artifact_systemmodel_edit', edit('photos', 'server Since\n', 'server Since\n  copies: 2\n')); await until(() => d.$('textarea').value.includes('  copies: 2'), 'a change to main'); ok(marks('added') === 'Archive', 'a change to main while they compare arrives');
