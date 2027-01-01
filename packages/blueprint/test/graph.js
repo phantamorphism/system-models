@@ -54,6 +54,12 @@ for (const [name, text] of systems) {
   ok(flow.label.every(p => flow.props[p.prop]) && flow.stepProps[flow.alternative].type === 'boolean', 'and what starts a flow can be said');
 }
 
+// What a type means is its summary.
+{
+  const text = 'system Means\n\nentity Photo\n  about One picture\n  id: id\nmessage Send\n\nserver S\n', graph = whole(fromText(text)); ok(toText(graph).text === text && graph.nodes.find(n => n.id === 'Photo').summary === 'One picture', 'what a type means comes back', toText(graph).text);
+  ok(whole(fromText(text.replace('  about One picture\n', ''), { had: graph })).nodes.find(n => n.id === 'Photo').summary === 'One picture', 'and stays when a description leaves it out');
+}
+
 // A document that travels with a system is one node, with its text as it is.
 {
   const text = 'system Shop\nuse Cloudflare, Shared types\n\nserver S\n  hopper H\nserver T\nserver P\n  from: Design\n\nflow Go every 2s\n  S -> T: Place\n\nwith library Shared types\n  entity Order as page   # one thing\n    id: id\n\n  message Place\n    order: Order\n  shape hopper\n    tag: HOP\n    box 30 30 30\n\nwith system Design\n  server Deep\n    process Inner\n', r = fromText(text, { documents: all }), graph = whole(r);

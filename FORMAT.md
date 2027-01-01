@@ -7,6 +7,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
     about One line on what it is for.
 
     entity Photo as picture        # a noun. It owns a colour, wherever it travels
+      about One picture, as it was uploaded      # what it means, for whoever reads. No colon, so it isn't a field
       id: id
       owner: User                  # a field may be another type
     message UploadPhoto            # asked of someone. Takes the colour of the entity it carries

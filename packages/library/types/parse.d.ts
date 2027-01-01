@@ -16,6 +16,8 @@ export interface SystemType {
   name: string;
   sort: 'entity' | 'message' | 'event';
   fields: Field[];
+  /** What it means, in the text's own words. */
+  about?: string;
   /** The library it came from, if it wasn't described here. */
   origin?: string;
   status?: Status;

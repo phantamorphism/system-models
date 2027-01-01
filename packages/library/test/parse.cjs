@@ -79,6 +79,11 @@ for (const d of documents.filter(d => d.changed)) ok(seen(api.compare(d.before, 
   ok(d.includes('changed Oven: now holds bread') && d.some(x => /^changed Order: \+ n: int, from Shared types/.test(x)) && d.includes('changed Kitchen: the copy in here reads differently'), 'What changed says what is different in the copy', d);
   ok(api.parse('system A\nwith Anna\nserver S\n  with system B\n').nodes.size === 3, 'the word means this at the left edge only, in front of "library" or "system"');
 }
+{ // what a type means
+  const t = 'system A\nentity Photo as picture\n  about One picture, as it was uploaded: no copies\n  id: id\n  about: text\n', m = api.parse(t), p = m.types.get('Photo'), said = (a, b) => api.compare(a, b).changes.map(c => c.sub).join('|');
+  ok(!m.errors.length && p.about === 'One picture, as it was uploaded: no copies' && p.fields.map(f => f.name).join() === 'id,about', 'a type can say what it means, and still have a field of that name', p);
+  ok(said(t, t.replace('One picture', 'Any picture')) === 'now means: Any picture, as it was uploaded: no copies. Reaches 0 parts' && /^no longer says/.test(said(t, t.replace(/  about One.*\n/, ''))) && said(t, t) === '', 'and What changed says when that is another thing', said(t, t.replace('One picture', 'Any picture')));
+}
 ok(api.nameOf('library Things # mine\n').name === 'Things' && api.isTaken('server') && api.isTaken('flow') && !api.isTaken('gateway'), 'names and words');
 ok(api.parse('').name === 'Untitled' && !api.parse('').errors.length, 'an empty text is an empty system');
 

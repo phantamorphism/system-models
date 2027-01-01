@@ -18,6 +18,7 @@ SV.parse = function (text, ctx = {}) {
     const top = stack[stack.length - 1];
     let r;
     if (top && top.what === 'type') {
+      if ((r = line.match(/^about\s+([^\s:].*)$/))) { top.obj.about = r[1]; return; } // a field has a colon after its name, so one called about is still a field
       if ((r = line.match(/^([\w?]+)\s*:\s*(.+)$/))) top.obj.fields.push({ name: r[1], type: r[2] });
       else err(n, 'a field looks like "name: Type"');
       return;
@@ -227,10 +228,11 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     if (t.status === 'removed') continue; const o = a.types.get(t.name), show = f => `${f.name}: ${f.type}`;
     if (!o) { t.status = 'added'; out.push({ s: 'added', type: t.name, text: t.name, sub: `new ${t.sort}${by(t)}` }); continue; }
     const add = t.fields.filter(f => !o.fields.some(g => show(g) === show(f))), del = o.fields.filter(f => !t.fields.some(g => show(g) === show(f)));
-    if (add.length || del.length) {
+    const means = (o.about || '') !== (t.about || '') && (t.about ? `now means: ${t.about}` : 'no longer says what it means');
+    if (add.length || del.length || means) {
       t.status = 'changed'; t.added = add.map(f => f.name); t.removed = del;
       const n = new Set(m.links.filter(l => l.type === t.name || m.types.get(l.type).entity === t.name).flatMap(l => [l.from, l.to]).concat([...m.nodes.values()].filter(x => [...(x.takes || []), ...(x.gives || [])].some(q => q.replace(/[\[\]?]/g, '') === t.name)).map(x => x.name))).size;
-      out.push({ s: 'changed', type: t.name, text: t.name, sub: [...add.map(f => '+ ' + show(f)), ...del.map(f => '− ' + show(f))].join(', ') + by(t) + (m.kind === 'library' ? '' : `. Reaches ${n} parts`) });
+      out.push({ s: 'changed', type: t.name, text: t.name, sub: [...add.map(f => '+ ' + show(f)), ...del.map(f => '− ' + show(f)), means].filter(Boolean).join(', ') + by(t) + (m.kind === 'library' ? '' : `. Reaches ${n} parts`) });
     }
   }
   for (const [k, s] of a.shapes) if (!m.shapes.has(k)) m.shapes.set(k, s); // removed things keep their shape
