@@ -103,9 +103,8 @@ const store = () => { saved.sys[sys.id] = { text, before }; save(); };
 let wait; $('text').oninput = () => { clearTimeout(wait); wait = setTimeout(() => { text = $('text').value; store(); read(); tabs(); }, 350); };
 $('text').onkeydown = e => { if (e.key === 'Escape') $('describe').focus(); e.stopPropagation(); };
 document.addEventListener('keydown', e => { // the target may be inside the drawing, which only its path shows
-  const on = e.composedPath()[0], within = s => on.closest && on.closest(s); if (within('textarea')) return;
-  if (e.key === 'Escape') { if (!$('tabs').hidden) menu(false); else view.up(); }
-  if (e.key === ' ' && !within('button,select')) { e.preventDefault(); $('play').click(); }
+  const on = e.composedPath()[0]; if (on.closest && on.closest('textarea,input')) return;
+  if (e.key === 'Escape' && !$('tabs').hidden) menu(false); else if (view.press(e)) e.preventDefault();
 });
 
 open(saved.cur);

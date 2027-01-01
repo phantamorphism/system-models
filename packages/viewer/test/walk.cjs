@@ -41,6 +41,14 @@ if (require.main === module) {
         for (let i = 0; i < k; i++) { $$('[data-change]')[i].click(); check('change ' + i); $('#changes').click(); $('#changes').click(); w.tick(2); }
         console.log(id, k, 'changes');
       }
+      if (!diff) { // the first and the last that the panel names, by what they are called
+        const box = $('#find input'), names = $$('#panel [data-enter] b, #panel [data-flow] b').map(b => b.textContent);
+        for (const name of [names[0], names.at(-1)].filter(Boolean)) {
+          $('#look').click(); box.value = name; box.dispatchEvent(new w.Event('input', { bubbles: true }));
+          const hit = $('#find .hit'); if (!hit || hit.querySelector('b').textContent !== name) { console.log('not found in', id, name); process.exit(1); }
+          hit.click(); check('find ' + name); home();
+        }
+      }
       const seen = new Set();
       const dive = () => { for (const name of $$('#panel [data-enter]').map(b => b.dataset.enter)) { if (seen.has(name)) continue; seen.add(name); by('#panel [data-enter]', 'enter', name).click(); check('enter ' + name); dive(); $$('#crumbs button').slice(-2)[0].click(); check('leave ' + name); } };
       if (!$('header #step').hidden) for (const o of [...$('header #step').options].map(o => o.value).reverse()) { // the steps of its plan
