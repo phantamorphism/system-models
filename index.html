@@ -1532,7 +1532,7 @@ function route(cols, lines) {
 // A level as SV.scene gives one, so that whatever draws and moves that can draw and move this. It has no parts and no roads.
 SV.dataScene = (m, showGone = true) => {
   const S = { view: { at: null, flow: null, data: true }, model: m, items: new Map(), slabs: [], roads: [], laneOf: new Map(), repOf: new Map(), cards: [], lines: [] };
-  const size = t => Math.max(SV.wide(t.name, 18) + 74, ...rowsOf(t).map(x => SV.wide(x.name, 14.5) + Math.min(x.type.length, 24) * 7.3 + 46));
+  const size = t => Math.max(SV.wide(t.name, 18) + 74, ...rowsOf(t).map(x => SV.wide(x.name, 15) + Math.min(x.type.length, 24) * 7.25 + 47));
   const all = SV.entities(m, showGone), w = Math.ceil(Math.min(W[1], Math.max(W[0], ...all.map(size))));
   S.cards = all.map(t => { const rows = rowsOf(t), head = HEAD + (t.origin ? SUB : 0); return { name: t.name, type: t, rows, w, head, h: head + rows.length * ROW + FOOT, x: 0, y: 0 }; });
   S.lines = SV.relations(m, showGone);
