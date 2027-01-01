@@ -29,6 +29,10 @@ Draws a system as small 3D models with typed messages moving between them, from 
 
 Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in one file: the examples, an editor and your own documents. There is no server.
 
+**Data model**, at the bottom of the drawing, shows the entities as an ERD: their fields, and which of them belong to which, one or many. Bike hire among the examples starts from one.
+
+![The data model of a bike hire system: nine entities with their fields and the lines between them](pictures/data-model.png)
+
 ## Put it in a page
 
     import { mount } from 'system-models';
@@ -46,8 +50,9 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
     model.update({ text: next });   // any of the above, at any time, and `comparing`, `playing`, `place`
     model.update({ onlyBuilt: true });     // acts it out without what the text says is `planned`
+    model.update({ place: { data: true } });  // the data model. `{}` leads back to the top
     model.light(['Note keeper'], '#c05');  // for a moment, such as what somebody else has just changed
-    model.state;                    // { at, flow, node, type, comparing, playing, planned, onlyBuilt, differs, problems, notices }
+    model.state;                    // { at, flow, data, node, type, comparing, playing, planned, onlyBuilt, differs, problems, notices }
     model.destroy();                // the element is as it was
 
 - The element decides the size. Without a height it is 340 pixels high.

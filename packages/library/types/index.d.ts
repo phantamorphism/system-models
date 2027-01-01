@@ -11,12 +11,16 @@ export interface Place {
   node?: string | null;
   /** With this type picked. */
   type?: string | null;
+  /** In the data model: a card for each entity with its fields, and a line from each field that names another. Goes with `type`. */
+  data?: boolean;
 }
 export interface MountState {
   at: string | null;
   flow: string | null;
   node: string | null;
   type: string | null;
+  /** Whether the data model is open. */
+  data: boolean;
   comparing: boolean;
   playing: boolean;
   /** Whether anything in it is marked as not built yet. */
@@ -68,7 +72,7 @@ export interface MountedModel {
   up(): boolean;
   /** Fits the level into the space there is. */
   fit(): void;
-  /** Lights up parts for a moment, by name, such as what somebody else has just changed. A part that is out of sight lights up whatever holds it. `color` is any CSS colour. */
+  /** Lights up parts for a moment, by name, such as what somebody else has just changed. In the data model it takes the names of entities. A part that is out of sight lights up whatever holds it. `color` is any CSS colour. */
   light(names: Iterable<string>, color?: string): void;
   /** Takes everything away again. The element is left as it was. */
   destroy(): void;

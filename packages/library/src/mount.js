@@ -8,13 +8,13 @@ import frame_ from './view.css';
 const esc = SV.esc, NS = 'http://www.w3.org/2000/svg';
 const STYLE = `<style>:host{all:initial}\n${drawing}${frame_}</style>`;
 const line = (k, w, more = '', c = 'var(--h0)') => `<path d="M${k === 'read' ? 2 : 0} 5H34" stroke="${c}" stroke-width="${w}"${more}/>`;
-const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ['planned', line('planned', 6, ' stroke-opacity=".3"', 'var(--ink)'), 'not built yet']];
+const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ['planned', line('planned', 6, ' stroke-opacity=".3"', 'var(--ink)'), 'not built yet'], ...[['one', 'one'], ['maybe', 'none or one'], ['many', 'any number']].map(([k, t]) => [k, `<g class="rel p-1" transform="translate(0 5)"><path d="M0 0H32"/><path d="M33-8V8"/><g transform="translate(33 0)">${SV.dataMark(k, -1)}</g></g>`, t])];
 const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
   <svg id="stage" role="application" aria-label="The system, drawn"></svg>
   <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
   <div id="tools">${tools === 'play' ? '' : '<button id="changes" aria-pressed="false">What changed</button>'}<button id="built" aria-pressed="false" title="Acts out only what is built, and leaves out what is planned" hidden>Only what is built</button><button id="play">Pause</button></div>` : ''}
   <div id="key">${KEY.map(([k, s, t]) => `<span data-k="${k}"><svg viewBox="0 0 34 10">${s}</svg>${t}</span>`).join('')}</div>
-  <div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
+  <div id="zoom"><button id="data" aria-pressed="false">Data model</button><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
 </div>`;
 const PANEL = '<aside id="panel" aria-label="Details"></aside>';
 
@@ -40,29 +40,31 @@ const differs = () => before() !== given.text || [...plain.deps.keys()].some(dri
 const L = n => SV.label(model, n);
 
 let model, plain, sim, scene, layer, labels, gone = false;
-let view = { at: null, flow: null }, pick = {}, compare = !!options.comparing, built = !!options.onlyBuilt, playing = options.playing === undefined ? !still : !!options.playing;
+let view = { at: null, flow: null, data: false }, left = {}, pick = {}, compare = !!options.comparing, built = !!options.onlyBuilt, playing = options.playing === undefined ? !still : !!options.playing;
 let cam = { x: 0, y: 0, k: 1 }, moved = false, fitK = 1, dirty = true, move = null, els = new Map(), tokens = new Map(), fx = [], words = [], heldKey = {};
 const stage = $('stage');
 stage.innerHTML = SV.DEFS + '<g id="layers"></g><g id="labels" class="labels"></g>';
 const layers = stage.querySelector('#layers'); labels = stage.querySelector('#labels');
 const node = n => model.nodes.get(n), type = t => model.types.get(t), hue = t => `var(${type(t).hue < 0 ? '--mute' : '--h' + type(t).hue})`;
 
+const spotOf = () => [view.at, view.flow, view.data].join('|');
 function rebuild(stay) { // a reader who stays, and has moved the drawing themselves, keeps their view of it
-  const held = stay && moved && { ...cam }, where = view.at + '|' + view.flow;
+  const held = stay && moved && { ...cam }, where = spotOf();
   plain = SV.parse(given.text, { docs: book('text') }); model = compare ? SV.diff(before(), given.text, book('before'), book('text')) : plain;
-  if (view.at && !node(view.at)?.children.length) view = { at: null, flow: null };
+  if (view.at && !node(view.at)?.children.length || view.data && !SV.entities(plain).length) view = { at: null, flow: null, data: false };
+  if (!model.roots.length && SV.entities(model).length) view = { at: null, flow: null, data: true }; // all there is to see so far
   if (view.flow && !model.flows.some(f => f.name === view.flow)) view.flow = null;
   if (pick.node && !node(pick.node) || pick.type && !type(pick.type)) pick = {};
   sim = new SV.Sim(model, { built }); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
-  draw(); if (held && where === view.at + '|' + view.flow) { cam = held; moved = true; }
+  draw(); if (held && where === spotOf()) { cam = held; moved = true; }
   chrome(); if (given.onProblems) given.onProblems(problems());
 }
 function draw(go) {
   const old = layer, oldCam = { ...cam };
-  scene = SV.scene(model, view, compare); if (compare) SV.countChanges(scene);
+  scene = view.data ? SV.dataScene(model, compare) : SV.scene(model, view, compare); if (compare) SV.countChanges(scene);
   layer = doc.createElementNS(NS, 'g'); layers.append(layer);
-  layer.innerHTML = `<g>${SV.drawGround(scene)}</g><g>${[...scene.items.values()].sort((a, b) => a.d - b.d).map(i => SV.drawItem(scene, i, heldBy(i))).join('')}</g>`;
-  els = new Map([...layer.lastChild.children].map(e => [e.dataset.node, e])); tokens = new Map(); fx = []; words = []; heldKey = {};
+  layer.innerHTML = view.data ? SV.drawData(scene) : `<g>${SV.drawGround(scene)}</g><g>${[...scene.items.values()].sort((a, b) => a.d - b.d).map(i => SV.drawItem(scene, i, heldBy(i))).join('')}</g>`;
+  els = new Map([...layer.lastChild.children].filter(e => e.dataset.node).map(e => [e.dataset.node, e])); tokens = new Map(); fx = []; words = []; heldKey = {};
   scene.order = [...scene.items.values()].sort((a, b) => a.d - b.d);
   fit(); focus(); dirty = true;
   if (old) {
@@ -72,16 +74,20 @@ function draw(go) {
 }
 const heldBy = i => i.node.act === 'queue' ? SV.heldCubes(sim.held(i.name)) : i.node.nat && i.node.nat.works ? SV.inLine(sim.queued(i.name)) : '';
 function fit() {
-  const W = stage.clientWidth || 900, H = stage.clientHeight || 600, b = scene.box, top = 46;
-  fitK = Math.min((W - 24) / b[2], (H - top - 16) / b[3], 1.25); const k = Math.max(fitK, W < 600 ? .56 : .4);
-  cam = { k, x: W / 2 - (b[0] + b[2] / 2) * k, y: top + (H - top) / 2 - (b[1] + b[3] / 2) * k }; moved = false; dirty = true;
+  const W = stage.clientWidth || 900, H = stage.clientHeight || 600, b = scene.box, top = 46, foot = view.data ? 66 : 0; // the cards are full of words, so they stay clear of the buttons
+  fitK = Math.min((W - 24) / b[2], (H - top - foot - 16) / b[3], 1.25); const k = Math.max(fitK, W < 600 ? .56 : .4);
+  cam = { k, x: W / 2 - (b[0] + b[2] / 2) * k, y: top + (H - top - foot) / 2 - (b[1] + b[3] / 2) * k }; moved = false;
+  if (view.data) { if (b[2] * k > W) cam.x = -b[0] * k; if (b[3] * k > H - top - foot) cam.y = top - b[1] * k; } // what doesn't fit is read from its first card
+  dirty = true;
 }
 const settle = () => { move = null; [...layers.children].forEach(l => l !== layer && l.remove()); layer.removeAttribute('opacity'); }; // stops a move between levels where it was going
 // Moving between levels. dir 1 goes in, -1 comes out.
-function go(next, dir, at, keepPick) { view = { at: null, flow: null, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
+function go(next, dir, at, keepPick) { view = { at: null, flow: null, data: false, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
 const spot = name => { const i = scene.items.get(name), r = scene.slabs.find(s => s.name === name); const p = i ? SV.P(i.cx, i.cy, i.z + 30) : r ? SV.P(r.x + r.w / 2, r.y + r.h / 2, r.z) : null; return p && [p[0] * cam.k + cam.x, p[1] * cam.k + cam.y]; };
 const enter = name => go({ at: name }, 1, spot(name));
-const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.flow) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
+const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.data) leave(); else if (view.flow) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
+const leave = () => go(left.at && node(left.at)?.children.length ? { at: left.at } : left.flow && model.flows.some(f => f.name === left.flow) ? { flow: left.flow } : {}, -1); // back to where they came from
+const data = () => { if (view.data) leave(); else { left = view; go({ data: true }, 1); } };
 function show(name) { // the level where this thing can be seen
   const n = node(name), was = SV.up(model, view.at || '').length, p = n.parent;
   if (!scene.items.has(name) || view.flow && !model.flows.find(f => f.name === view.flow).steps.some(s => s.links.some(l => l.from === name || l.to === name))) go({ at: p }, SV.up(model, p || '').length >= was ? 1 : -1, null);
@@ -90,9 +96,15 @@ function show(name) { // the level where this thing can be seen
 function showLink(l) {
   if (SV.within(model, l) && l.flows && l.flows.length && l.status !== 'removed') { go({ flow: l.flows[0] }, 1, null, true); focus(); chrome(); return; }
   const a = SV.up(model, l.from), b = SV.up(model, l.to), both = a.find(x => b.includes(x)) || null;
-  if (view.at !== both || view.flow) go({ at: both }, 1, null, true); focus(); chrome();
+  if (view.at !== both || view.flow || view.data) go({ at: both }, 1, null, true); focus(); chrome();
 }
 function focus() {
+  if (view.data) { // the card that is picked, with its lines and whatever they lead to. What isn't an entity has no card
+    const t = pick.type && scene.cards.some(c => c.name === pick.type) ? pick.type : null, near = new Set([t]);
+    layer.querySelectorAll('[data-rel]').forEach(x => { const l = scene.lines[x.dataset.rel], hit = l.from === t || l.to === t; if (hit) near.add(l.from).add(l.to); x.classList.toggle('on', hit); });
+    layer.querySelectorAll('.card').forEach(x => { x.classList.toggle('on', near.has(x.dataset.type)); x.classList.toggle('picked', x.dataset.type === t); });
+    layer.classList.toggle('focus', !!t); scene.lit = null; labels.classList.remove('focus'); return;
+  }
   const lit = new Set(), nodes = new Set(); let on = false;
   const e = pick.type && type(pick.type).entity;
   if (pick.type || pick.node) {
@@ -233,6 +245,15 @@ function typePanel(t) {
     + (carry.length ? `<h3>${t.sort === 'entity' ? 'Carried by' : 'Same ' + esc(t.entity) + ', other forms'}</h3><div class="types">${carry.map(o => ty(o.name)).join('')}</div>` : '')
     + (model.kind === 'library' ? usedBy() : `<h3>Where it travels</h3>`) + (model.kind === 'library' ? '' : own.map(l => `<button class="row" data-link="${model.links.indexOf(l)}"><b>${esc(L(l.from))} → ${esc(L(l.to))}</b>${l.status ? `<span class="mk ${l.status}" title="${l.status}"></span>` : ''}<small>${t.name === l.type ? '' : 'as ' + esc(l.type) + ', '}${l.kind === 'read' ? 'read' : l.kind === 'stream' ? 'streamed' : 'sent'} in ${esc([...new Set(l.flows.map(f => { const q = model.flows.find(x => x.name === f); return q && q.label || f; }))].join(', '))}</small></button>`).join('') || '<p>Nothing carries it yet.</p>');
 }
+function dataPanel() { // what the drawing says, in words
+  const all = SV.entities(model, compare), rel = scene.lines.filter(l => l.status !== 'removed'), only = (a, k) => [...new Set(a.map(x => x[k]))];
+  const says = t => {
+    const mine = rel.filter(l => l.from === t.name), who = only(rel.filter(l => l.to === t.name && l.from !== t.name), 'from');
+    const field = row => { const ls = mine.filter(l => l.row === row), to = only(ls, 'to').join(' or '); return `${ls[0].field}: ${ls[0].far === 'many' ? 'any number of ' + to : to + (ls[0].far === 'maybe' && ls.length === 1 ? ' or none' : '')}`; };
+    return [only(mine, 'row').map(field).join(', '), who.length && `Named by ${who.join(', ')}`].filter(Boolean).join('. ');
+  };
+  return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3>Entities</h3>` + all.map(t => `<button class="row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('');
+}
 function flowPanel(f) {
   const place = n => { const u = SV.up(model, n).slice(1); return u.length ? u.reverse().map(L).join(', ') : ''; };
   return `<h2>${esc(f.label || f.name)}</h2><p>Runs ${esc(when(f))}.${f.planned ? ` <b>Not built yet${until(f)}.</b>` : ''}</p><h3>Step by step</h3>` + f.steps.map((s, i) => `<div class="row" data-step="${i}"><b>${s.kind === 'read' ? `${esc(L(s.init[0]))} reads ${esc(L(s.links[0].from))}` : `${esc(s.init.map(L).join(' or '))} → ${esc(L(s.land))}`}</b><span>${ty(s.type)}</span><small>${s.by ? esc('by ' + s.by + '. ') : ''}${esc(place(s.land))}</small></div>`).join('');
@@ -258,12 +279,13 @@ function systemPanel() {
     + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
 function chrome() {
-  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
+  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.data ? dataPanel() : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
   if (p) p.scrollTop = 0;
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
-  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : '');
-  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('built').hidden = !SV.anyPlanned(model); $('built').setAttribute('aria-pressed', built); $('view').classList.toggle('three', !$('built').hidden); $('play').textContent = playing ? 'Pause' : 'Play'; }
-  const kinds = new Set(scene.roads.flatMap(r => r.lanes.map(l => l.kind))); if (layer.querySelector('.planned')) kinds.add('planned'); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
+  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button aria-current="true">Data model</button>' : '');
+  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('built').hidden = !SV.anyPlanned(model) || view.data; $('built').setAttribute('aria-pressed', built); $('view').classList.toggle('three', !$('built').hidden); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').hidden = view.data; }
+  $('view').classList.toggle('flat', view.data); $('data').hidden = !SV.entities(plain).some(t => t.fields.length); $('data').setAttribute('aria-pressed', view.data);
+  const kinds = new Set(view.data ? scene.lines.flatMap(l => [l.near, l.far]) : scene.roads.flatMap(r => r.lanes.map(l => l.kind))); if (layer.querySelector('.planned')) kinds.add('planned'); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
   live(); if (given.onChange) given.onChange(state());
 }
 function live() {
@@ -275,11 +297,12 @@ function live() {
 
 // ---- what the host sees ----
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
-const state = () => ({ at: view.at, flow: view.flow, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: built, differs: differs(), problems: problems(), notices: notices() });
-function goTo({ at = null, flow = null, node: n = null, type: t = null }) { // names that aren't there lead to the top
+const state = () => ({ at: view.at, flow: view.flow, data: view.data, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: built, differs: differs(), problems: problems(), notices: notices() });
+function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d = false }) { // names that aren't there lead to the top
+  if (d && SV.entities(model).length) { if (!view.data) { left = view; go({ data: true }, 1); } pick = t && type(t) ? { type: t } : {}; focus(); chrome(); return; }
   const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
   if (!at || !node(at)?.children.length) at = null; if (!flow || !model.flows.some(f => f.name === flow)) flow = null; if (flow) at = null;
-  if (at !== view.at || flow !== view.flow) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
+  if (at !== view.at || flow !== view.flow || view.data) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
   pick = within ? { node: n } : t && type(t) ? { type: t } : {}; focus(); chrome();
 }
 function update(next = {}) { // text, before, documents, theme, comparing, playing, place and the listeners. The rest is settled when it is mounted
@@ -291,14 +314,19 @@ function update(next = {}) { // text, before, documents, theme, comparing, playi
   if (has('onlyBuilt') && !!next.onlyBuilt !== built) { built = !!next.onlyBuilt; read = true; }
   if (has('playing') && !!next.playing !== playing) { playing = !!next.playing; look = true; }
   const place = next.place, named = place && Object.values(place).some(Boolean);
-  if (read) { if (place) { view = { at: null, flow: null }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
+  if (read) { if (place) { view = { at: null, flow: null, data: false }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
   else if (place) goTo(place); else if (look) chrome();
 }
 // Lights up parts for a moment, such as what somebody else has just changed. What is out of sight shows on whatever holds it.
 let glow = 0;
-const dark = () => { win.clearTimeout(glow); layers.querySelectorAll('.lit').forEach(e => e.remove()); layers.querySelectorAll('[data-lit]').forEach(e => { delete e.dataset.lit; e.style.removeProperty('--lit'); }); };
+const dark = () => { win.clearTimeout(glow); layers.querySelectorAll('.lit').forEach(e => { e.parentElement.style.removeProperty('--lit'); e.remove(); }); layers.querySelectorAll('[data-lit]').forEach(e => { delete e.dataset.lit; e.style.removeProperty('--lit'); }); };
+function lightCards(names, color) { // in the data model it is the entities that light up
+  const on = new Set(names), cards = [...layer.querySelectorAll('.card')].filter(e => on.has(e.dataset.type));
+  for (const e of cards) { const r = e.firstChild.cloneNode(); for (const [k, v] of [['class', 'lit edge'], ['x', -6], ['y', -6], ['width', +r.getAttribute('width') + 12], ['height', +r.getAttribute('height') + 12], ['rx', 15]]) r.setAttribute(k, v); e.style.setProperty('--lit', color); e.prepend(r); }
+  if (cards.length) glow = win.setTimeout(dark, 2600);
+}
 function light(names, color = 'var(--h0)') {
-  if (gone) return; dark(); const slabs = new Map([...layer.querySelectorAll('[data-slab]')].map(e => [e.dataset.slab, e])), on = new Set();
+  if (gone) return; dark(); if (view.data) { lightCards(names, color); return; } const slabs = new Map([...layer.querySelectorAll('[data-slab]')].map(e => [e.dataset.slab, e])), on = new Set();
   for (const name of names) { const n = SV.up(model, name).find(x => els.has(x) || slabs.has(x)); if (n !== undefined) on.add(n); }
   for (const n of on) {
     const e = els.get(n) || slabs.get(n); e.style.setProperty('--lit', color);
@@ -322,9 +350,10 @@ roots.forEach(r => r.addEventListener('click', e => {
   else if (d.flow) go({ flow: d.flow }, 1);
   else if (d.link) showLink(model.links[+d.link]);
   else if (d.change) { const c = model.changes[+d.change]; if (c.flow) { if (model.flows.some(f => f.name === c.flow)) go({ flow: c.flow }, 1); } else if (c.def) { if (c.at) show(c.at); } else if (c.node) show(c.node); else if (c.type) { pick = { type: c.type }; focus(); chrome(); } else if (c.tie) show(c.link.from); else { pick = { type: c.link.type }; showLink(c.link); } }
-  else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.flow) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
+  else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.flow && !view.data) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
 }));
-const compareNow = () => update({ comparing: !compare, place: {} }), playNow = () => update({ playing: !playing });
+$('data').onclick = data;
+const compareNow = () => update({ comparing: !compare, place: { data: view.data } }), playNow = () => update({ playing: !playing });
 if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; $('built').onclick = () => update({ onlyBuilt: !built }); }
 if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { // only while the focus is in here
   if (e.key === 'Escape' && up()) { e.preventDefault(); e.stopPropagation(); }

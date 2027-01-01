@@ -25,11 +25,11 @@ blueprint.view({
       onChange(s) { if (!quiet) api.moved({ focus: outer(s.at) ?? 'root', selected: outer(s.node) ?? s.type ?? null }); },
     });
     quiet = false;
-    const light = ({ ids, color }) => model.light(ids.flatMap(id => { const n = find(id), e = now.graph.edges.find(x => x.id === id); return n ? isPart(n) ? [id] : now.graph.edges.filter(x => x.props?.type === id).flatMap(x => [x.from, x.to]) : e ? [e.from, e.to] : []; }), color);
+    const light = ({ ids, color }) => model.light(model.state.data ? ids : ids.flatMap(id => { const n = find(id), e = now.graph.edges.find(x => x.id === id); return n ? isPart(n) ? [id] : now.graph.edges.filter(x => x.props?.type === id).flatMap(x => [x.from, x.to]) : e ? [e.from, e.to] : []; }), color);
     return {
       update(next) {
         const was = now; now = next; const begins = next.before && !was.before, ends = !next.before && was.before;
-        if (next.graph !== was.graph || next.before !== was.before || next.theme !== was.theme) model.update({ text: textOf(next), before: next.before && textOf(next.before), theme: next.theme, ...((begins || ends) && { comparing: !!next.before }), ...(begins && { place: {} }) });
+        if (next.graph !== was.graph || next.before !== was.before || next.theme !== was.theme) model.update({ text: textOf(next), before: next.before && textOf(next.before), theme: next.theme, ...((begins || ends) && { comparing: !!next.before }), ...(begins && { place: { data: model.state.data } }) });
         if (next.changed) light(next.changed);
       },
       end() { model.destroy(); },

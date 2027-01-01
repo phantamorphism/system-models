@@ -43,6 +43,10 @@ if (require.main === module) {
       }
       const seen = new Set();
       const dive = () => { for (const name of $$('#panel [data-enter]').map(b => b.dataset.enter)) { if (seen.has(name)) continue; seen.add(name); by('#panel [data-enter]', 'enter', name).click(); check('enter ' + name); dive(); $$('#crumbs button').slice(-2)[0].click(); check('leave ' + name); } };
+      if (!$('#data').hidden) {
+        $('#data').click(); check(id + ' data model'); const all = $$('.card').map(e => e.dataset.type); if (!all.length) { console.log('no cards in', id); process.exit(1); }
+        for (const t of all) { tap($$('.card').find(e => e.dataset.type === t)); check('entity ' + t); } home();
+      }
       if (!diff) dive();
       home();
       for (const name of $$('#layers [data-node]').map(e => e.dataset.node)) { const el = by('#layers [data-node]', 'node', name); if (el) { tap(el); check('tap ' + name); home(); } }
