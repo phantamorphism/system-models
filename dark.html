@@ -1799,6 +1799,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #crumbs>*{pointer-events:auto}
 #crumbs button{height:36px;padding:0 8px;border-radius:9px;font-weight:600;color:var(--mute)}
 #crumbs button:hover{background:var(--paper)}
+#view.flat #crumbs{right:auto;padding-right:6px;border-radius:9px;background:color-mix(in srgb,var(--ground) 88%,transparent)}
 #crumbs i{color:var(--mute);font-style:normal}
 #crumbs [aria-current=true]{color:var(--ink);font-size:21px;font-weight:800;letter-spacing:-.01em}
 #zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
@@ -1927,7 +1928,9 @@ const heldBy = i => i.node.act === 'queue' ? SV.heldCubes(sim.held(i.name)) : i.
 function fit() {
   const W = stage.clientWidth || 900, H = stage.clientHeight || 600, b = scene.box, top = 46, foot = view.data ? 66 : 0; // the cards are full of words, so they stay clear of the buttons
   fitK = Math.min((W - 24) / b[2], (H - top - foot - 16) / b[3], 1.25); const k = Math.max(fitK, W < 600 ? .56 : .4);
-  cam = { k, x: W / 2 - (b[0] + b[2] / 2) * k, y: top + (H - top - foot) / 2 - (b[1] + b[3] / 2) * k }; moved = false; dirty = true;
+  cam = { k, x: W / 2 - (b[0] + b[2] / 2) * k, y: top + (H - top - foot) / 2 - (b[1] + b[3] / 2) * k }; moved = false;
+  if (view.data) { if (b[2] * k > W) cam.x = -b[0] * k; if (b[3] * k > H - top - foot) cam.y = top - b[1] * k; } // what doesn't fit is read from its first card
+  dirty = true;
 }
 const settle = () => { move = null; [...layers.children].forEach(l => l !== layer && l.remove()); layer.removeAttribute('opacity'); }; // stops a move between levels where it was going
 // Moving between levels. dir 1 goes in, -1 comes out.
@@ -2132,7 +2135,7 @@ function chrome() {
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
   $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button aria-current="true">Data model</button>' : '');
   if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('play').textContent = playing ? 'Pause' : 'Play'; $('play').hidden = view.data; }
-  $('data').hidden = !SV.entities(plain).some(t => t.fields.length); $('data').setAttribute('aria-pressed', view.data);
+  $('view').classList.toggle('flat', view.data); $('data').hidden = !SV.entities(plain).some(t => t.fields.length); $('data').setAttribute('aria-pressed', view.data);
   const kinds = new Set(view.data ? scene.lines.flatMap(l => [l.near, l.far]) : scene.roads.flatMap(r => r.lanes.map(l => l.kind))); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
   live(); if (given.onChange) given.onChange(state());
 }
