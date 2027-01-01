@@ -37,6 +37,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Lines** puts away a kind of line, such as everything that is only read. The parts stay where they are, and what is put away isn't followed either.
 
+**Walk through it**, in the panel of a flow, shows one step at a time, with what it sends, by which operation, and which other flows it sets off. The arrow keys go to the next step and back.
+
 **Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
 
 **A plan in steps:** write `steps: Web shop, Kitchen screen, No more paper` at the left edge, `planned: Web shop` under what a step brings, and `until: No more paper` under what goes with one. Then choose how far to go, and see the system as it is after each step. **Hide the rest** leaves out what isn't there yet, or any more. Bakery orders among the examples does that.

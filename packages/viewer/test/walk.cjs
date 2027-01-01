@@ -65,7 +65,7 @@ if (require.main === module) {
       home();
       for (const name of $$('#layers [data-node]').map(e => e.dataset.node)) { const el = by('#layers [data-node]', 'node', name); if (el) { tap(el); check('tap ' + name); home(); } }
       for (const t of $$('#panel [data-type]').map(b => b.dataset.type)) { by('#panel [data-type]', 'type', t).click(); check('type ' + t); const l = $$('#panel [data-link]')[0]; if (l) l.click(); check('link of ' + t); esc(); home(); }
-      for (const f of $$('#panel [data-flow]').map(b => b.dataset.flow)) { by('#panel [data-flow]', 'flow', f).click(); w.tick(200); check('flow ' + f); home(); }
+      for (const f of $$('#panel [data-flow]').map(b => b.dataset.flow)) { by('#panel [data-flow]', 'flow', f).click(); w.tick(200); check('flow ' + f); { const on = $('#panel [data-walk]'); if (on) { on.click(); check('walk ' + f); for (let i = 0; i < 20 && !$('#walk [data-walk=on]').disabled; i++) { $('#walk [data-walk=on]').click(); check('step ' + i); } $('#walk [data-walk=stop]').click(); } } home(); }
     }
   }
   console.log(n, 'steps, no errors');
