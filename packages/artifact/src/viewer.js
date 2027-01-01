@@ -36,11 +36,13 @@ artifact.viewer((element, now) => {
   });
 
   const modelOf = v => v === here ? model.model : v.model ??= parse(v.text, { documents: PLATFORMS });
+  /** The name of the document that travels with this one and holds a line. */
+  const carrier = x => { const up = x.parent, r = up && up.parent && said(up.text).match(/^with\s+(?:system|library)\s+(.+)$/); return r ? r[1] : null; };
   /** The line of a version where something is described. */
   const lineOf = (v, { node, at, type, flow }) => {
-    if (type) return v.items.find(x => new RegExp(`^(entity|message|event)\\s+${type}(\\s|$)`).test(said(x.text)));
+    if (type) { const all = v.items.filter(x => new RegExp(`^(entity|message|event)\\s+${type}(\\s|$)`).test(said(x.text))), from = (modelOf(v).types.get(type) || {}).origin; return all.find(x => carrier(x) === (from || null)) || all[0]; }
     if (node || !flow && at) { const n = modelOf(v).nodes.get(node || at); return n && v.items.find(x => x.line === n.line); }
-    return flow && v.items.find(x => { const s = said(x.text); return s.startsWith('flow ') && [' every ', ' when '].some(w => s.slice(5).trimStart().startsWith(flow + w)); });
+    return flow && v.items.find(x => { const s = said(x.text); return !carrier(x) && s.startsWith('flow ') && [' every ', ' when '].some(w => s.slice(5).trimStart().startsWith(flow + w)); });
   };
   function tell() { // what is gone is still drawn in a comparison, and is described only in the version before
     for (const v of past ? [here, past] : [here]) { const x = lineOf(v, state); if (x) { artifact.select([v.ids[v.items.indexOf(x)]], block(v.root, x).slice(0, 2000)); return; } }
@@ -51,6 +53,7 @@ artifact.viewer((element, now) => {
   const about = (v, x) => {
     const m = modelOf(v), chain = []; for (let up = x; up && up.text !== undefined; up = up.parent) chain.push(up);
     for (const up of chain) { const part = [...m.nodes.values()].find(n => n.line === up.line && n.kind !== 'shelf'); if (part && m.kind !== 'library') return [part.name]; }
+    const inside = said(chain[chain.length - 1].text).match(/^with\s+(?:system|library)\s+(.+)$/); if (inside) { const stands = [...m.nodes.values()].filter(n => n.from === inside[1]); if (stands.length) return stands.map(n => n.name); chain.pop(); if (!chain.length) return []; }
     const top = said(chain[chain.length - 1].text), [word, name] = top.split(/\s+/);
     if (word === 'flow') {
       const flow = m.flows.find(f => [' every ', ' when '].some(w => top.slice(5).trimStart().startsWith(f.name + w))); if (!flow) return [];

@@ -91,6 +91,20 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - Lines to a system's inner parts read `Payment provider/Payment record`. The part's own name leads to its first inner part.
   - Lines that cross in or out are checked against what the inner system says it takes and gives, from its lines to and from its `outside` parts.
   - Circles are reported. A change in a library or an inner system shows under What changed in every system built on it, and is accepted in its own document.
+- A document can carry another one with it, for where only this one is at hand, such as an artifact. So two documents can use one set of types:
+
+      system Shop front
+      use Shared types                   # the same as ever
+
+      with library Shared types          # or: with system Provider platform. At the left edge, and the whole document inside
+        entity Order as page
+          id: id
+        message PlaceOrder
+          order: Order
+
+  - It is a copy. It doesn't follow the other document by itself, and it goes before one of the same name that is at hand. Where both are there, Worth a look says when they differ.
+  - It belongs to this document, so whoever can read this one can read all of it.
+  - What it holds is still its own: it needs `use` or `from:` like any other document, and the same names inside it don't meet the ones out here.
 - Libraries that come with it: Cloudflare, AWS, Google Cloud, Kubernetes and Databases, each with a library of icons beside it (sources and terms in ICONS.md), and Cell, which draws its parts without icons. `use AWS`, then `sqs Order queue`. No two of them use the same word, so one system can use them all. Open a library on the page to see its words.
 - Code goes inside whatever runs it (a process, a worker, a pod), and holds only more code. Describe what others depend on, not every function:
 

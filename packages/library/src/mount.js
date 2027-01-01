@@ -203,7 +203,7 @@ function crossing(name) { // every message over this thing's edge, with whoever 
 }
 const ports = (arr, word) => arr.map(o => `<div class="port">${ty(o.t)}<span>${o.lone ? (word === 'to' ? 'handed back' : o.who[0]) + '</span></div>' : (o.s === 'removed' ? 'no longer ' : o.s === 'added' ? 'new, ' : '') + `${word} ${esc(o.who.map(L).join(', '))}</span></div>`}`).join('');
 const looks = at => { const x = model.notices.filter(q => !at || q.at === at || q.at && SV.up(model, q.at).includes(at)); return x.length ? '<h3>Worth a look</h3>' + x.map(q => note(q)).join('') : ''; };
-const note = q => `<button class="row warn" data-show="${esc(q.tie ? q.tie.from : q.at)}"><b>${esc(q.msg)}</b><small>in ${esc(L(q.at))}</small></button>`;
+const note = q => !q.at ? `<div class="row warn"><b>${esc(q.msg)}</b></div>` : `<button class="row warn" data-show="${esc(q.tie ? q.tie.from : q.at)}"><b>${esc(q.msg)}</b><small>in ${esc(L(q.at))}</small></button>`; // one about the whole document leads nowhere
 const joined = (h, arr) => arr.length ? `<h3>${h}</h3>` + arr.map(([n, s]) => `<button class="row" data-show="${esc(n)}"><b>${esc(L(n))}</b>${s ? `<span class="mk ${s}" title="${s}"></span>` : ''}<small>${esc(phrase(node(n).kind))}${node(n).parent ? ', in ' + esc(L(node(n).parent)) : ''}</small></button>`).join('') : '';
 const runs = n => { // code shows what depends on what, so this is the way to see what runs through it
   const mine = new Set(SV.leaves(model, n.name)); if (![...mine].some(x => SV.isCode(node(x)))) return '';
@@ -260,12 +260,12 @@ function flowPanel(f) {
 }
 function changePanel() {
   const n = s => model.changes.filter(c => c.s === s).length, w = [[n('added'), 'new'], [n('removed'), 'gone'], [n('changed'), 'altered']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
-  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3>${h}</h3>` + a.map(([c, i]) => `<button class="row" data-change="${i}"><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></button>`).join('') : ''; };
+  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3>${h}</h3>` + a.map(([c, i]) => { const e = k === 'doc' ? 'div' : 'button'; return `<${e} class="row"${k === 'doc' ? '' : ` data-change="${i}"`}><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></${e}>`; }).join('') : ''; };
   return `<h2>What changed</h2><p>${w || 'Nothing yet'}. New parts are dark, removed ones are outlines.</p>`
-    + (model.fresh.length ? '<h3>Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3>Settled by this change</h3>' + model.eased.map(q => `<div class="row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def')
+    + (model.fresh.length ? '<h3>Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3>Settled by this change</h3>' + model.eased.map(q => `<div class="row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def') + part('Documents it carries', 'doc')
     + [...model.deps].filter(([n]) => drifted(n)).map(([n, k]) => `<h3>Where it comes from</h3>${rowTo(n, `this ${k} has changes of its own`)}`).join('');
 }
-const rowTo = (n, s, b = n) => { const e = given.onOpen ? 'button' : 'div'; return `<${e} class="row"${given.onOpen ? ` data-open="${esc(n)}"` : ''}><b>${esc(b)}</b><small>${esc(s)}</small></${e}>`; }; // another document. Only a host that listens can open it
+const rowTo = (n, s, b = n) => { const here = model.packed.has(n), e = given.onOpen && !here ? 'button' : 'div'; if (here) s = `a ${model.deps.get(n) || 'document'} that travels with this one`; return `<${e} class="row"${e === 'button' ? ` data-open="${esc(n)}"` : ''}><b>${esc(b)}</b><small>${esc(s)}</small></${e}>`; }; // another document. Only a host that listens can open it
 function usedBy() { const u = [...book('text')].filter(([n]) => n !== model.name).filter(([, d]) => SV.parse(d.text, { docs: book('text') }).deps.has(model.name)); return '<h3>Used by</h3>' + (u.map(([n, d]) => rowTo(n, 'a ' + d.kind)).join('') || '<p>Nothing yet.</p>'); }
 function libraryPanel() {
   const c = [...model.contracts.values()].filter(x => !x.origin);

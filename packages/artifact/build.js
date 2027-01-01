@@ -19,8 +19,10 @@ drop(/^  - `tools\/read-code\.cjs[^\n]*\n/m);
 drop(/`node tools\/icons\.cjs[^\n]*\n/, 'Write its paths as marks on the card.\n');
 drop(/^- A change is two descriptions, before and after[^\n]*\n/m);
 drop(/ \(sources and terms in ICONS\.md\)/); drop(/ Open a library on the page to see its words\./, ' Their words are listed at the end.');
-drop(/^- Documents refer to each other by the name on their first line\.[\s\S]*?(?=^- Libraries that come with it)/m, `- \`use AWS\` near the top brings in everything a library holds. The same name from two places with different meanings is an error, never a silent pick.
-- A description can name the libraries that come with it. It can't name another artifact yet, so \`from:\` finds nothing.\n`);
+drop(/^- Documents refer to each other by the name on their first line\.[\s\S]*?(?=^- A document can carry another one)/m, `- \`use AWS\` near the top brings in everything a library holds. The same name from two places with different meanings is an error, never a silent pick.
+- A description can name the libraries that come with it, and the documents that it carries a copy of:\n`);
+drop(/^- A document can carry another one with it, [^\n]*\n/m);
+drop(/^  - It is a copy\. It doesn't follow[^\n]*\n/m, '  - It is a copy, and doesn\'t follow the other document by itself. \`artifact_systemmodel_bring\` puts one in and brings it up to date.\n  - \`outside\` parts let a system be drawn on its own. They fall away when it stands in another with \`from:\`, and lines to its inner parts read \`Payment provider/Payment record\`.\n');
 drop(/^  - What changed says what a swap does[^\n]*\n/m); drop(/ What changed says which of those are new\./);
 drop(/^\nCode: in `packages[\s\S]*$/m);
 const left = format.match(/.*(npm |packages\/|tools\/|ICONS\.md|\.cjs).*/); if (left) throw new Error(`the guide would name something that only this repository has: ${left[0]}`);

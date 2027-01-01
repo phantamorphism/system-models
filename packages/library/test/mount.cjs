@@ -98,6 +98,11 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   m.destroy(); ok(!$('#a').childNodes.length && !$('#b').childNodes.length, 'both places are cleared');
   const quiet = mount($('#a'), { text: text('chat'), documents, place: { flow: 'Send a message' } }); w.tick(1); ok(!p.inside($('#a')).querySelector('[data-open]'), 'nobody listening, so nothing offers to open'); quiet.destroy();
 }
+{ // a document that travels with another
+  const p = world(), { w, $ } = p, t = 'system A\nwith library Shared\n  entity Order\n  message Place\n    order: Order\nuse Shared\nserver S\nserver T\nflow Go every 2s\n  S -> T: Place\n', m = mount($('#a'), { text: t, before: t.replace('  entity Order\n', '  entity Order\n    id: id\n'), documents: ['library Shared\nentity Order\n'], onOpen() {} }), r = p.inside($('#a')); w.tick(3);
+  const rows = () => [...r.querySelectorAll('#panel .row')].map(x => `${x.tagName} ${x.textContent}`); ok(rows().includes("DIV The copy of Shared in here isn't the same as Shared itself") && rows().includes('DIV Shareda library that travels with this one'), 'the panel names a document that travels here, and offers no way to open it', rows());
+  r.querySelector('#changes').click(); w.tick(2); ok(rows().includes('DIV Sharedthe copy in here reads differently') && rows().some(x => /^BUTTON Order/.test(x)), 'and says when the copy has changed', rows()); m.destroy();
+}
 { // the data model
   const p = world(), { w, $ } = p, T = 'system Mine\nentity A\n  b: B\n  n: int\nentity B\n  c: C?\nentity C\nserver One\n  process Two\n  process Three\nflow F every 2s\n  Two -> Three: A\n', m = mount($('#a'), { text: T, before: T.replace('  n: int\n', '') }), r = p.inside($('#a')); w.tick(3);
   const cards = () => [...r.querySelectorAll('#layers .card')].map(e => e.dataset.type), card = n => [...r.querySelectorAll('.card')].find(e => e.dataset.type === n), on = s => [...r.querySelectorAll(s + '.on')].length, button = r.querySelector('#data');

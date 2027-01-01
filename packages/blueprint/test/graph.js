@@ -35,11 +35,25 @@ for (const [name, text] of systems) {
   ok(back === text && graph.flows[0].props.planned === 'in spring' && graph.nodes.find(n => n.label === 'Two').props.planned === 'yes', 'what is planned comes back as planned', back);
 }
 
+// A document that travels with a system is one node, with its text as it is.
+{
+  const text = 'system Shop\nuse Cloudflare, Shared types\n\nserver S\n  hopper H\nserver T\nserver P\n  from: Design\n\nflow Go every 2s\n  S -> T: Place\n\nwith library Shared types\n  entity Order as page   # one thing\n    id: id\n\n  message Place\n    order: Order\n  shape hopper\n    tag: HOP\n    box 30 30 30\n\nwith system Design\n  server Deep\n    process Inner\n', r = fromText(text, { documents: all }), graph = whole(r);
+  ok(toText(graph).text === text && r.uses.join() === 'Cloudflare' && graph.nodes.filter(n => n.kind === 'document').map(n => n.id).join() === 'document.shared-types,document.design' && r.kinds.hopper.traits.carried === 'Shared types', 'documents that travel with a system come back as they were', [toText(graph).text, r.uses]);
+  if (sorted(whole(fromText(toText(graph, { ids: true }).text, { documents: all, had: graph }))) !== sorted(graph)) ok(false, 'and keep their ids');
+}
+
 // A run of a flow goes through everything it sets off, along lines that are there.
 const pack = systemPack(all), run = id => {
   const r = fromText(documents.find(d => d.id === id).text, { documents: all }), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), graph = { ...r.graph, vocabulary: r.uses.map(layerOf) };
   return { graph, vocab: { kinds, origin: { kinds: Object.fromEntries(Object.keys(kinds).map(k => [k, r.kinds[k] ? 'vocab.own.json' : 'a library'])) } } };
 };
+{
+  const input = (r, kinds = r.kinds, graph = { ...r.graph, vocabulary: ['@system-models/base'] }) => { const k = Object.assign({}, ...pack.layers.map(l => l.kinds), kinds); return { graph, vocab: { kinds: k, origin: { kinds: Object.fromEntries(Object.keys(k).map(x => [x, kinds[x] ? 'vocab.own.json' : 'a library'])) } } }; }, { bring } = pack.commands;
+  const shop = input(fromText('system B\n\nentity Order\n  id: id\nmessage Place\n  order: Order\n\nserver S\nserver T\n\nflow G every 2s\n  S -> T: Place\n')), lib = 'library Shared types\nentity Order\n  id: id\nmessage Place\n  order: Order\nshape hopper\n  box 9 9 9\n';
+  const one = bring.run(shop, { text: lib }), next = input(one, one.kinds, one.graph), ids = g => g.nodes.map(n => n.id).join(); ok(ids(one.graph) === 'types,document.shared-types,s,t' && one.graph.edges[0].id === shop.graph.edges[0].id && !pack.check(next).length, 'a library that is brought in takes the place of the same types here', [ids(one.graph), pack.check(next)]);
+  const two = bring.run(next, { text: lib.replace('hopper', 'hod').replace('  id: id', '  id: id\n  n: int') }); ok(ids(two.graph) === ids(one.graph) && Object.keys(two.kinds).join() === 'hod' && /n: int/.test(two.graph.nodes[1].props.text), 'and a newer one the place of the copy', [ids(two.graph), Object.keys(two.kinds)]);
+  let why = ''; try { bring.run(shop, { text: lib.replace('  id: id', '  n: int') }); } catch (e) { why = e.message; } ok(/Order already comes from Shared types/.test(why), 'types that say something else are not thrown away', why);
+}
 const orders = run('orders'), [walk] = pack.simulate(orders), first = orders.graph.flows.find(f => `run.${f.id}` === walk.id);
 ok(walk.steps.length > first.steps.length && walk.steps.every(s => orders.graph.edges.some(e => e.id === s.ref)), `"${walk.name}" has ${walk.steps.length} steps, and the flow itself ${first.steps.length}`);
 ok(!pack.check(orders).some(i => i.severity === 'error') && pack.check({ ...orders, graph: { ...orders.graph, edges: orders.graph.edges.map((e, i) => i ? e : { ...e, props: { type: 'Nonsense' } }) } }).some(i => i.severity === 'error' && /Nonsense/.test(i.message) && i.nodeId), 'a line that carries something unknown is a mistake, and it says at which part');

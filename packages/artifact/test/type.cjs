@@ -1,5 +1,5 @@
 // The type as an agent meets it: create, read, write, edit and rename, with what each answers.
-const { kit, Document } = require('./kit.cjs'), { typeWith } = require('../dist/core.js'), { documents } = require('../../examples/read.js');
+const { kit, Document } = require('./kit.cjs'), { typeWith } = require('../dist/core.js'), { documents } = require('../../examples/read.js'), { SV } = require('../../library/src/core.js');
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
 const type = typeWith(kit), make = text => new Document(type, text), refused = (f, code) => { try { f(); } catch (e) { return (e.code === code) && e.message; } return false; };
 const photos = documents.find(d => d.id === 'photos');
@@ -38,6 +38,16 @@ said = doc.run('write', { text: 'This is\r\n  Not a description <at all> & "neve
 ok(type.title(doc.doc) === 'Untitled' && type.view(doc.doc).includes('&lt;at all&gt; &amp; '), 'also without a name, and the plain view shows it as text');
 const empty = new Document(type); ok(empty.text === 'system New\n' && !empty.read.includes('#!'), 'a new one starts with its name');
 
+{ // a set of types for two models
+  const lib = 'library Shared types   # for both\nabout What both say.\n\nentity Order as page\n  id: id\n\nmessage Place\n  order: Order\n', d = make('system Shop\nuse Shared types\nserver S\nserver T\nflow Go every 2s\n  S -> T: Place\n'), start = d.text;
+  ok(/1 line to fix|2 lines to fix/.test(d.read), 'a model can\'t look into another one');
+  said = d.run('bring', { text: lib + '#! 1 line to fix. These remarks are not in the document:\n' }); ok(said === 'A copy of Shared types is in here now.\nEvery line can be read.' && d.text.startsWith(start) && d.text.endsWith('\nwith library Shared types   # for both\n  about What both say.\n\n  entity Order as page\n    id: id\n\n  message Place\n    order: Order\n'), 'but it can carry a copy', [said, d.text]);
+  const id = d.id('message Place'); d.run('edit', { edits: [{ old: '', new: 'server Last\n' }] }); ok(d.run('bring', { text: lib }) === 'The copy of Shared types in here is already the same.', 'the same again changes nothing');
+  said = d.run('bring', { text: lib.replace('  id: id\n', '  id: id\n  total: Money\n\nentity Money\n  value: decimal\n') }); ok(/^The copy of Shared types in here is up to date now\.\nWhat is different in it:\n- Order: \+ total: Money\n- Money: new entity\nEvery line can be read\.$/.test(said) && d.text.endsWith('    order: Order\nserver Last\n') && d.id('message Place') === id && d.count('insert') === 3, 'a newer one goes in its place, what stays keeps its history, and the reply says what is different', [said, d.text, d.ops]);
+  ok(/in 2 lines\.\nThat is in the copy of Shared types in here\. Shared types itself still says Order\./.test(d.run('rename', { from: 'Order', to: 'Sale' })), 'a new name for something in the copy says so');
+  ok(refused(() => d.run('bring', { text: 'entity Order' }), 'bad_input') && /called Shop too/.test(refused(() => d.run('bring', { text: 'system Shop\nserver A\n' }), 'bad_input')), 'a text without a name, or with the name of this one, is refused');
+  const e = make('system Other\nserver Host\n\tprocess A\n'); said = e.run('bring', { text: 'system Inner\n  # inside\nserver X\n\tprocess Y\n' }); ok(/Write "from: Inner" under a part/.test(said) && !SV.parse(e.text).errors.length && SV.parse(e.text + 'server P\n\tfrom: Inner\n').nodes.has('P/Y'), 'a whole system goes in the same way, in the indentation of this one', [said, e.text]);
+}
 { // as people and merges change it, one line at a time
   const d = make('system S\nserver A\n  process One\n  process Two\nserver B\n');
   d.type_(d.id('process One'), 'process Uno'); ok(d.text.includes('  process Uno\n') && d.ops.length === 1, 'typing in one line of the plain view changes that line');

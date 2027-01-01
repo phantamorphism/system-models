@@ -17,6 +17,9 @@ const width = lead => lead.replace(/\t/g, '  ').length;
 const pack = (s, one) => s.split(one).join('') === '' ? String(s.length) : s, unpack = (s, one) => /^\d+$/.test(s) ? one.repeat(+s) : s;
 const stepOf = (root, parent) => parent === root ? '' : unpack(root.unit ?? '2', ' ');
 
+/** One step of indentation in a text that read() has read. */
+export const unitOf = root => stepOf(root, null);
+
 /** Reads a text. `items` are the same nodes in the order of the lines, each with its line number and its parent. */
 export function read(text) {
   const root = { kids: [], w: -1, at: '' }, items = []; let gap = [];

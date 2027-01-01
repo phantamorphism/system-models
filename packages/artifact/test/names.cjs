@@ -42,4 +42,10 @@ const part = on(TEXT, 'Order', 'Till', 'part');
 ok(part.text.includes('server Till') && part.text.includes('dead letters: Till # Order goes here') && part.text.includes('Till or Desk -> Desk: new Order +ink') && part.text.includes('entity Order as page'), 'and the part without the type', part.text);
 ok(part.words.map(x => x.line).join() === '8,9', 'sentences and comments stay, and are pointed out', part.words.map(x => x.text));
 ok(on(TEXT, 'Desk', 'Order').why === 'taken' && on(TEXT, 'Nobody', 'X').why === 'none', 'a name in use, or one that isn\'t there, is refused');
+{ // documents that travel with it have names of their own
+  const text = 'system Shop\nwith library Shared\n  entity Order as page\n    id: id\n  message Place\n    order: Order\nwith system Design\n  use Shared\n  entity Thing\n    o: Order\n  server Front\n    process In\n  server Back\n    process Out\n  flow Go every 2s\n    In -> Out: Place\nuse Shared\nentity Thing\n  a: Order[]\nserver Front\n  process In\nserver Payments\n  from: Design\nflow Go every 3s\n  In -> Payments/Out: Place\n  In -> Payments/Back: Order\n';
+  const lines = (...a) => { const r = on(text, ...a); return r.why ?? [r.text.split('\n').flatMap((l, i) => l === text.split('\n')[i] ? [] : i + 1).join(), r.copy].join(' ').trim() + (SV.parse(r.text).errors.length > 3 ? ' and it no longer reads' : ''); };
+  const all = { 'Order Sale': '3,6,10,19,26 Shared', 'Thing It': '18', 'In Inlet': '21,25,26', 'Out Outlet': '14,16,25 Design', 'Back Rear': '13,26 Design', 'Go Run': '24', 'Shared Common': '2,8,17', 'Design Plan': '7,23', 'Place Order': 'taken' };
+  for (const [k, v] of Object.entries(all)) ok(lines(...k.split(' ')) === v, `${k.replace(' ', ' becomes ')} where it means the same thing, and nowhere else`, lines(...k.split(' ')));
+}
 console.log('all good');

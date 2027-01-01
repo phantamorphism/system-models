@@ -22,7 +22,7 @@ It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes 
 | **Board** | Blueprint's, with the 3D body of each part on its card. Whoever steps into a part or picks one is at the same place in the other view. |
 | **Text** | The system as a description, to read. |
 | **Questions** | Blueprint's, such as `outline` and `issues`, and `text` and `run`, which acts the system out and says what failed, was lost or came twice. |
-| **Commands** | Blueprint's `edit`, and `describe`, which takes a whole description, and `kind`, which defines a shape. |
+| **Commands** | Blueprint's `edit`, and `describe`, which takes a whole description, `bring`, which puts in a copy of another document, such as a library of types that several systems use, and `kind`, which defines a shape. |
 | **Walks** | On the board one can step through each flow, and through a run of it with everything it sets off. |
 
 ## What is lost against `packages/artifact`
@@ -32,7 +32,7 @@ It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes 
 - A change with a mistake in it is refused as a whole. There is no half-written state.
 - Parts and flows can be renamed in one step. Types, contracts and kinds can't yet.
 
-A part can hold another system with `from`, but only one that is built in, as it is in `packages/artifact`.
+A part can hold another system with `from`: one that is built in, or one that the document carries a copy of, as it is in `packages/artifact`. A copy is a node of the kind `document` with the other's text in it.
 
 ## How it fits together
 

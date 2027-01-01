@@ -4,7 +4,7 @@
 import { SV } from '../../library/src/core.js';
 import { check as checkText } from '../../library/src/parse.js';
 import { shelf } from '../../library/src/documents.js';
-import { fromText, isPart, toText } from './graph.js';
+import { SHELF, carriedNode, fromText, isPart, toText } from './graph.js';
 import { layerOf, partKind, vocabulary } from './vocabulary.js';
 
 const OWN = 'vocab.own.json', cut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
@@ -74,6 +74,22 @@ export function systemPack(documents) {
           if (problems.length) throw new Error(`${problems.length === 1 ? 'one line' : `${problems.length} lines`} can't be read, so nothing was changed:\n${problems.slice(0, 12).map(p => `- line ${p.line} ${JSON.stringify(cut((lines[p.line - 1] || '').trim(), 70))}: ${p.message}`).join('\n')}`);
           const r = fromText(text, { documents, had: input.graph });
           return { graph: { ...input.graph, ...r.graph, vocabulary: ['@system-models/base', ...r.uses.map(layerOf)] }, kinds: r.kinds };
+        },
+      },
+      bring: {
+        description: 'Put a copy of another document in this one, such as a library of types that several systems use, or bring the copy that is here up to date. Send its whole text as a description. With use, what a library holds can be used here as if it were described here. Whoever can read this document can read the copy, and it doesn\'t follow the other by itself.',
+        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'It starts with "library <name>" or "system <name>"' }, use: { type: 'boolean', description: 'For a library. Yes unless you say no' } } },
+        run(input, { text, use = true }) {
+          const { kind, name } = SV.docName(text); if (!/^(system|library)[ \t]+\S/m.test(text)) throw new Error('the text needs the line that names it, such as "library Shared types"');
+          const { nodes } = input.graph, node = carriedNode(text, use && kind === 'library'), old = nodes.find(n => n.kind === 'document' && n.label === name), id = old?.id ?? node.id;
+          if (!old && nodes.some(n => n.id === id)) throw new Error(`something here has the id ${id} already`);
+          const put = { ...old, ...node, id, parent: SHELF }, shelf = nodes.some(n => n.id === SHELF) ? [] : [{ id: SHELF, label: 'Types and contracts', kind: 'shelf', summary: 'What moves through the system, and what its parts promise' }];
+          // What it holds goes from here: two descriptions of one thing would be in each other's way.
+          const held = SV.parse(text, { docs: docs(text) }), same = new Set(nodes.filter(n => n !== old && ['entity', 'message', 'event'].includes(n.kind) && node.props.used && held.types.has(n.id) && SV.sameType(held.types.get(n.id), { sort: n.kind, fields: n.props?.fields || [] })).map(n => n.id));
+          const left = Object.fromEntries(Object.entries(full(input).kinds).filter(([, d]) => d.traits?.carried !== name));
+          const graph = { ...input.graph, nodes: [...shelf, ...(old ? nodes.map(n => n === old ? put : n) : [...nodes, put])].filter(n => !same.has(n.id)) }, back = toText({ ...full({ ...input, graph }), kinds: left }).text, { problems } = checkText(back, { documents });
+          if (problems.length) throw new Error(`it doesn't fit, so nothing was changed:\n${problems.slice(0, 12).map(p => `- ${p.message}`).join('\n')}`);
+          const r = fromText(back, { documents, had: graph }); return { graph: { ...graph, ...r.graph, vocabulary: input.graph.vocabulary }, kinds: { ...left, ...r.kinds } };
         },
       },
       kind: {
