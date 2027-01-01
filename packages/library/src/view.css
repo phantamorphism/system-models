@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #stage.pan{cursor:grabbing}
 #stage.shares:not(:focus){touch-action:pan-y}#stage:focus-visible{outline-offset:-3px}
 #crumbs{position:absolute;left:18px;top:12px;right:18px;display:flex;flex-wrap:wrap;align-items:center;gap:2px;pointer-events:none}
-.tools #crumbs{right:210px}
+.tools #crumbs{right:210px}.tools.three #crumbs{right:360px}@container(max-width:652px){.tools.three #crumbs{top:50px;right:18px}}
 #crumbs>*{pointer-events:auto}
 #crumbs button{height:36px;padding:0 8px;border-radius:9px;font-weight:600;color:var(--mute)}
 #crumbs button:hover{background:var(--paper)}

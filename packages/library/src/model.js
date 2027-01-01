@@ -26,9 +26,11 @@ SV.parse = function (text, ctx = {}) {
     if (top && (top.what === 'shape' || top.what === 'look' || top.what === 'icon')) { const e = SV[top.what + 'Line'](top.obj, line); if (e) err(n, e); return; }
     if (top && top.what === 'flow') {
       if ((r = line.match(/^called\s*:\s*(.+)$/))) { top.obj.label = r[1]; return; }
+      if ((r = line.match(SV.PLANNED)) && !/ (~>|->|<-) /.test(line)) { top.obj.planned = r[1] || true; return; }
       if (!(r = line.match(/^(.+?)\s+(~>|->|<-)\s+(.+?)\s*:\s*(.+)$/))) return err(n, 'a flow line looks like "A -> B: Type"');
       const f = top.obj; later.push(() => link(f, r, n)); return;
     }
+    if (top && top.what === 'node' && (r = line.match(SV.PLANNED)) && !(r[1] && top.obj.kind === 'interface')) { top.obj.planned = r[1] || true; return; }
     if (top && top.what === 'node' && top.obj.kind === 'interface' && !/^(note|is|uses|called)\s*:/.test(line) && (r = line.match(/^(\w+)\s*:\s*(.+)$/))) { top.obj.methods.push({ name: r[1], sig: r[2] }); return; }
     if (top && top.what === 'node' && ((r = line.match(SV.NATURE)) || (r = line.match(SV.PARTLY)))) { const e = SV.natureLine(top.obj, r[1], r[2], true); if (e) err(n, e); return; }
     if (top && top.what === 'node' && (r = line.match(/^(uses|exposes|takes|gives)\s*:\s*(.+)$/))) {
@@ -154,6 +156,12 @@ SV.parse = function (text, ctx = {}) {
   return m;
 };
 SV.up = (m, name) => { const a = []; for (let x = m.nodes.get(name); x; x = m.nodes.get(x.parent)) a.push(x.name); return a; }; // self first
+// Not built yet: `planned`, or `planned: second version`, under a part or a flow. What is inside such a part isn't built either.
+// A line is planned when one of its ends is, or every flow that it is in.
+SV.PLANNED = /^planned(?:\s*:\s*(.+))?$/;
+SV.planned = (m, name) => SV.up(m, name).find(x => m.nodes.get(x).planned) || null;
+SV.plannedLine = (m, l) => !!(SV.planned(m, l.from) || SV.planned(m, l.to)) || !!l.flows && l.flows.length > 0 && l.flows.every(f => m.flows.some(q => q.name === f && q.planned));
+SV.anyPlanned = m => m.flows.some(f => f.planned) || [...m.nodes.values()].some(n => n.planned);
 SV.leaves = (m, name) => { const x = m.nodes.get(name); return x.children.length ? x.children.flatMap(c => SV.leaves(m, c)) : [name]; };
 
 SV.says = n => JSON.stringify([n.exposes, n.takes, n.gives, n.methods || [], n.words || []]);
@@ -168,13 +176,14 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   const tag = (x, n) => (x.shapes.get(n.kind) || {}).tag || n.kind;
   const mark = (o, s) => { o.status = s; };
   const inside = n => n.parent ? ` in ${L(n.parent)}` : '';
+  const plans = (o, n) => !o.planned === !n.planned ? n.planned !== o.planned && `planned${n.planned === true ? '' : ` for ${n.planned}`}, before ${o.planned === true ? 'without saying when' : o.planned}` : n.planned ? `not built any more, only planned${n.planned === true ? '' : `: ${n.planned}`}` : 'built now, and was only planned';
   for (const n of m.nodes.values()) {
     const o = a.nodes.get(n.name);
-    if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}` }); }
-    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || SV.says(o) !== SV.says(n)) {
+    if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}${SV.planned(m, n.name) ? ', not built yet' : ''}` }); }
+    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || (o.planned || '') !== (n.planned || '') || SV.says(o) !== SV.says(n)) {
       const M = x => (x.methods || []).map(q => `${q.name}: ${q.sig}`), asks = M(n).filter(q => !M(o).includes(q)), drops = M(o).filter(q => !M(n).includes(q));
       const add = n.state.filter(s => !o.state.includes(s)), del = o.state.filter(s => !n.state.includes(s));
-      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
+      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [plans(o, n), o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
     }
   }
   for (const o of a.nodes.values()) if (!m.nodes.has(o.name)) {
@@ -209,7 +218,8 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     const user = [...m.nodes.values()].find(z => z.status !== 'removed' && (word === 'contract' ? z.is === name : word === 'shape' && z.kind === name));
     out.push({ s: 'changed', def: name, at: user ? user.name : null, text: name, sub: (word === 'contract' ? (() => { const S = y => y.rules.map(r => `${r.name}: ${r.sig || r.types.join(', ')}`), plus = S(x).filter(r => !S(o).includes(r)), less = S(o).filter(r => !S(x).includes(r)); return [plus.length && `now has ${plus.join(', ')}`, less.length && `no longer has ${less.join(', ')}`].filter(Boolean).join('; ') || 'the contract reads differently'; })() : word === 'shape' && JSON.stringify(o.nature) !== JSON.stringify(x.nature) ? 'it behaves differently' : `the ${word} is drawn differently`) + by(x) });
   }
-  if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w });
+  if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w + (s === 'added' && f.planned ? ', not built yet' : '') });
+  if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name), p = o && !f.doc && plans(o, f); if (p) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p }); }
   m.changes = out;
   m.errors = m.errors.concat(a.errors.map(e => ({ line: e.line, msg: `before: ${e.msg}` })));
   return m;

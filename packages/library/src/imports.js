@@ -63,7 +63,7 @@ SV.mount = (m, at, sub, line) => {
     let k = 0;
     for (const [key, p] of pieces) {
       if (!p.idx.length) continue;
-      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [] }; k++;
+      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [], ...(f.planned && { planned: f.planned }) }; k++;
       if (key === 'base') { if (f.every) g.every = f.every; else { if (away.has(f.when.node)) continue; g.when = { ...f.when, node: id(f.when.node) }; } } else g.when = p.when;
       for (const i of p.idx) {
         const s = f.steps[i], links = s.links.map(l => {

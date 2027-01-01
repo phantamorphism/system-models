@@ -38,7 +38,7 @@ export function names(node) {
     if (/^exposes\s*:/.test(line)) { each('child', value()); return out; }
     if (/^(takes|gives)\s*:/.test(line)) { types(value()); return out; }
     if (/^is\s*:/.test(line)) { each('contract', value()); return out; }
-    if (/^(state|note|from|delivers|keeps|retries|works|lag|limit|repeat|fails|copies)\s*:/.test(line)) return out;
+    if (/^(state|note|from|delivers|keeps|retries|works|lag|limit|repeat|fails|copies|planned)\s*:/.test(line)) return out;
   } else {
     if ((r = line.match(/^((system|library)\s+)(\S.*)$/))) { add('system', r[3], r[1].length, true); return out; }
     if (/^(use|about)\s/.test(line)) return out;

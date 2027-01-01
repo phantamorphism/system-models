@@ -2,10 +2,10 @@
 // It also acts out what parts are like: things fail, are tried again, turn up twice, wait in line or are read too early.
 import { SV } from './sv.js';
 SV.Sim = class {
-  constructor(m) {
-    this.m = m; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
+  constructor(m, { built = false } = {}) { // built: without what is only planned. Whatever waits for that then never happens
+    this.m = m; this.off = built ? l => SV.plannedLine(m, l) : () => false; this.flows = built ? m.flows.filter(f => !f.planned) : m.flows; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
     this.stale = {}; this.line = {}; this.busy = {}; this.fresh = {}; this.sent = {}; this.came = {}; this.tale = {};
-    m.flows.forEach((f, i) => { f.runs = 0; f.busy = 0; f.wait = []; f.seen = 0; if (f.every) this.later(.1 + i * .9, () => this.tick(f)); });
+    this.flows.forEach((f, i) => { f.runs = 0; f.busy = 0; f.wait = []; f.seen = 0; if (f.every) this.later(.1 + i * .9, () => this.tick(f)); });
   }
   later(d, fn) { const e = { at: this.t + d, fn }; let i = this.q.length; while (i && this.q[i - 1].at > e.at) i--; this.q.splice(i, 0, e); }
   tick(f) { if (f.steps.length) this.start(f, {}); this.later(f.every, () => this.tick(f)); }
@@ -26,7 +26,8 @@ SV.Sim = class {
   leave(from, x) { const q = this.waiting[from], j = q ? q.findIndex(w => w.x === x) : -1; if (j >= 0) { q.splice(j, 1); this.hit(from, null); } }
   fly(link, x, more, land) { this.tokens.push({ uid: ++this.uid, link, type: link.type, id: x.id, marks: x.marks, t0: this.t, dur: link.kind === 'stream' ? 1.5 : 1.7, ...more, land }); }
   send(run, i) {
-    const s = run.f.steps[i], link = s.links[Math.floor(run.n / 6) % s.links.length], from = this.nat(link.from), read = link.kind === 'read'; run.open++;
+    const s = run.f.steps[i], ways = s.links.filter(l => !this.off(l)); if (!ways.length) return;
+    const link = ways[Math.floor(run.n / 6) % ways.length], from = this.nat(link.from), read = link.kind === 'read'; run.open++;
     const go = () => {
       const x = this.thing(run, s), late = read && this.fresh[link.from + '|' + x.key] > this.t, info = { flow: run.f.name, step: i }; this.leave(link.from, x);
       if (late) { this.tell(link.from, 'old'); run.old.add(x.key); } else if (read) { if (this.stale[link.from + '|' + x.key]) run.old.add(x.key); else run.old.delete(x.key); }
@@ -40,7 +41,7 @@ SV.Sim = class {
   }
   twice(run, i, link) { // the same thing, a second time. Unless that is safe, everything after it happens again too
     const safe = SV.up(this.m, link.to).some(n => this.nat(n).repeat); this.hit(link.to, safe ? -1 : this.hue(link), safe ? 'Seen it' : 'Twice'); this.tell(link.to, safe ? 'seen' : 'twice');
-    if (!safe) run.f.steps.forEach((s, j) => { if (s.pred !== i || s.kind === 'read') return; const l = s.links[0]; this.fly(l, this.thing(run, s), { flow: run.f.name, step: j, again: true }, () => { this.hit(l.to, this.hue(l), 'Twice'); this.tell(l.to, 'twice'); }); });
+    if (!safe) run.f.steps.forEach((s, j) => { if (s.pred !== i || s.kind === 'read') return; const l = s.links.find(l => !this.off(l)); if (!l) return; this.fly(l, this.thing(run, s), { flow: run.f.name, step: j, again: true }, () => { this.hit(l.to, this.hue(l), 'Twice'); this.tell(l.to, 'twice'); }); });
   }
   arrive(run, i, link, x) { // waits its turn, if whoever takes it works on a few at a time
     const to = this.host(link.to, link.from, 'works'), n = this.nat(to); if (!n.works) return this.take(run, i, link, x, 1);
@@ -57,7 +58,7 @@ SV.Sim = class {
     this.hit(to, 'x', 'Failed'); this.tell(to, 'failed');
     const most = Math.min(4, from.retries ?? (from.keeps ? 4 : 0));
     if (go <= most) return this.later(.9, () => this.fly(link, x, { flow: run.f.name, step: i, again: true }, () => this.take(run, i, link, x, go + 1)));
-    const dead = from.dead && this.m.links.find(l => l.dead && l.from === link.from && l.type === link.type);
+    const dead = from.dead && this.m.links.find(l => l.dead && !this.off(l) && l.from === link.from && l.type === link.type);
     if (dead) { this.tell(link.from, 'dead'); this.fly(dead, x, { flow: run.f.name, dead: true }, () => { this.got[dead.to] = (this.got[dead.to] || 0) + 1; this.last[dead.to] = { type: link.type, id: x.id, key: x.key }; this.hit(dead.to, this.hue(link)); this.hold(dead, x); this.fire(run, dead, x); }); }
     else { this.tell(to, 'lost'); this.hit(to, 'x', 'Lost'); }
     this.close(run);
@@ -73,7 +74,7 @@ SV.Sim = class {
   }
   fire(run, link, x) { // starts whatever waits for this to arrive
     const kind = this.m.nodes.get(link.to).act;
-    for (const f of this.m.flows) if (f !== run.f && f.when && f.steps.length && f.when.node === link.to && f.when.type === link.type && !x.fired.has(f)) {
+    for (const f of this.flows) if (f !== run.f && f.when && f.steps.length && f.when.node === link.to && f.when.type === link.type && !x.fired.has(f)) {
       x.fired.add(f); if (f.seen++ % f.when.nth) continue; const ents = { ...run.ents };
       if (f.when.after) this.later(f.when.after, () => { this.hit(link.to, -1, 'Wakes'); this.start(f, ents, run.old); });
       else if (f.busy) { if (f.wait.length < 6) f.wait.push([ents, run.old]); } else { f.busy++; this.later(kind === 'queue' ? 1.4 : .35, () => { f.busy--; this.start(f, ents, run.old); }); }

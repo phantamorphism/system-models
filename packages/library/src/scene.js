@@ -141,8 +141,8 @@ SV.scene = function (m, view, showGone = true) {
     const a = l.type ? rep(l.from) : door(l.from), b = l.type ? rep(l.to) : door(l.to); if (!a || !b || a === b) continue;
     const key = [a, b].sort().join('|'); let r = roads.get(key);
     if (!r) roads.set(key, r = { id: roads.size, a, b, lanes: [] });
-    const fwd = a === r.a, hue = l.type ? m.types.get(l.type).hue : 'k'; let lane = r.lanes.find(x => x.fwd === fwd && x.hue === hue && x.kind === l.kind && x.gone === (l.status === 'removed') && (l.type || x.fresh === (l.status === 'added')) && !!x.dead === !!l.dead);
-    if (!lane) r.lanes.push(lane = { road: r, fwd, hue, kind: l.kind, dead: l.dead, links: [], types: [], gone: l.status === 'removed', fresh: !l.type && l.status === 'added' });
+    const fwd = a === r.a, hue = l.type ? m.types.get(l.type).hue : 'k', later = SV.plannedLine(m, l); let lane = r.lanes.find(x => x.fwd === fwd && x.hue === hue && x.kind === l.kind && x.planned === later && x.gone === (l.status === 'removed') && (l.type || x.fresh === (l.status === 'added')) && !!x.dead === !!l.dead);
+    if (!lane) r.lanes.push(lane = { road: r, fwd, hue, kind: l.kind, dead: l.dead, planned: later, links: [], types: [], gone: l.status === 'removed', fresh: !l.type && l.status === 'added' });
     lane.links.push(l); if (l.type && !lane.types.includes(l.type)) lane.types.push(l.type); S.laneOf.set(l, lane);
   }
   S.roads = [...roads.values()];
@@ -178,20 +178,20 @@ SV.drawGround = S => {
   const levels = [...new Set([0, ...S.slabs.map(r => r.z + r.t)])].sort((a, b) => a - b);
   for (const z of levels) {
     for (const r of S.slabs.filter(r => r.z + r.t === z).sort((a, b) => a.x + a.y - b.x - b.y)) {
-      const q = 13, st = r.node.status || '', fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
+      const q = 13, st = (r.node.status || '') + (SV.planned(S.model, r.name) ? ' planned' : ''), fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
       s += SV.iso.poly([[r.x + q, r.y - q, r.z], [r.x + r.w + q, r.y - q, r.z], [r.x + r.w + q, r.y + r.h - q, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x, r.y + r.h, r.z]], 'shadow')
         + `<g class="slab ${st}" data-slab="${esc(r.name)}">` + SV.iso.poly([[r.x, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'sl') + SV.iso.poly([[r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y, r.z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z]], 'sr')
         + SV.iso.poly([[r.x, r.y, z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'st' + (r.up ? ' up' : ''))
         + SV.iso.onL(r.x, r.y + r.h, z, `<text class="floor" x="12" y="${(r.t / 2 + fs * .36).toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(SV.label(S.model, r.name))}</text>`) + '</g>';
     }
-    for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed') { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
+    for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed' && !SV.planned(S.model, i.name)) { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
     for (const r of S.roads) {
-      if (r.lanes.some(l => !l.gone)) for (const c of r.runs) if (c.z === z) s += `<path class="road" data-road="${r.id}" stroke-width="${r.lanes.length * 8 + 9}" d="${d(c.pts)}"/>`;
+      if (r.lanes.some(l => !l.gone)) for (const c of r.runs) if (c.z === z) s += `<path class="road${r.lanes.every(l => l.planned) ? ' planned' : ''}" data-road="${r.id}" stroke-width="${r.lanes.length * 8 + 9}" d="${d(c.pts)}"/>`;
       r.lanes.forEach((l, i) => {
-        for (const c of l.runs) if (c.z === z) s += `<path class="lane ${l.kind}${l.links.every(x => x.dead) ? ' dead' : ''} p${l.hue}${l.gone ? ' gone' : l.fresh ? ' fresh' : ''}" data-lane="${r.id}.${i}" d="${d(c.pts)}"/>`;
+        for (const c of l.runs) if (c.z === z) s += `<path class="lane ${l.kind}${l.links.every(x => x.dead) ? ' dead' : ''} p${l.hue}${l.gone ? ' gone' : l.fresh ? ' fresh' : ''}${l.planned ? ' planned' : ''}" data-lane="${r.id}.${i}" d="${d(c.pts)}"/>`;
         if (l.gone || l.runs[l.runs.length - 1].z !== z) return;
         const e = l.xy[l.xy.length - 1], b = l.xy[l.xy.length - 4], a = Math.atan2(e[1] - b[1], e[0] - b[0]) * 180 / Math.PI;
-        s += `<path class="tip h${l.hue}" data-lane="${r.id}.${i}" transform="translate(${e[0].toFixed(1)} ${e[1].toFixed(1)}) rotate(${a.toFixed(0)})" d="M5 0L-8-6.500V6.500Z"/>`;
+        s += `<path class="tip h${l.hue}${l.planned ? ' planned' : ''}" data-lane="${r.id}.${i}" transform="translate(${e[0].toFixed(1)} ${e[1].toFixed(1)}) rotate(${a.toFixed(0)})" d="M5 0L-8-6.500V6.500Z"/>`;
       });
     }
   }
@@ -201,7 +201,7 @@ SV.drawGround = S => {
 const wide = SV.wide = (t, sz) => [...t].reduce((s, c) => s + (/[mwMW]/.test(c) ? .89 : /[A-Z]/.test(c) ? .68 : /[iljtfr.,:' ]/.test(c) ? .33 : .58), 0) * sz;
 SV.drawItem = (S, i, held) => {
   const [x, y] = SV.P(i.cx, i.cy, i.z);
-  return `<g class="item ${i.node.status || ''}${i.ext ? ' ext' : ''}${i.node.outside ? ' out' : ''}" data-node="${esc(i.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hit" points="0,-100 60,-66 60,14 0,48 -60,14 -60,-66" fill="transparent"/><g class="hop">${SV.formOf(S.model, i.name, held)}</g></g>`;
+  return `<g class="item ${i.node.status || ''}${i.ext ? ' ext' : ''}${i.node.outside ? ' out' : ''}${SV.planned(S.model, i.name) ? ' planned' : ''}" data-node="${esc(i.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hit" points="0,-100 60,-66 60,14 0,48 -60,14 -60,-66" fill="transparent"/><g class="hop">${SV.formOf(S.model, i.name, held)}</g></g>`;
 };
 // How much changed inside each thing, so a change deep down shows at every level above it.
 SV.countChanges = S => {
@@ -224,7 +224,7 @@ SV.drawLabels = (S, cam, focus = {}) => {
     const lap = ([a, b]) => { const B = [a - wd / 2, b, wd, h]; let s = 0; for (const [q, c] of [...placed.map(p => [p, 3]), ...bodies.filter((_, j) => at[j] !== i).map(p => [p, 1])]) { const w = Math.min(B[0] + wd, q[0] + q[2]) - Math.max(B[0], q[0]), v = Math.min(B[1] + h, q[1] + q[3]) - Math.max(B[1], q[1]); if (w > 0 && v > 0) s += w * v * c; } return s; };
     const spot = cxs.map((c, j) => [c, lap(c) + j * 8]).sort((p, q) => p[1] - q[1])[0][0]; placed.push([spot[0] - wd / 2, spot[1], wd, h]);
     const nCh = i.changes || 0;
-    out.push(`<g class="name ${i.node.status || ''}${i.ext ? ' ext' : ''}${S.slabs.some(r => r.node.status === 'added' && r.node.children.includes(i.name)) ? ' onnew' : ''}" data-node="${esc(i.name)}" transform="translate(${spot[0].toFixed(1)} ${spot[1].toFixed(1)})">${rows.map((r, j) => `<text text-anchor="middle" y="${(sz * .95 + j * sz * 1.15).toFixed(1)}" font-size="${sz.toFixed(1)}">${esc(r)}</text>`).join('')}</g>`);
+    out.push(`<g class="name ${i.node.status || ''}${i.ext ? ' ext' : ''}${SV.planned(m, i.name) ? ' planned' : ''}${S.slabs.some(r => r.node.status === 'added' && r.node.children.includes(i.name)) ? ' onnew' : ''}" data-node="${esc(i.name)}" transform="translate(${spot[0].toFixed(1)} ${spot[1].toFixed(1)})">${rows.map((r, j) => `<text text-anchor="middle" y="${(sz * .95 + j * sz * 1.15).toFixed(1)}" font-size="${sz.toFixed(1)}">${esc(r)}</text>`).join('')}</g>`);
     if (nCh) { const t = nCh === 1 ? '1 change' : nCh + ' changes', w = t.length * 7.2 + 16, bx = X(x) - w / 2, by = Y(y - 104) - 10; placed.push([bx, by, w, 22]); out.push(`<g class="badge" data-node="${esc(i.name)}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><rect width="${w}" height="22" rx="11"/><text x="${w / 2}" y="15.500" text-anchor="middle" font-size="13">${t}</text></g>`); }
   }
   const chips = [];
@@ -240,7 +240,7 @@ SV.drawLabels = (S, cam, focus = {}) => {
     for (const f of [.5, .4, .6, .3, .7, .22, .78]) { for (const dy of [19, 30, -19]) { const p = c.r.xy[Math.round(f * (c.r.xy.length - 1))], b = [X(p[0]) - w / 2, Y(p[1]) - h / 2 + dy, w, h]; if (!placed.some(q => hit(b, q)) && !bodies.some(q => hit(b, q))) { ok = b; break; } } if (ok) break; }
     if (!ok) { if (c.pr > -50) continue; const p = c.r.xy[c.r.xy.length >> 1]; ok = [X(p[0]) - w / 2, Y(p[1]) - 28, w, h]; if (placed.some(q => hit(ok, q))) continue; }
     placed.push(ok); const ty = m.types.get(c.t);
-    out.push(`<g class="chip${c.l.gone ? ' off' : ''}" data-type="${esc(c.t)}" data-r="${c.r.id}" transform="translate(${ok[0].toFixed(1)} ${ok[1].toFixed(1)})"><rect width="${w}" height="${h}" rx="5"/><circle cx="11" cy="10.500" r="4" class="h${ty.hue}"/><text x="19" y="15" font-size="13">${esc(c.t)}</text></g>`);
+    out.push(`<g class="chip${c.l.gone ? ' off' : ''}${c.l.planned ? ' planned' : ''}" data-type="${esc(c.t)}" data-r="${c.r.id}" transform="translate(${ok[0].toFixed(1)} ${ok[1].toFixed(1)})"><rect width="${w}" height="${h}" rx="5"/><circle cx="11" cy="10.500" r="4" class="h${ty.hue}"/><text x="19" y="15" font-size="13">${esc(c.t)}</text></g>`);
   }
   return out.join('');
 };

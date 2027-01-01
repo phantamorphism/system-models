@@ -34,6 +34,14 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
     flow Make thumbnails when Thumbnail jobs gets MakeThumb, 1 in 5   # starts on an arrival
 
 - A line in a flow runs once whoever starts it was last reached in that flow.
+- `planned` under a part or a flow says that it isn't built yet, and `planned: second version` says when it will be. What is inside such a part isn't built either, nor any line to it. It is drawn faintly. **Only what is built** acts the system out without it, so it shows how far the system gets today. What changed says what has been built since.
+
+        worker Summaries
+          planned: second version
+        flow Summarise when Articles gets Article
+          planned
+          Articles -> Summaries: Article
+
 - Linking to a container enters it through its first child.
 - `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
 - `link A -> B: Type` at the top level is a line that is there but that no flow runs along.

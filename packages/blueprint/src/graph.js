@@ -10,6 +10,8 @@ import { partKind } from './vocabulary.js';
 export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon'], SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
 const LINES = { message: '->', stream: '~>', read: '<-' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
+/** `planned` in the graph: "yes", or when it will be built */
+const later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
 const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 /** What a part may be called in a description. Anything else goes by its id there, with what people read beside it. */
 const plain = s => !!s && s === oneLine(s) && !/(^|\s)#|->|~>|<-|:|,|\sor\s|\s(every|when|gets)\s/.test(s);
@@ -52,7 +54,7 @@ export function toText(graph, { ids = false } = {}) {
     const p = n.props || {}, say = (k, v) => put(deep + 1, `${k}: ${v}`, n.id);
     put(deep, `${p.outside && !deep ? 'outside ' : ''}${n.kind} ${name(n)}`, n.id);
     if (name(n) !== n.label) say('called', oneLine(n.label));
-    if (p.from) say('from', p.from); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary));
+    if (p.from) say('from', p.from); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (p.planned) put(deep + 1, later(p.planned), n.id);
     if (p.delivers) say('delivers', p.delivers); if (p.keeps) say('keeps', p.keeps); if (p.retries !== undefined) say('retries', p.retries); if (p.works !== undefined) say('works', `${p.works} at a time`); if (p.lag !== undefined) say('lag', p.lag ? `${p.lag} s` : 'none');
     if (p.calledBy) say('called by', p.calledBy); if (p.writtenBy) say('written by', p.writtenBy); if (p.calls) say('calls', p.calls); for (const l of p.limits || []) say('limit', oneLine(l.limit));
     if (p.repeat) say('repeat', 'safe'); if (p.failsOneIn) say('fails', `1 in ${p.failsOneIn}`); if (p.deadLetters && by.has(p.deadLetters)) say('dead letters', ref(p.deadLetters)); if (p.copies !== undefined) say('copies', p.copies);
@@ -73,7 +75,7 @@ export function toText(graph, { ids = false } = {}) {
   for (const f of graph.flows || []) {
     const p = f.props || {}, title = !ids && plain(f.name) && flowNames.get(f.name) === 1 ? f.name : f.id, w = by.get(p.when);
     gap(); put(0, `flow ${title} ${w && p.gets ? `when ${end(p.when, p.whenPart)} gets ${p.gets}${p.nth > 1 ? `, 1 in ${p.nth}` : ''}${p.after ? `, after ${p.after}s` : ''}` : `every ${p.every || 8}s`}`, f.id);
-    if (title !== f.name) put(1, `called: ${oneLine(f.name)}`, f.id);
+    if (title !== f.name) put(1, `called: ${oneLine(f.name)}`, f.id); if (p.planned) put(1, later(p.planned), f.id);
     for (let i = 0; i < f.steps.length; i++) {
       const s = f.steps[i], e = lines.get(s.ref); if (!e) continue; // a step at a node is for the board
       const es = [e]; while (f.steps[i + 1]?.props?.or && lines.has(f.steps[i + 1].ref)) es.push(lines.get(f.steps[++i].ref));
@@ -120,7 +122,7 @@ export function fromText(text, { documents = [], had = null } = {}) {
     const q = n.nature || {}, id = ids.get(n.name), dead = q.dead && find(q.dead), props = {
       from: n.from, outside: n.outside || undefined, is: n.is && !n.given ? [n.is, ...(n.also || [])].join(', ') : undefined, state: n.state.length ? n.state.join(', ') : undefined,
       delivers: q.delivers, keeps: q.keeps === null ? 'nothing' : q.keeps, retries: q.retries, works: q.works, lag: q.lag, calledBy: q.calledBy?.join(', '), writtenBy: q.writtenBy?.join(', '), calls: q.calls?.join(', '), limits: q.limits?.map(limit => ({ limit })),
-      repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, copies: q.copies, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
+      repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, copies: q.copies, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: soon(n.planned), methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
     for (const k in props) if (props[k] === undefined) delete props[k];
     if (!SV.forms[n.kind] && !m.shapes.has(n.kind)) kinds[n.kind] ??= partKind(n.kind, {});
     nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...extra(was.get(id)), ...(Object.keys(props).length ? { props } : {}) });
@@ -147,6 +149,7 @@ export function fromText(text, { documents = [], had = null } = {}) {
     const f = m.flows.find(f => !f.doc && f.name === r[1]); if (!f) continue;
     const label = f.label || f.name, o = hadFlows.get(label) || (had?.flows || []).find(y => y.id === f.name); let id = o?.id ?? slug(label); for (let i = 2; flowIds.has(id); i++) id = `${slug(label)}-${i}`; flowIds.add(id);
     const w = f.when && find((s.match(/\swhen\s+(.+?)\s+gets\s/) || [])[1] ?? ''), props = f.every ? { every: f.every } : { ...(w && { when: w.id, ...(w.inner && { whenPart: w.inner }) }), gets: f.when.type, ...(f.when.nth > 1 && { nth: f.when.nth }), ...(f.when.after && { after: f.when.after }) };
+    if (f.planned) props.planned = soon(f.planned);
     const steps = x.kids.flatMap(k => line(said(k.text))).map((s, i, a) => { const t = o?.steps?.[i]; return t?.ref === s.ref && t.text ? { ...s, text: t.text } : s; });
     if (steps.length) flows.push({ id, name: label, ...(o?.description ? { description: o.description } : {}), props, steps });
   }

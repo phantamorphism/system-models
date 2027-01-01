@@ -18,6 +18,18 @@ for (const d of documents.filter(d => d.changed)) ok(seen(api.compare(d.before, 
   ok(sub(was, now) === "moved from S to T; no longer holds what waits; was a queue; now keeps C; same thing twice does no harm, which it didn't say before; no longer keeps 1 day; no longer tries again 3 times; no longer has dead letters go to Lost", 'a part that moved says what else became of it', sub(was, now));
   const only = was.replace(/  queue Jobs\n(    .*\n)*/, ''), lines = was.match(/  queue Jobs\n(    .*\n)*/)[0]; ok(sub(was, only + lines) === 'moved from S to T' && sub(was, was) === '', 'and nothing else when it only moved', sub(was, only + lines));
 }
+{ // what isn't built yet
+  const text = 'system A\nentity X\nserver S\n  process In\n  queue Jobs\n    dead letters: Lost\n  queue Lost\nserver T\n  planned: second version\n  process P\n  process Q\nserver U\n  process R\n    planned\n\nflow Go every 2s\n  In -> Jobs: X\n  Jobs -> P: X\n  Jobs -> R: X\nflow More when Jobs gets X\n  planned\n  Jobs -> Lost: X\n', m = api.parse(text), line = (a, b) => m.links.find(l => l.from === a && l.to === b);
+  ok(!m.errors.length && m.nodes.get('T').planned === 'second version' && m.nodes.get('R').planned === true && m.flows[1].planned === true, 'a part and a flow can be planned, with words or without', m.errors);
+  ok(SV.planned(m, 'P') === 'T' && !SV.planned(m, 'In') && SV.plannedLine(m, line('Jobs', 'P')) && !SV.plannedLine(m, line('In', 'Jobs')) && !SV.plannedLine(m, { ...line('In', 'Jobs'), flows: ['Go', 'More'] }) && SV.plannedLine(m, { ...line('In', 'Jobs'), flows: ['More'] }), 'so is what is inside it, and every line that needs it');
+  const got = built => { const sim = new SV.Sim(SV.parse(text), { built }); for (let i = 0; i < 900; i++) sim.step(1 / 30); return ['Jobs', 'P', 'R', 'Lost'].filter(n => sim.got[n]).join(); };
+  ok(got(false) === 'Jobs,P,R,Lost' && got(true) === 'Jobs', 'acted out, all of it runs, or only what is built', [got(false), got(true)]);
+  const said = (a, b) => api.compare(a, b).changes.map(x => `${x.text}: ${x.sub}`).join('|'), next = text.replace('  planned: second version\n', '').replace('\n  planned\n  Jobs', '\n  Jobs');
+  ok(said(text, next) === 'T: built now, and was only planned|More: built now, and was only planned' && said(next, text) === 'T: not built any more, only planned: second version|More: not built any more, only planned' && said(text, text + 'server V\n  planned\n') === 'V: new server, not built yet', 'What changed says what has been built', [said(text, next), said(next, text)]);
+  ok(said(text, text.replace('second version', 'March')) === 'T: planned for March, before second version', 'and when a plan moved');
+  const i = api.parse('system A\nprocess H\n  interface Store\n    planned: id -> X\n    planned\n').nodes.get('Store'); ok(i.methods.length === 1 && i.methods[0].name === 'planned' && i.planned === true, 'an interface can still have a method of that name');
+  const host = 'system B\nserver Z\n  from: A\n', inner = api.parse(host, { documents: [text] }); ok(inner.nodes.get('Z/T').planned && inner.flows.some(f => f.planned), 'it stays planned where the system stands in another');
+}
 ok(api.nameOf('library Things # mine\n').name === 'Things' && api.isTaken('server') && api.isTaken('flow') && !api.isTaken('gateway'), 'names and words');
 ok(api.parse('').name === 'Untitled' && !api.parse('').errors.length, 'an empty text is an empty system');
 

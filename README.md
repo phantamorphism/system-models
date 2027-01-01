@@ -1,6 +1,6 @@
 # System models
 
-Draws a system as small 3D models with typed messages moving between them, from a plain-text description. You can step inside anything, from the machines down to the code, and compare two versions to see what a change does to the system.
+Draws a system as small 3D models with typed messages moving between them, from a plain-text description. You can step inside anything, from the machines down to the code, compare two versions to see what a change does to the system, and mark what is only planned, to see how far the system gets without it.
 
 ![A live chat system: a browser app, Cloudflare parts and the messages between them](pictures/live-chat.png)
 
@@ -45,13 +45,14 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
     });
 
     model.update({ text: next });   // any of the above, at any time, and `comparing`, `playing`, `place`
+    model.update({ onlyBuilt: true });     // acts it out without what the text says is `planned`
     model.light(['Note keeper'], '#c05');  // for a moment, such as what somebody else has just changed
-    model.state;                    // { at, flow, node, type, comparing, playing, differs, problems, notices }
+    model.state;                    // { at, flow, node, type, comparing, playing, planned, onlyBuilt, differs, problems, notices }
     model.destroy();                // the element is as it was
 
 - The element decides the size. Without a height it is 340 pixels high.
 - Any number can stand on one page. Each lives in a shadow root and keeps its own state, so styles, ids and keys never meet the page's or each other's. Nothing is hung on the window or the document, and nothing is stored.
-- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out Pause and What changed, and `controls: 'play'` only What changed, for a host with a button of its own. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
+- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out the buttons (Pause, What changed, and Only what is built where something is planned), and `controls: 'play'` only What changed, for a host with a button of its own. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
 - `scroll: 'page'` lets the mouse wheel and a finger scroll the page until someone clicks into the drawing. `scroll: 'drawing'` always gives them to the drawing.
 - It loads nothing. It uses the fonts Schibsted Grotesk and JetBrains Mono if the page has them, and the reader's own system fonts if not. A page with a content security policy has to allow inline styles.
 

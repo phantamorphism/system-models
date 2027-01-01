@@ -19,6 +19,10 @@ export interface MountState {
   type: string | null;
   comparing: boolean;
   playing: boolean;
+  /** Whether anything in it is marked as not built yet. */
+  planned: boolean;
+  /** Whether only what is built is acted out. */
+  onlyBuilt: boolean;
   /** Whether there is anything to compare: in this text, or in a document it is built on. */
   differs: boolean;
   problems: Problem[];
@@ -34,6 +38,8 @@ export interface MountChanges {
   /** Shows the change rather than the system as it is now. */
   comparing?: boolean;
   playing?: boolean;
+  /** Leaves what is `planned` out of what is acted out. It is still drawn, faintly. */
+  onlyBuilt?: boolean;
   /** `auto` follows the reader's system. */
   theme?: 'auto' | 'light' | 'dark';
   place?: Place;
@@ -48,7 +54,7 @@ export interface MountOptions extends MountChanges {
   text: string;
   /** The details beside the drawing: `true` puts them in the same element, an element puts them there, `false` leaves them out. Default `true`. */
   panel?: boolean | Element;
-  /** Buttons for Pause and What changed, in the drawing. `play` leaves out What changed, for a host that sets `comparing` itself. Default `true`. */
+  /** Buttons for Pause, What changed and, where something is planned, Only what is built, in the drawing. `play` leaves out What changed, for a host that sets `comparing` itself. Default `true`. */
   controls?: boolean | 'play';
   /** Escape goes up a level and space pauses, while the focus is inside. Default `true`. */
   keys?: boolean;
