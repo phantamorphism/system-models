@@ -67,7 +67,6 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What names no step counts as after the last one, and is there under **Later**. Worth a look says so when a name is meant as a step and isn't one.
   - `until: second version` works without steps too, and then there is **Today** and **Later**.
   - In a system that stands in another, steps of the same name are the same. The list is that of the outer one.
-
 - The entities are also drawn as a data model, an ERD: a card for each with its fields, and a line from each field that names another entity. The type says how many: `User` one, `User?` none or one, `User[]` any number, `User | Team` one of the two.
   - A field doesn't say how many share what it names, so its own end of the line is drawn as any number. Two entities that name each other get a line for each field, marked only at the end that the field speaks of.
   - Messages and events aren't in it. A system can be nothing but its entities, with no parts or flows yet.
