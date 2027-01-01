@@ -13,6 +13,8 @@ export interface Place {
   type?: string | null;
   /** In the data model: a card for each entity with its fields, and a line from each field that names another. Goes with `type`. */
   data?: boolean;
+  /** One part of the design that the system carries out, beside what does it here. */
+  does?: string | null;
 }
 export interface MountState {
   at: string | null;
@@ -21,6 +23,8 @@ export interface MountState {
   type: string | null;
   /** Whether the data model is open. */
   data: boolean;
+  /** The part of the design that is shown. */
+  does: string | null;
   comparing: boolean;
   playing: boolean;
   /** Whether anything in it is marked as not built yet. */

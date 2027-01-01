@@ -63,6 +63,13 @@ export interface SystemModel {
   flows: SystemFlow[];
   /** Every document it is built on, directly or not. */
   deps: Map<string, 'system' | 'library'>;
+  /** The design that it carries out, and for each part of that: what does it here, and what was lost. */
+  design: null | { name: string; model: SystemModel; parts: Map<string, {
+    name: string; by: string[];
+    /** `inside`: its parts are done one by one. `partly`: some of them. `around`: only what holds it is done by something. `notyet`: planned in the design itself. */
+    how: 'done' | 'later' | 'inside' | 'partly' | 'around' | 'missing' | 'notyet' | 'outside';
+    lost: string[]; other: string[]; gets: string[]; sends: string[];
+  }> };
   /** The documents that it carries a copy of, each with its text. */
   carried: Map<string, { name: string; kind: 'system' | 'library'; text: string; line: number }>;
   shapes: Map<string, { name: string }>;

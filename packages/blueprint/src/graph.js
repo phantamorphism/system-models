@@ -39,7 +39,7 @@ export function toText(graph, { ids = false } = {}) {
 
   put(0, `system ${said(oneLine(graph.project.name)).replace(/ #/g, ' ') || 'Untitled'}`);
   if (graph.project.summary) put(0, `about ${oneLine(graph.project.summary)}`);
-  const travels = graph.nodes.filter(n => n.kind === 'document' && n.props?.text), uses = [...graph.uses || [], ...travels.filter(n => n.props.used).map(n => n.label)]; if (uses.length) put(0, `use ${uses.join(', ')}`);
+  const docs = graph.nodes.filter(n => n.kind === 'document'), travels = docs.filter(n => n.props?.text), design = docs.find(n => n.props?.design), uses = [...graph.uses || [], ...travels.filter(n => n.props.used).map(n => n.label)]; if (uses.length) put(0, `use ${uses.join(', ')}`); if (design) put(0, `does ${oneLine(design.label)}`, design.id);
   for (const sort of [['entity', 'message', 'event'], ['contract'], ['look'], ['icon']]) {
     const all = graph.nodes.filter(n => sort.includes(n.kind)); if (all.length) gap();
     for (const n of all) {
@@ -56,7 +56,7 @@ export function toText(graph, { ids = false } = {}) {
     const p = n.props || {}, say = (k, v) => put(deep + 1, `${k}: ${v}`, n.id);
     put(deep, `${p.outside && !deep ? 'outside ' : ''}${n.kind} ${name(n)}`, n.id);
     if (name(n) !== n.label) say('called', oneLine(n.label));
-    if (p.from) say('from', p.from); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id);
+    if (p.from) say('from', p.from); if (p.does) say('does', oneLine(p.does)); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id);
     if (p.delivers) say('delivers', p.delivers); if (p.keeps) say('keeps', p.keeps); if (p.retries !== undefined) say('retries', p.retries); if (p.works !== undefined) say('works', `${p.works} at a time`); if (p.lag !== undefined) say('lag', p.lag ? `${p.lag} s` : 'none');
     if (p.calledBy) say('called by', p.calledBy); if (p.writtenBy) say('written by', p.writtenBy); if (p.calls) say('calls', p.calls); for (const l of p.limits || []) say('limit', oneLine(l.limit));
     if (p.repeat) say('repeat', 'safe'); if (p.failsOneIn) say('fails', `1 in ${p.failsOneIn}`); if (p.deadLetters && by.has(p.deadLetters)) say('dead letters', ref(p.deadLetters)); if (p.copies !== undefined) say('copies', p.copies);
@@ -116,9 +116,11 @@ export function fromText(text, { documents = [], had = null } = {}) {
 
   const asked = new Set(root.kids.flatMap(x => list((said(x.text).match(/^use\s+(.+)$/) || [])[1])));
   for (const d of m.carried.values()) {
-    const n = carriedNode(d.text, asked.has(d.name)), old = (had?.nodes || []).find(o => o.kind === 'document' && o.label === d.name); def(old?.id ?? free(n.id), n.label, n.kind, n.props);
+    const n = carriedNode(d.text, asked.has(d.name)), old = (had?.nodes || []).find(o => o.kind === 'document' && o.label === d.name); def(old?.id ?? free(n.id), n.label, n.kind, { ...n.props, design: m.does?.name === d.name || undefined });
     for (const x of read(d.text).root.kids) { const r = said(x.text).match(/^shape\s+(\S+)$/), s = r && m.shapes.get(r[1]); if (s && s.origin === d.name) kinds[s.name] = partKind(s.tag || s.name, { carried: d.name, drawn: rest(x) }); } // its text says what they are, and a card on the board has to know too
   }
+
+  if (m.does && !m.carried.has(m.does.name)) { const old = (had?.nodes || []).find(o => o.kind === 'document' && o.label === m.does.name); def(old?.id ?? free(`document.${slug(m.does.name)}`), m.does.name, 'document', { sort: 'system', design: true }); } // one that is built in
 
   // Parts. One that had this name keeps its id, first of all where it stands in the same part.
   const ids = new Map(), hadParts = (had?.nodes || []).filter(isPart), mine = [...m.nodes.values()].filter(n => !n.doc), pool = new Map();
@@ -132,7 +134,7 @@ export function fromText(text, { documents = [], had = null } = {}) {
   const find = name => { const f = SV.find(m, name); if (f.error) return null; let x = m.nodes.get(f.id); while (x.doc) x = m.nodes.get(x.parent); return { id: ids.get(x.name), inner: f.id === x.name ? undefined : f.id.slice(x.name.length + 1) }; };
   for (const n of mine) {
     const q = n.nature || {}, id = ids.get(n.name), dead = q.dead && find(q.dead), props = {
-      from: n.from, outside: n.outside || undefined, is: n.is && !n.given ? [n.is, ...(n.also || [])].join(', ') : undefined, state: n.state.length ? n.state.join(', ') : undefined,
+      from: n.from, does: n.does?.map(q => q.name).join(', '), outside: n.outside || undefined, is: n.is && !n.given ? [n.is, ...(n.also || [])].join(', ') : undefined, state: n.state.length ? n.state.join(', ') : undefined,
       delivers: q.delivers, keeps: q.keeps === null ? 'nothing' : q.keeps, retries: q.retries, works: q.works, lag: q.lag, calledBy: q.calledBy?.join(', '), writtenBy: q.writtenBy?.join(', '), calls: q.calls?.join(', '), limits: q.limits?.map(limit => ({ limit })),
       repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, copies: q.copies, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: n.planned === true ? undefined : n.planned || undefined, methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
     for (const k in props) if (props[k] === undefined) delete props[k];

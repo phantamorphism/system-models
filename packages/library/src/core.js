@@ -6,6 +6,7 @@ import './icons.js';
 import './nature.js';
 import './shapes.js';
 import './imports.js';
+import './design.js';
 import './code.js';
 import './route.js';
 import './scene.js';

@@ -51,6 +51,14 @@ for (const [name, text] of systems) {
   if (sorted(whole(fromText(toText(graph, { ids: true }).text, { documents: all, had: graph }))) !== sorted(graph)) ok(false, 'and keep their ids');
 }
 
+// A design, and what carries it out.
+{
+  const D = id => documents.find(d => d.id === id).text, into = t => { const [a, ...b] = t.trimEnd().split('\n'); return `\nwith ${a}\n${b.map(l => l ? '  ' + l : '').join('\n')}\n`; }, text = D('lockers-on-cell') + into(D('locker-words')) + into(D('lockers')), few = documents.filter(d => d.kind === 'library' && d.id !== 'locker-words').map(d => d.text), r = fromText(text, { documents: few }), graph = whole(r);
+  ok(!compare(text, toText(graph).text, { documents: few }).changes.length && graph.nodes.find(n => n.label === 'Parcel lockers').props.design && graph.nodes.find(n => n.label === 'Records').props.does === 'Doors, Letters to send', 'a design and who does what in it come back', toText(graph).text.slice(0, 900));
+  const pack = systemPack(few), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), said = pack.queries.design.run({ graph: { ...r.graph, vocabulary: ['@system-models/base', ...r.uses.map(layerOf)] }, vocab: { kinds, origin: { kinds: {} } } }, []);
+  ok(/\nLetters to send: by Records, Send again\. Lost: keeps what nobody has taken for 1 day; .*\. Different: tries again 3 times\. Here it tries again 6 times\n/.test(said) && /\nUndelivered: nothing does it\n/.test(said), 'and the query says what was lost', said);
+}
+
 // A run of a flow goes through everything it sets off, along lines that are there.
 const pack = systemPack(all), run = id => {
   const r = fromText(documents.find(d => d.id === id).text, { documents: all }), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), graph = { ...r.graph, vocabulary: r.uses.map(layerOf) };
