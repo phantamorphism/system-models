@@ -24,6 +24,7 @@
 .tools #crumbs{right:210px}.tools.three #crumbs{right:350px}@container(max-width:652px){.tools.three #crumbs{top:50px;right:12px}}
 .tools.more #crumbs{right:540px}@container(max-width:900px){.tools.more #crumbs{top:50px;right:12px}}@container(max-width:480px){.tools.more #crumbs{top:86px}}
 #crumbs>*{pointer-events:auto}
+#crumbs .ui-chip{margin-inline-start:8px}#crumbs .ui-chip .ui-button{min-height:20px;width:20px;margin-inline-end:-6px;color:inherit}
 #crumbs i{color:var(--ui-soft);font-style:normal}
 #crumbs [aria-current=true]{color:var(--ui-text);font-size:var(--ui-size-title);font-weight:var(--ui-weight-strong)}
 #view.flat #crumbs{right:auto;padding-right:6px;border-radius:var(--ui-round-button);background:color-mix(in srgb,var(--ground) 88%,transparent)}
