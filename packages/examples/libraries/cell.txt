@@ -1,5 +1,5 @@
 library Cell
-about Cell runs apps made of Workers and Durable Objects on your own computer. What each part promises was read in its code or tried out, on 1 January 2027 at 13fa141.
+about Cell runs apps made of Workers and Durable Objects on your own computer. What each part promises was read in its code or tried out, on 1 January 2027 at version 0.1.8.
 
 # ---- An app, and what runs in it ----
 
@@ -7,9 +7,11 @@ shape cellapp
   tag: Cell app
   like: process
   about: a folder of Workers with an app.json, run as one workerd process of its own
-  limit: it stops when Cell stops, and starts again with it if it ran before
-  limit: one that crashes stays down until somebody starts it
-  limit: only its own windows can call it, or anything on this computer if app.json says so
+  limit: it stops when Cell stops, and starts again with it if it ran before. Cell can start at login
+  limit: one that crashes starts again after a second, and waits longer each time, up to five minutes
+  limit: only its own windows can call it, or anything on this computer if app.json says so. Folders that it names can be read without that
+  limit: it can't call another app unless it extends it. It can follow a topic that the other one shares
+  limit: backups are off until somebody says where. They leave out secrets, and what a program of its own keeps elsewhere
   box 78 64 6
   box 70 56 5
     left rect 5 1 60 3 slot
@@ -23,7 +25,6 @@ shape cellworker
   like: worker
   about: code run for each request. It can reach what app.json binds it to, and the internet unless that is turned off
   is: CellWorker
-  limit: nothing runs on a schedule. A worker's scheduled() is never called
   limit: network is public, all or none. It can't name the sites it needs
 
 shape cellobject
@@ -46,6 +47,7 @@ shape cellalarm
   retries: 6
   limit: there is only one, so everything that has a time of its own shares it
   limit: one that was due while the app was off goes off at the next start
+  limit: after the computer slept it can be late by as long as that was. A schedule isn't
   limit: Cell doesn't show when it goes off next, nor that it failed
 
 shape cellstorage
@@ -64,7 +66,91 @@ shape cellwindow
   is: CellWindows
   limit: in a browser a worker can't open more of them
 
+shape cellschedule
+  tag: Schedule
+  like: clock
+  about: calls one worker at set times, written as cron, in UTC
+  is: CellSchedule
+  delivers: at least once
+  retries: 6
+  calls: cellworker
+  limit: set to the minute, and a run has 15 minutes
+  limit: after the app was off or the computer slept, it runs once, for the last time that it missed, or waits for the next if set so
+  limit: runs of one schedule never overlap. What comes due meanwhile is skipped
+  limit: retries start after 2 seconds, wait longer each time and end before the next run
+  limit: Cell shows when it runs next, and whether the last run failed
+
 # ---- What a worker can be bound to ----
+
+shape cellqueue
+  tag: Queue
+  like: queue
+  about: messages on disk until one worker has dealt with them, with the calls of Cloudflare Queues
+  is: CellQueue
+  called by: cellworker, cellobject, celltopic, celljob, cellqueue
+  calls: cellworker
+  delivers: at least once
+  keeps: as long as it takes
+  retries: 3
+  limit: it belongs to its app, and one worker takes from it. Nobody can pull
+  limit: no promise about order
+  limit: batches of 10 unless set, 100 at most, and 10 of them out at once. A batch has 15 minutes
+  limit: 128 KB a message, a delay of a day at most, and 1 GB waiting in all
+  limit: out of retries, a message is deleted unless there is a dead letter queue
+  limit: one that no worker takes from keeps what it gets, until somebody sends it back or deletes it
+
+shape celltopic
+  tag: Topic
+  like: topic
+  about: a list of events on disk, each with a number. Any number of queues can follow it
+  is: CellTopic
+  called by: cellworker, cellobject
+  calls: cellqueue
+  delivers: exactly once
+  keeps: 7 days
+  limit: only its own app can follow it. For others there is the shared one
+  limit: what follows it is a queue, which then hands the events to its worker. So that worker can still get one twice
+  limit: each queue has its own place, and catches up after it was off
+  limit: a new queue starts with what comes next, unless it is set to start with the oldest one kept
+  limit: reading removes nothing. Time does, after 7 days unless set
+  limit: no delays. An event goes out at once
+
+shape cellsharedtopic
+  tag: Shared topic
+  like: celltopic
+  about: a topic that queues of other apps can follow too, by the id of this app
+  limit: queues of any app can follow it, and only its own app puts events in
+  limit: what is sent while either app is off comes later
+  limit: whoever installs an app that follows it is shown that first
+
+shape celljob
+  tag: Job
+  like: process
+  about: a program of your own that runs once for each call, in a folder of its own, for what is too long or too heavy for a worker
+  is: CellJob
+  called by: cellworker, cellobject
+  calls: cellqueue
+  works: 1 at a time
+  limit: it ends after an hour, or when it uses more memory than set
+  limit: a queue can hear of each run that is over, also after the app was off
+  limit: one that was cut off, because the app stopped, says so and isn't started again by itself
+  limit: a run and its files are kept for 7 days unless set
+  limit: nothing holds the program back from what you can reach yourself
+  box 74 56 6
+  box 56 40 32
+    left rect 6 5 30 22 slot
+    left path M15 9L27 16L15 23Z ink
+  box 20 14 4 at 0 0 38
+
+shape cellassets
+  tag: Assets
+  like: files
+  about: a folder of files that a worker serves, such as pages with their scripts, pictures and fonts
+  is: CellAssets
+  called by: cellwindow, cellworker, cellobject
+  limit: it only reads. A changed file is there the next time it is asked for
+  limit: it lies in the app's own folder, and links in it can't lead out of it
+  limit: what isn't a file goes to the worker
 
 shape cellbucket
   tag: Bucket
@@ -90,9 +176,9 @@ shape cellsecret
 shape cellservice
   tag: Service
   like: process
-  about: a program of your own beside the workers, in any language. It answers HTTP on a socket
+  about: a program of your own that runs beside the workers, in any language. It answers HTTP on a socket
   called by: cellworker, cellobject
-  limit: it starts and stops with the app. It can't be started for one job
+  limit: it starts and stops with the app. A job starts for one call
   limit: it is given its socket and nothing else: no folder for its data, no port, no limits
   limit: one that stops isn't started again
   limit: it can't call the workers
@@ -109,7 +195,8 @@ shape cellpoint
   about: a place in an app where extensions of it can add something. The app calls each one
   is: CellPoint
   limit: only the ones that run can be called, one by one
-  limit: nothing is kept for one that is off, or tried again
+  limit: nothing is kept for one that is off, or tried again. A shared topic does that
+  limit: a call waits until it is answered, or as long as the app says
   box 76 54 10
   cylinder 11 5 at -20 0 10
   cylinder 11 5 at 20 0 10
@@ -122,6 +209,7 @@ shape cellextension
   about: an app that adds something to another one, in a process and with data of its own
   limit: it extends one app, and can call only what that app offers it
   limit: calls between the two are fetch. WebSockets and RPC don't cross
+  limit: one that comes with the app is still an extension, which can be left out, stopped or removed
   box 66 50 30
     left rect 6 6 54 18 slot
   box 52 36 5
@@ -142,6 +230,8 @@ shape cellshared
 
 contract CellWorker
   fetch: Request -> Response
+  queue: a batch of messages
+  scheduled: the schedule that woke it
   waitUntil: work that outlives the answer
 contract CellObject
   getByName: name -> stub
@@ -153,6 +243,31 @@ contract CellAlarm
   setAlarm: time
   getAlarm: -> time?
   deleteAlarm: nothing is set any more
+contract CellSchedule
+  scheduled: cron, the time it was due
+  noRetry: a run that fails isn't tried again
+contract CellQueue
+  send: body, delaySeconds?
+  sendBatch: up to 100 bodies
+  metrics: -> how many wait, and since when
+  ack: message
+  retry: message, delaySeconds?
+contract CellTopic
+  send: body
+  sendBatch: up to 100 bodies
+  metrics: -> how many are kept, and since when
+contract CellJob
+  create: id?, params?, args?, files? -> run
+  get: id -> run
+  status: -> how it goes, what it printed, why it failed
+  wait: -> the same, once it is over
+  files: -> what is in its folder
+  file: name -> Response?
+  restart: once more, in the folder as it is
+  terminate: now
+  delete: the run and its files
+contract CellAssets
+  fetch: Request -> Response
 contract CellStorage
   exec: SQL -> rows
   put: key, value
