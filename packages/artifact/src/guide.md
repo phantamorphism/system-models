@@ -30,6 +30,8 @@ A model can't look into another artifact. It can carry a copy of one:
 
 When the library changes, do step 2 again. The reply says what is different. Change shared types in the library and not in a copy, or the next copy undoes it.
 
+The same goes for a design and a model that carries it out: bring the design into that model, write `does <its name>` at the left edge and `does: <its parts>` under the parts that do them. The reply then says what nothing does, and what was lost.
+
 Everybody who can read a model can read all that it carries. So bring in a document only when they may see it, and ask the person when you aren't sure.
 
 ## What the reply tells you

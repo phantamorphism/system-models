@@ -105,6 +105,21 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - It is a copy. It doesn't follow the other document by itself, and it goes before one of the same name that is at hand. Where both are there, Worth a look says when they differ.
   - It belongs to this document, so whoever can read this one can read all of it.
   - What it holds is still its own: it needs `use` or `from:` like any other document, and the same names inside it don't meet the ones out here.
+- One system can carry out another, such as a design put on a platform. Each stays a document of its own:
+
+      system Parcel lockers on Cell
+      use Cell
+      does Parcel lockers                # the design. Found like any other document, and its types aren't brought in
+
+      cellobject Wall
+        cellstorage Records
+          does: Doors, Letters to send   # these parts of the design. Several parts can do one
+        cellalarm Send again
+          does: Letters to send
+
+  - A part with the same name as one in the design counts as doing it, unless a `does:` line says who does.
+  - **How it does Parcel lockers**, in the panel, lists the parts of the design. Each leads to a view of its own: what the design asked for, what does it here, and what was lost: a promise that nobody who does it makes, or a type that none of them gets or sends. What is inside those who do it counts too, and what passes between two parts that one part does here isn't lost.
+  - Worth a look names the parts that nothing does, and those that lose something. What is planned here shows as not built yet.
 - Libraries that come with it: Cloudflare, AWS, Google Cloud, Kubernetes and Databases, each with a library of icons beside it (sources and terms in ICONS.md), and Cell, which draws its parts without icons. `use AWS`, then `sqs Order queue`. No two of them use the same word, so one system can use them all. Open a library on the page to see its words.
 - Code goes inside whatever runs it (a process, a worker, a pod), and holds only more code. Describe what others depend on, not every function:
 
@@ -175,5 +190,5 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand.
 
-Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
+Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
 Tests: `npm ci`, then `npm test`. In `packages/library/test`, `parse.cjs` reads without a browser, `types.cjs` checks the types and `mount.cjs` mounts models in a simulated page. In `packages/examples/test`, `docs.cjs` checks documents that refer to each other, `code.cjs` code and the platform libraries, `modules.cjs` the built modules. In `packages/viewer/test`, `walk.cjs` presses everything in the viewer, `shapes.cjs` defines new shapes, `pages.cjs` moves between documents, `icons.cjs` reads SVG and adds icons. `tools/test/read-code.cjs` checks the TypeScript reader. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

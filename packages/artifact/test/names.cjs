@@ -3,7 +3,7 @@ const { SV } = require('../../library/src/core.js'), { documents } = require('..
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : JSON.stringify(x, null, 1)); process.exit(1); } console.log('ok', s); };
 const TAIL = 'Zqx', apply = (items, r) => items.map(x => '\n'.repeat(+(x.gap || 0)) + x.at + (r.texts.get(x) ?? x.text)).join('\n') + '\n';
 /** What a text says, without the lines it says it on. */
-const says = (text, docs) => { const m = SV.parse(text, { docs }); return JSON.stringify([m.name, m.errors.map(e => e.msg), [...m.nodes.values()].map(({ line, shape, nature, ...x }) => [x, nature]), [...m.types.values()].map(({ line, drawn, ...x }) => x), m.links, m.flows, m.ties.map(({ line, ...t }) => t), [...m.contracts], [...m.shapes.values()].map(s => [s.name, s.like, s.in, s.is, s.nature, s.parts.map(p => p.icon)]), [...m.looks.keys()], [...m.icons.keys()], m.notices], (k, v) => k === 'line' || k === 'fromLine' ? undefined : v instanceof Set ? [...v] : v); };
+const says = (text, docs) => { const m = SV.parse(text, { docs }); return JSON.stringify([m.name, m.errors.map(e => e.msg), [...m.nodes.values()].map(({ line, shape, nature, ...x }) => [x, nature]), [...m.types.values()].map(({ line, drawn, ...x }) => x), m.links, m.flows, m.ties.map(({ line, ...t }) => t), [...m.contracts], [...m.shapes.values()].map(s => [s.name, s.like, s.in, s.is, s.nature, s.parts.map(p => p.icon)]), [...m.looks.keys()], [...m.icons.keys()], m.notices.filter(n => !n.design)], (k, v) => k === 'line' || k === 'fromLine' ? undefined : v instanceof Set ? [...v] : v); };
 
 const count = {}; let slow = 0;
 for (const d of documents) {
@@ -47,5 +47,9 @@ ok(on(TEXT, 'Desk', 'Order').why === 'taken' && on(TEXT, 'Nobody', 'X').why === 
   const lines = (...a) => { const r = on(text, ...a); return r.why ?? [r.text.split('\n').flatMap((l, i) => l === text.split('\n')[i] ? [] : i + 1).join(), r.copy].join(' ').trim() + (SV.parse(r.text).errors.length > 3 ? ' and it no longer reads' : ''); };
   const all = { 'Order Sale': '3,6,10,19,26 Shared', 'Thing It': '18', 'In Inlet': '21,25,26', 'Out Outlet': '14,16,25 Design', 'Back Rear': '13,26 Design', 'Go Run': '24', 'Shared Common': '2,8,17', 'Design Plan': '7,23', 'Place Order': 'taken' };
   for (const [k, v] of Object.entries(all)) ok(lines(...k.split(' ')) === v, `${k.replace(' ', ' becomes ')} where it means the same thing, and nowhere else`, lines(...k.split(' ')));
+}
+{ // a design that travels with what carries it out
+  const text = 'system Real\ndoes Plan\nserver Jobs\n  does: Jobs, In/Door\nserver Other\nwith system Plan\n  server In\n    process Door\n  queue Jobs\n', lines = (...a) => { const r = on(text, ...a); return r.why ?? r.text.split('\n').flatMap((l, i) => l === text.split('\n')[i] ? [] : `${i + 1} ${l.trim()}`).join('|'); };
+  ok(lines('Jobs', 'Work') === '3 server Work' && lines('Door', 'Gate') === '4 does: Jobs, In/Gate|8 process Gate' && lines('In', 'Entry') === '4 does: Jobs, Entry/Door|7 server Entry' && lines('Plan', 'Idea') === '2 does Idea|6 with system Idea', 'what a part does is named in the design', ['Jobs', 'Door', 'In', 'Plan'].map(n => lines(n, 'Zz')));
 }
 console.log('all good');

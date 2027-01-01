@@ -1,0 +1,20 @@
+library Locker words
+about What a wall of parcel lockers is about. The design and the version on Cell both use these types.
+
+entity Parcel as box               # one parcel, from the moment it is handed in
+  id: id
+  size: small | medium | large
+  locker: Locker?
+  for: text
+entity Locker as key               # one door in the wall
+  id: id
+  size: small | medium | large
+
+message DropOff                    # a courier wants to put something in
+  parcel: Parcel
+message Tell                       # somebody has to hear that it is there
+  parcel: Parcel
+message OpenDoor                   # with the code from the letter
+  locker: Locker
+event Collected                    # it has been taken out
+  parcel: Parcel
