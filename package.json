@@ -1,6 +1,6 @@
 {
   "name": "system-models-repo",
-  "version": "0.2.5",
+  "version": "0.2.9",
   "private": true,
   "license": "MIT",
   "description": "Draws systems as small 3D models with typed messages moving between them, from plain text.",
