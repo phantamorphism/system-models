@@ -7,6 +7,8 @@ export interface Place {
   at?: string | null;
   /** Following this flow. */
   flow?: string | null;
+  /** With `flow`: only this step of it, counted from 1. It runs again and again until the reader goes on. */
+  line?: number | null;
   /** With this part picked, on the level where it stands. */
   node?: string | null;
   /** With this type picked. */
@@ -25,6 +27,8 @@ export type LineKind = 'message' | 'stream' | 'read' | 'uses' | 'keeps';
 export interface MountState {
   at: string | null;
   flow: string | null;
+  /** The step of the flow that is shown by itself, counted from 1. */
+  line: number | null;
   node: string | null;
   type: string | null;
   /** Whether the data model is open. */

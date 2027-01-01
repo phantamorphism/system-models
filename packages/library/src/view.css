@@ -30,6 +30,8 @@
 #view.flat #crumbs{right:auto;padding-right:6px;border-radius:var(--ui-round-button);background:color-mix(in srgb,var(--ground) 88%,transparent)}
 #key{position:absolute;left:20px;bottom:calc(18px + var(--foot,0px));display:var(--key,flex);flex-wrap:wrap;gap:4px 16px;max-width:60%;pointer-events:none;color:var(--ui-soft);font:var(--ui-size-small)/var(--ui-leading) var(--ui-font)}
 #key .off{text-decoration:line-through;opacity:.6}#key span{display:flex;align-items:center;gap:8px}#key svg{width:34px;height:10px;overflow:visible}
+.float [aria-expanded=true]{background:var(--ui-picked)}
+#walk{position:absolute;left:50%;bottom:calc(56px + var(--foot,0px));z-index:1;transform:translateX(-50%);font:var(--ui-size-text)/var(--ui-leading) var(--ui-font);white-space:nowrap}#walk span{padding:0 6px;font-variant-numeric:tabular-nums}
 /* Which lines are drawn, above its button */
 #choice{position:absolute;right:12px;bottom:calc(56px + var(--foot,0px));z-index:2;max-width:calc(100% - 24px);padding:8px 14px;border-radius:var(--ui-round-card);background:var(--ui-field);color:var(--ui-text);box-shadow:var(--ui-shadow);font:var(--ui-size-text)/var(--ui-leading) var(--ui-font)}
 #choice .ui-check{align-items:center;min-height:var(--ui-size-control)}#choice .ui-check>input{margin:0}#choice svg{flex:none;width:34px;height:10px;overflow:visible}#choice .ui-check small{margin-inline-start:auto;padding-inline-start:18px}
@@ -52,6 +54,7 @@ aside u{cursor:pointer;text-decoration-color:var(--ui-mark);text-underline-offse
 .big{display:block;width:88px;height:62px;margin:0 0 6px -6px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:calc(100% + 16px);margin:0 -8px;padding:6px 8px;color:var(--ui-text)}
 div.row{cursor:default}div.row:not(.live):hover{background:none}
+.row b button{text-align:start}.row[aria-current=true]{background:var(--ui-picked)}.core>b{font-weight:var(--ui-weight-strong)}.core p .ty{margin:0 1px}
 .row b{font-weight:var(--ui-weight-control);overflow-wrap:anywhere}.row small{grid-column:1;overflow-wrap:anywhere}
 .row.live{background:var(--ui-picked)}.row.live small{color:var(--ui-soft)}
 .row.warn{margin-bottom:6px;padding:8px 12px;border-radius:var(--ui-round-card);background:color-mix(in srgb,var(--tone) 11%,var(--ui-page))}.row.warn small{color:var(--ui-soft)}button.row.warn:hover{background:color-mix(in srgb,var(--tone) 18%,var(--ui-page))}
