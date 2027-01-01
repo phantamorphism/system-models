@@ -8,7 +8,7 @@ import frame_ from './view.css';
 const esc = SV.esc, NS = 'http://www.w3.org/2000/svg';
 const STYLE = `<style>:host{all:initial}\n${drawing}${frame_}</style>`;
 const line = (k, w, more = '', c = 'var(--h0)') => `<path d="M${k === 'read' ? 2 : 0} 5H34" stroke="${c}" stroke-width="${w}"${more}/>`;
-const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ['planned', line('planned', 6, ' stroke-opacity=".3"', 'var(--ink)'), 'not built yet'], ...[['one', 'one'], ['maybe', 'none or one'], ['many', 'any number']].map(([k, t]) => [k, `<g class="rel p-1" transform="translate(0 5)"><path d="M0 0H32"/><path d="M33-8V8"/><g transform="translate(33 0)">${SV.dataMark(k, -1)}</g></g>`, t])];
+const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ['does', line('does', 3.4, ' stroke-linecap="round" stroke-dasharray=".1 7"', 'var(--ink)'), 'is done by'], ['planned', line('planned', 6, ' stroke-opacity=".3"', 'var(--ink)'), 'not built yet'], ...[['one', 'one'], ['maybe', 'none or one'], ['many', 'any number']].map(([k, t]) => [k, `<g class="rel p-1" transform="translate(0 5)"><path d="M0 0H32"/><path d="M33-8V8"/><g transform="translate(33 0)">${SV.dataMark(k, -1)}</g></g>`, t])];
 const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
   <svg id="stage" role="application" aria-label="The system, drawn"></svg>
   <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
@@ -40,20 +40,21 @@ const differs = () => before() !== given.text || [...plain.deps.keys()].some(dri
 const L = n => SV.label(model, n);
 
 let model, plain, sim, scene, layer, labels, gone = false;
-let view = { at: null, flow: null, data: false }, left = {}, pick = {}, compare = !!options.comparing, built = !!options.onlyBuilt, playing = options.playing === undefined ? !still : !!options.playing;
+let view = { at: null, flow: null, data: false, does: null }, left = {}, pick = {}, compare = !!options.comparing, built = !!options.onlyBuilt, playing = options.playing === undefined ? !still : !!options.playing;
 let cam = { x: 0, y: 0, k: 1 }, moved = false, fitK = 1, dirty = true, move = null, els = new Map(), tokens = new Map(), fx = [], words = [], heldKey = {};
 const stage = $('stage');
 stage.innerHTML = SV.DEFS + '<g id="layers"></g><g id="labels" class="labels"></g>';
 const layers = stage.querySelector('#layers'); labels = stage.querySelector('#labels');
 const node = n => model.nodes.get(n), type = t => model.types.get(t), hue = t => `var(${type(t).hue < 0 ? '--mute' : '--h' + type(t).hue})`;
 
-const spotOf = () => [view.at, view.flow, view.data].join('|');
+const spotOf = () => [view.at, view.flow, view.data, view.does].join('|'), asked = p => !!p && !!model.design && model.design.parts.has(p);
 function rebuild(stay) { // a reader who stays, and has moved the drawing themselves, keeps their view of it
   const held = stay && moved && { ...cam }, where = spotOf();
   plain = SV.parse(given.text, { docs: book('text') }); model = compare ? SV.diff(before(), given.text, book('before'), book('text')) : plain;
   if (view.at && !node(view.at)?.children.length || view.data && !SV.entities(plain).length) view = { at: null, flow: null, data: false };
   if (!model.roots.length && SV.entities(model).length) view = { at: null, flow: null, data: true }; // all there is to see so far
   if (view.flow && !model.flows.some(f => f.name === view.flow)) view.flow = null;
+  if (view.does && !asked(view.does)) view.does = null;
   if (pick.node && !node(pick.node) || pick.type && !type(pick.type)) pick = {};
   sim = new SV.Sim(model, { built }); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
   draw(); if (held && where === spotOf()) { cam = held; moved = true; }
@@ -61,7 +62,7 @@ function rebuild(stay) { // a reader who stays, and has moved the drawing themse
 }
 function draw(go) {
   const old = layer, oldCam = { ...cam };
-  scene = view.data ? SV.dataScene(model, compare) : SV.scene(model, view, compare); if (compare) SV.countChanges(scene);
+  scene = view.data ? SV.dataScene(model, compare) : view.does ? SV.designScene(model, view.does) : SV.scene(model, view, compare); if (compare && !view.does) SV.countChanges(scene);
   layer = doc.createElementNS(NS, 'g'); layers.append(layer);
   layer.innerHTML = view.data ? SV.drawData(scene) : `<g>${SV.drawGround(scene)}</g><g>${[...scene.items.values()].sort((a, b) => a.d - b.d).map(i => SV.drawItem(scene, i, heldBy(i))).join('')}</g>`;
   els = new Map([...layer.lastChild.children].filter(e => e.dataset.node).map(e => [e.dataset.node, e])); tokens = new Map(); fx = []; words = []; heldKey = {};
@@ -82,21 +83,21 @@ function fit() {
 }
 const settle = () => { move = null; [...layers.children].forEach(l => l !== layer && l.remove()); layer.removeAttribute('opacity'); }; // stops a move between levels where it was going
 // Moving between levels. dir 1 goes in, -1 comes out.
-function go(next, dir, at, keepPick) { view = { at: null, flow: null, data: false, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
+function go(next, dir, at, keepPick) { view = { at: null, flow: null, data: false, does: null, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
 const spot = name => { const i = scene.items.get(name), r = scene.slabs.find(s => s.name === name); const p = i ? SV.P(i.cx, i.cy, i.z + 30) : r ? SV.P(r.x + r.w / 2, r.y + r.h / 2, r.z) : null; return p && [p[0] * cam.k + cam.x, p[1] * cam.k + cam.y]; };
 const enter = name => go({ at: name }, 1, spot(name));
-const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.data) leave(); else if (view.flow) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
+const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
 const leave = () => go(left.at && node(left.at)?.children.length ? { at: left.at } : left.flow && model.flows.some(f => f.name === left.flow) ? { flow: left.flow } : {}, -1); // back to where they came from
 const data = () => { if (view.data) leave(); else { left = view; go({ data: true }, 1); } };
 function show(name) { // the level where this thing can be seen
   const n = node(name), was = SV.up(model, view.at || '').length, p = n.parent;
-  if (!scene.items.has(name) || view.flow && !model.flows.find(f => f.name === view.flow).steps.some(s => s.links.some(l => l.from === name || l.to === name))) go({ at: p }, SV.up(model, p || '').length >= was ? 1 : -1, null);
+  if (!scene.items.has(name) || view.does || view.flow && !model.flows.find(f => f.name === view.flow).steps.some(s => s.links.some(l => l.from === name || l.to === name))) go({ at: p }, SV.up(model, p || '').length >= was ? 1 : -1, null);
   pick = { node: name }; focus(); chrome();
 }
 function showLink(l) {
   if (SV.within(model, l) && l.flows && l.flows.length && l.status !== 'removed') { go({ flow: l.flows[0] }, 1, null, true); focus(); chrome(); return; }
   const a = SV.up(model, l.from), b = SV.up(model, l.to), both = a.find(x => b.includes(x)) || null;
-  if (view.at !== both || view.flow || view.data) go({ at: both }, 1, null, true); focus(); chrome();
+  if (view.at !== both || view.flow || view.data || view.does) go({ at: both }, 1, null, true); focus(); chrome();
 }
 function focus() {
   if (view.data) { // the card that is picked, with its lines and whatever they lead to. What isn't an entity has no card
@@ -202,7 +203,7 @@ function crossing(name) { // every message over this thing's edge, with whoever 
   return [ins, outs];
 }
 const ports = (arr, word) => arr.map(o => `<div class="port">${ty(o.t)}<span>${o.lone ? (word === 'to' ? 'handed back' : o.who[0]) + '</span></div>' : (o.s === 'removed' ? 'no longer ' : o.s === 'added' ? 'new, ' : '') + `${word} ${esc(o.who.map(L).join(', '))}</span></div>`}`).join('');
-const looks = at => { const x = model.notices.filter(q => !at || q.at === at || q.at && SV.up(model, q.at).includes(at)); return x.length ? '<h3>Worth a look</h3>' + x.map(q => note(q)).join('') : ''; };
+const looks = at => { const x = model.notices.filter(q => q.design ? false : !at || q.at === at || q.at && SV.up(model, q.at).includes(at)); return x.length ? '<h3>Worth a look</h3>' + x.map(q => note(q)).join('') : ''; };
 const note = q => !q.at ? `<div class="row warn"><b>${esc(q.msg)}</b></div>` : `<button class="row warn" data-show="${esc(q.tie ? q.tie.from : q.at)}"><b>${esc(q.msg)}</b><small>in ${esc(L(q.at))}</small></button>`; // one about the whole document leads nowhere
 const joined = (h, arr) => arr.length ? `<h3>${h}</h3>` + arr.map(([n, s]) => `<button class="row" data-show="${esc(n)}"><b>${esc(L(n))}</b>${s ? `<span class="mk ${s}" title="${s}"></span>` : ''}<small>${esc(phrase(node(n).kind))}${node(n).parent ? ', in ' + esc(L(node(n).parent)) : ''}</small></button>`).join('') : '';
 const runs = n => { // code shows what depends on what, so this is the way to see what runs through it
@@ -230,10 +231,26 @@ function nodePanel(n) {
     + (!code && !SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (x => x)(looks(n.name)) : '')
     + ops(n) + runs(n)
     + (n.exposes ? `<h3>Exposes</h3><p>${esc(n.exposes.join(', '))}. Everything else in it is its own business.</p>` : '')
+    + doing(n)
     + joined('Uses', ends('uses', 'from', 'to')) + joined('Used by', ends('uses', 'to', 'from')) + joined('Kept by', ends('keeps', 'to', 'from'))
     + (n.is && (!c || c.inCode) ? `<h3>${model.contracts.get(n.is)?.inCode ? 'Keeps the interface' : 'Contract'}: ${esc(n.is)}</h3>` + (c ? c.rules.map(r => `<div class="port">${esc(r.name)} <span class="types">${r.types.map(t => type(bare(t)) ? ty(bare(t)) : esc(t)).join('')}</span></div>`).join('') : '') + (kin.length && !n.given ? `<p>Could be swapped for ${kin.map(k => `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>`).join(', ')}.</p>` : '') : '')
     + (n.is && c && !c.inCode && kin.length && !n.given ? `<p>Could be swapped for ${kin.map(k => `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>`).join(', ')}.</p>` : '')
     + (kids.length ? `<h3>Inside</h3>${kids.map(k => `<button class="row" data-${k.children.length ? 'enter' : 'show'}="${esc(k.name)}"><b>${esc(L(k.name))}</b><small>${esc(phrase(k.kind))}</small></button>`).join('')}` : '');
+}
+const count = (n, what) => `${n} thing${n === 1 ? '' : 's'} ${what}`, lostOf = x => x.lost.length ? count(x.lost.length, 'lost') : x.other.length ? count(x.other.length, 'other than asked') : '';
+const askedRow = (x, s) => `<button class="row" data-does="${esc(x.name)}"><b>${esc(SV.label(model.design.model, x.name))}</b>${x.lost.length || x.how === 'missing' ? '<span class="mk removed" title="lost"></span>' : ''}<small>${esc(s)}</small></button>`;
+const doing = n => { const all = model.design ? [...model.design.parts.values()].filter(x => x.how !== 'outside' && x.by.includes(n.name)) : []; return all.length ? `<h3>Does, in ${esc(model.design.name)}</h3>` + all.map(x => askedRow(x, lostOf(x) || 'all it asked for')).join('') : ''; };
+const SAY = { missing: 'nothing here does it', later: 'not built yet', notyet: 'not built yet, in the design either' };
+const designRow = x => askedRow(x, [SAY[x.how] && !x.by.length ? SAY[x.how] : x.by.length ? `by ${x.by.map(L).join(', ')}${x.how === 'later' ? ', not built yet' : ''}` : `nothing by name, ${x.around ? `somewhere in what does ${SV.label(model.design.model, x.around)}` : 'by its parts'}`, lostOf(x)].filter(Boolean).join('. '));
+const designs = () => model.design ? `<h3>How it does ${esc(model.design.name)}</h3>` + SV.designList(model).map(designRow).join('') : '';
+function designPanel(x) { // one part of the design: what it asked for, what does it here, what was lost
+  const d = model.design.model, n = d.nodes.get(x.name), D = k => SV.label(d, k), want = [...SV.natureWords(d, n), ...(x.gets.length ? [['Gets', x.gets.join(', ')]] : []), ...(x.sends.length ? [['Sends', x.sends.join(', ')]] : []), ...(n.state.length ? [['Holds', n.state.join(', ')]] : [])], plainly = k => d.shapes.has(k) ? d.shapes.get(k).about || a(k) : SV.kindOf(k) === 'block' && k !== 'block' ? a(k) : SV.forms[SV.kindOf(k)][0];
+  const things = (h, list, none) => `<h3>${h}</h3>` + (list.length ? `<ul class="plain">${list.map(s => `<li>${esc(cap(s))}</li>`).join('')}</ul>` : none ? `<p>${none}</p>` : '');
+  return `<h2>${esc(D(x.name))}</h2><p>${esc(cap(plainly(n.kind)))}${n.parent ? `, in ${esc(D(n.parent))}` : ''}, as ${esc(model.design.name)} asks for it.${n.note ? ' ' + esc(n.note.replace(/[.]$/, '')) + '.' : ''}</p>`
+    + `<h3>What it asked for</h3>${want.length ? `<dl>${want.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p>Nothing in particular.</p>'}`
+    + `<h3>What does it here</h3>${x.by.length ? x.by.map(k => `<button class="row" data-show="${esc(k)}"><b>${esc(L(k))}</b><small>${esc(phrase(node(k).kind))}${node(k).parent ? ', in ' + esc(L(node(k).parent)) : ''}${SV.planned(model, k) ? ', not built yet' : ''}</small></button>`).join('') + (x.alike ? '<p>Taken to be the same, because it has the same name.</p>' : '') : `<p>${x.around ? `Nothing by name. ${esc(x.around === x.name ? '' : D(x.around))}, which holds it, is done by ${esc(model.design.parts.get(x.around).by.map(L).join(', '))}.` : x.how === 'inside' || x.how === 'partly' ? 'Nothing by itself. Its parts are done one by one.' : 'Nothing yet.'}</p>`}`
+    + (x.by.length ? things('What was lost', x.lost, 'Nothing that the two documents say.') + (x.other.length ? things('What is different', x.other) : '') : '')
+    + (n.children.length ? `<h3>Inside it, in the design</h3>` + n.children.map(k => designRow(model.design.parts.get(k))).join('') : '');
 }
 const until = x => x.planned === true ? '' : `: ${esc(x.planned)}`, later = n => { const p = SV.planned(model, n.name), x = p && node(p); return !p ? '' : ` <b>Not built yet${p === n.name ? '' : `, like ${esc(L(p))} around it`}${until(x)}.</b>`; };
 function typePanel(t) {
@@ -272,17 +289,17 @@ function libraryPanel() {
   return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>` + usedBy() + `<h3>Types</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('') || '<p>None yet.</p>'}</div>`
     + (c.length ? '<h3>Contracts</h3>' + c.map(x => `<div class="row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
 }
-const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : 'a system that stands inside it')).join('') : '';
+const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : model.does && model.does.name === n ? 'the design that it carries out' : 'a system that stands inside it')).join('') : '';
 function systemPanel() {
-  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join('')
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${designs()}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join('')
     + `<h3>What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
     + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
 function chrome() {
-  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.data ? dataPanel() : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
+  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.data ? dataPanel() : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.does ? designPanel(model.design.parts.get(view.does)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
   if (p) p.scrollTop = 0;
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
-  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button aria-current="true">Data model</button>' : '');
+  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && !view.does && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button aria-current="true">Data model</button>' : view.does ? `<i>/</i><button aria-current="true">${esc(SV.label(model.design.model, view.does))}, in ${esc(model.design.name)}</button>` : '');
   if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('built').hidden = !SV.anyPlanned(model) || view.data; $('built').setAttribute('aria-pressed', built); $('view').classList.toggle('three', !$('built').hidden); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').hidden = view.data; }
   $('view').classList.toggle('flat', view.data); $('data').hidden = !SV.entities(plain).some(t => t.fields.length); $('data').setAttribute('aria-pressed', view.data);
   const kinds = new Set(view.data ? scene.lines.flatMap(l => [l.near, l.far]) : scene.roads.flatMap(r => r.lanes.map(l => l.kind))); if (layer.querySelector('.planned')) kinds.add('planned'); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
@@ -297,12 +314,13 @@ function live() {
 
 // ---- what the host sees ----
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
-const state = () => ({ at: view.at, flow: view.flow, data: view.data, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: built, differs: differs(), problems: problems(), notices: notices() });
-function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d = false }) { // names that aren't there lead to the top
+const state = () => ({ at: view.at, flow: view.flow, data: view.data, does: view.does, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: built, differs: differs(), problems: problems(), notices: notices() });
+function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d = false, does = null }) { // names that aren't there lead to the top
   if (d && SV.entities(model).length) { if (!view.data) { left = view; go({ data: true }, 1); } pick = t && type(t) ? { type: t } : {}; focus(); chrome(); return; }
+  if (asked(does)) { if (view.does !== does) go({ does }, 1); pick = {}; focus(); chrome(); return; }
   const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
   if (!at || !node(at)?.children.length) at = null; if (!flow || !model.flows.some(f => f.name === flow)) flow = null; if (flow) at = null;
-  if (at !== view.at || flow !== view.flow || view.data) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
+  if (at !== view.at || flow !== view.flow || view.data || view.does) go({ at, flow }, flow || SV.up(model, at || '').length > SV.up(model, view.at || '').length ? 1 : -1);
   pick = within ? { node: n } : t && type(t) ? { type: t } : {}; focus(); chrome();
 }
 function update(next = {}) { // text, before, documents, theme, comparing, playing, place and the listeners. The rest is settled when it is mounted
@@ -348,9 +366,10 @@ roots.forEach(r => r.addEventListener('click', e => {
   else if (d.enter) enter(d.enter);
   else if (d.show) { if (node(d.show).holds && node(d.show).kind !== 'sample') { pick = { type: node(d.show).holds }; focus(); chrome(); } else show(d.show); }
   else if (d.flow) go({ flow: d.flow }, 1);
+  else if (d.does) go({ does: d.does }, 1);
   else if (d.link) showLink(model.links[+d.link]);
   else if (d.change) { const c = model.changes[+d.change]; if (c.flow) { if (model.flows.some(f => f.name === c.flow)) go({ flow: c.flow }, 1); } else if (c.def) { if (c.at) show(c.at); } else if (c.node) show(c.node); else if (c.type) { pick = { type: c.type }; focus(); chrome(); } else if (c.tie) show(c.link.from); else { pick = { type: c.link.type }; showLink(c.link); } }
-  else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.flow && !view.data) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
+  else if (d.crumb !== undefined) { if (d.crumb === (view.at || '') && !view.does && !view.flow && !view.data) { pick = {}; focus(); chrome(); } else go({ at: d.crumb || null }, -1); }
 }));
 $('data').onclick = data;
 const compareNow = () => update({ comparing: !compare, place: { data: view.data } }), playNow = () => update({ playing: !playing });
@@ -378,6 +397,7 @@ stage.addEventListener('pointerup', lift); stage.addEventListener('pointercancel
 function tap(t) {
   const y = t.closest('[data-type]'), n = t.closest('[data-node]'), s = t.closest('[data-slab]'), l = t.closest('[data-lane]');
   if (y) pick = { type: y.dataset.type };
+  else if (view.does) { const x = n && n.dataset.node, r = s && s.dataset.slab; if (node(x)) return show(x); if (node(r)) return enter(r); pick = {}; } // the design's own part leads nowhere, it is what this level is about
   else if (n && node(n.dataset.node).holds && node(n.dataset.node).kind !== 'sample') pick = { type: node(n.dataset.node).holds };
   else if (n) { const x = node(n.dataset.node); if (x.children.length) return enter(x.name); if (pick.node === x.name) pick = {}; else if (scene.items.get(x.name)?.ext) return show2(x.name); else pick = { node: x.name }; }
   else if (l) { const [r, i] = l.dataset.lane.split('.'), lane = scene.roads[r].lanes[i]; pick = lane.types.length ? { type: lane.types[0] } : { node: lane.fwd ? scene.roads[r].a : scene.roads[r].b }; }

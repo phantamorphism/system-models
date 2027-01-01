@@ -111,7 +111,7 @@ export const typeWith = ({ command, defineType, EditError, escape, only }, { scr
           if (next === was) return [`The copy of ${name} in here is already the same.`];
           const said_ = become(edit, next, was);
           return [had === null ? `A copy of ${name} is in here now.` : `The copy of ${name} in here is up to date now.`, few(changes.map(c => `${c.text}: ${c.sub}`), 'What is different in it:'),
-            had === null && !new RegExp(`^(use\\b.*|\\s+from:\\s*)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(,|#|$)`, 'm').test(was) && (kind === 'library' ? `Write "use ${name}" at the left edge to use what it holds, and take out what this document described itself.` : `Write "from: ${name}" under a part to stand it there.`), ...said_].filter(Boolean);
+            had === null && !new RegExp(`^(use\\b.*|\\s+from:\\s*)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(,|#|$)`, 'm').test(was) && (kind === 'library' ? `Write "use ${name}" at the left edge to use what it holds, and take out what this document described itself.` : `Write "from: ${name}" under a part to stand it there, or "does ${name}" at the left edge if it is the design that this one carries out.`), ...said_].filter(Boolean);
         },
       }),
       rename: command({

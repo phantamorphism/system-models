@@ -1,0 +1,47 @@
+system Parcel lockers
+about A wall of lockers. Couriers put parcels in, people are told and take them out. It says what has to happen, and not what it runs on.
+use Locker words
+
+person Courier
+person Customer
+
+service Front desk
+  process Take it in
+    note: Finds a door that fits, and opens it
+  process Hand it out
+  database Doors
+    state: which parcel is behind which door
+
+service Letters
+  queue Letters to send
+    keeps: 1 day
+    retries: 3
+    delivers: at least once
+    dead letters: Undelivered
+  process Write to the customer
+    works: 2 at a time
+    repeat: safe
+  queue Undelivered
+    note: Somebody at the desk rings them
+
+service Numbers
+  topic Parcels collected
+    delivers: at least once
+    keeps: 7 days
+  process Count the week
+    repeat: safe
+
+flow Hand in every 7s
+  Courier -> Take it in: new DropOff
+  Take it in <- Doors: Locker
+  Take it in -> Doors: Parcel
+  Take it in -> Letters to send: Tell
+flow Tell them when Letters to send gets Tell
+  Letters to send -> Write to the customer: Tell
+  Write to the customer -> Customer: Parcel
+flow Take out every 9s
+  Customer -> Hand it out: new OpenDoor
+  Hand it out <- Doors: Parcel
+  Hand it out -> Parcels collected: Collected
+flow Add it up when Parcels collected gets Collected
+  Parcels collected -> Count the week: Collected

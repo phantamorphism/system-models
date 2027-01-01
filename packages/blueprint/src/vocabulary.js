@@ -8,7 +8,7 @@ export const PART = {
   state: text('holds'), is: text('keeps the contract'), copies: number('copies'),
   delivers: { type: 'enum', values: ['at least once', 'at most once', 'exactly once', 'about once'], label: 'delivers' }, keeps: text('keeps what nobody has taken for'), retries: number('tries again'), works: number('works on, at a time'), lag: number('reads lag by, in seconds'),
   repeat: yes('safe to repeat'), failsOneIn: number('fails, one in'), deadLetters: { type: 'node', label: 'dead letters go to' }, calledBy: text('called by'), writtenBy: text('written by'), calls: text('calls'), limits: rows(['limit']),
-  takes: text('takes'), gives: text('gives'), exposes: text('exposes'), methods: rows(['name', 'sig']), outside: yes('outside'), from: text('described in'), planned: text('not built yet'),
+  takes: text('takes'), gives: text('gives'), exposes: text('exposes'), methods: rows(['name', 'sig']), outside: yes('outside'), from: text('described in'), does: text('does, in the design'), planned: text('not built yet'),
 };
 // One line icon for all, for the lists where there is no room for the drawing.
 const CUBE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>';
@@ -24,7 +24,7 @@ const base = {
     shelf: { label: 'Types', color: '#475569', icon: SHEET, container: true },
     entity: { label: 'Entity', color: '#1d4ed8', icon: SHEET, props: fields, display: shown }, message: { label: 'Message', color: '#6d28d9', icon: SHEET, props: fields, display: shown }, event: { label: 'Event', color: '#be185d', icon: SHEET, props: fields, display: shown },
     contract: { label: 'Contract', color: '#334155', icon: SHEET, props: { rules: rows(['name', 'sig']) }, display: { list: { prop: 'rules', columns: ['name', 'sig'] } } },
-    document: { label: 'Document it carries', color: '#475569', icon: SHEET, props: { sort: { type: 'enum', values: ['library', 'system'], label: 'is a' }, used: yes('its types are used here'), text: { ...text('what it says'), required: true } } },
+    document: { label: 'Document it carries', color: '#475569', icon: SHEET, props: { sort: { type: 'enum', values: ['library', 'system'], label: 'is a' }, used: yes('its types are used here'), design: yes('the design this system carries out'), text: text('what it says') } },
     look: { label: 'Look', color: '#64748b', icon: SHEET, props: { marks: { ...text('marks'), required: true } } }, icon: { label: 'Icon', color: '#64748b', icon: SHEET, props: { marks: { ...text('marks'), required: true } } },
   },
   edgeKinds: { message: line('sends', '#2563eb', { line: 'solid', width: 2 }), stream: line('streams', '#0891b2', { line: 'solid', width: 4 }), read: line('reads', '#15803d', { line: 'dotted', width: 2 }), uses: { label: 'uses', color: '#475569', display: { style: { line: 'dashed', arrow: 'open' } } } },

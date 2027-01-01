@@ -33,6 +33,10 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
 
+**A design and the platform it runs on:** describe the design by itself, and the version on the platform as another system that says `does Parcel lockers` and, under its parts, which of the design's parts they do. The panel then shows for each part of the design what it asked for, what does it, and what was lost. Parcel lockers on Cell among the examples does that.
+
+![Letters to send, a queue in the design, done on Cell by a database and an alarm](pictures/design-on-cell.png)
+
 ![The data model of a bike hire system: nine entities with their fields and the lines between them](pictures/data-model.png)
 
 **In [Cell](https://github.com/phantamorphism/workerd-desktop)**, as an app in which people and agents edit systems together: `npm ci && npm run cell`, then `cell .` here. [More on that](packages/artifact/README.md#in-cell), such as bringing along documents that you have.

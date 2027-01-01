@@ -58,6 +58,11 @@ export function systemPack(documents) {
     name: '@system-models/base', description: 'Systems of parts that send each other typed things.', layers, check, simulate,
     queries: {
       text: { description: 'the whole system as a description, which is shorter than the graph. For reading, or to give to the command describe', run: input => toText(full(input)).text },
+      design: { description: 'for a system that carries out a design: each part of the design, what does it here, and what of it was lost', run(input) {
+        const text = toText(full(input)).text, m = SV.parse(text, { docs: docs(text) }); if (!m.design) return 'It names no design. Bring one in with the command bring and design: true.';
+        const SAY = { missing: 'nothing does it', around: 'nothing by name', inside: 'by its parts', later: 'not built yet', notyet: 'not built yet, in the design either' };
+        return [`How it does ${m.design.name}:`, ...SV.designList(m).map(x => `${SV.label(m.design.model, x.name)}: ${x.by.length ? `by ${x.by.map(n => SV.label(m, n)).join(', ')}${x.how === 'later' ? ', not built yet' : ''}` : SAY[x.how]}${x.lost.length ? `. Lost: ${x.lost.join('; ')}` : ''}${x.other.length ? `. Different: ${x.other.join('; ')}` : ''}`)].join('\n');
+      } },
       run: { args: '[seconds]', description: 'acts it out and says what each part went through: what failed, was lost, came twice or waited', run(input, [seconds = '120']) {
         const r = run(input, Math.max(5, Math.min(600, +seconds || 120))); if (!r) return 'It has problems, so it can\'t be acted out. Ask for issues.';
         const lines = [...r.m.nodes.values()].filter(n => r.sim.got[n.name] || r.sim.tale[n.name]).map(n => `${SV.label(r.m, n.name)}: took in ${r.sim.got[n.name] || 0}${Object.entries(r.sim.tale[n.name] || {}).map(([k, v]) => `, ${v} ${TALE[k] ?? k}`).join('')}`);
@@ -78,12 +83,12 @@ export function systemPack(documents) {
       },
       bring: {
         description: 'Put a copy of another document in this one, such as a library of types that several systems use, or bring the copy that is here up to date. Send its whole text as a description. With use, what a library holds can be used here as if it were described here. Whoever can read this document can read the copy, and it doesn\'t follow the other by itself.',
-        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'It starts with "library <name>" or "system <name>"' }, use: { type: 'boolean', description: 'For a library. Yes unless you say no' } } },
-        run(input, { text, use = true }) {
+        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'It starts with "library <name>" or "system <name>"' }, use: { type: 'boolean', description: 'For a library. Yes unless you say no' }, design: { type: 'boolean', description: 'For a system that is the design this one carries out. Then the prop does of a part names the parts of the design that it does' } } },
+        run(input, { text, use = true, design = false }) {
           const { kind, name } = SV.docName(text); if (!/^(system|library)[ \t]+\S/m.test(text)) throw new Error('the text needs the line that names it, such as "library Shared types"');
           const { nodes } = input.graph, node = carriedNode(text, use && kind === 'library'), old = nodes.find(n => n.kind === 'document' && n.label === name), id = old?.id ?? node.id;
           if (!old && nodes.some(n => n.id === id)) throw new Error(`something here has the id ${id} already`);
-          const put = { ...old, ...node, id, parent: SHELF }, shelf = nodes.some(n => n.id === SHELF) ? [] : [{ id: SHELF, label: 'Types and contracts', kind: 'shelf', summary: 'What moves through the system, and what its parts promise' }];
+          const put = { ...old, ...node, props: { ...node.props, ...(old?.props?.design || design && kind === 'system' ? { design: true } : {}) }, id, parent: SHELF }, shelf = nodes.some(n => n.id === SHELF) ? [] : [{ id: SHELF, label: 'Types and contracts', kind: 'shelf', summary: 'What moves through the system, and what its parts promise' }];
           // What it holds goes from here: two descriptions of one thing would be in each other's way.
           const held = SV.parse(text, { docs: docs(text) }), same = new Set(nodes.filter(n => n !== old && ['entity', 'message', 'event'].includes(n.kind) && node.props.used && held.types.has(n.id) && SV.sameType(held.types.get(n.id), { sort: n.kind, fields: n.props?.fields || [] })).map(n => n.id));
           const left = Object.fromEntries(Object.entries(full(input).kinds).filter(([, d]) => d.traits?.carried !== name));
