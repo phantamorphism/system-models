@@ -1,0 +1,20 @@
+# Gives every merge the next version, and brings in small new versions of the projects this one uses once the tests pass.
+# How it works: https://github.com/phantamorphism/workerd-desktop/tree/main/.github/actions/versions
+name: versions
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: "47 3 * * *" }]
+  workflow_dispatch:
+permissions: { contents: write, issues: write }
+concurrency: versions
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: phantamorphism/workerd-desktop/.github/actions/versions@main
+        with:
+          test: npm test && npm run artifacts -- --check && npm run cell -- --check

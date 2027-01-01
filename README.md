@@ -109,6 +109,10 @@ A text that is wrong or half written never throws.
     npm ci
     npm test                # builds, then runs every test
 
+## Versions
+
+Every merge to main gets the next small version, as a tag such as `v0.3.1`, from `.github/workflows/versions.yml`. Once a day the same file moves `"follows"` in `package.json` to a small new version of artifacts, if the tests pass. So nobody raises the last number. If a change may ask for changes in a project that uses this one, or looks different there, raise the middle number of `version` in `package.json` in the same pull request. The packages in `packages/` are only used from here, so they keep their own number. [How it works](https://github.com/phantamorphism/workerd-desktop/tree/main/.github/actions/versions).
+
 ## Licence
 
 MIT, see `LICENSE`. That covers this project's own code and texts, not the icons and code that others made: those keep their owners' terms, listed in `packages/examples/ICONS.md`. The library holds none of them. Each example module that does starts with their terms, and so does any page built from it.
