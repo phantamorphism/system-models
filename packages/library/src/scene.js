@@ -230,7 +230,7 @@ SV.drawLabels = (S, cam, focus = {}) => {
     if (nCh) { const t = nCh === 1 ? '1 change' : nCh + ' changes', w = t.length * 7.2 + 16, bx = X(x) - w / 2, by = Y(y - 104) - 10; placed.push([bx, by, w, 22]); out.push(`<g class="badge" data-node="${esc(i.name)}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><rect width="${w}" height="22" rx="11"/><text x="${w / 2}" y="15.500" text-anchor="middle" font-size="13">${t}</text></g>`); }
   }
   const chips = [];
-  for (const r of S.roads) for (const l of r.lanes) for (const t of l.types) {
+  for (const r of S.roads) for (const l of r.lanes) if (!l.hid) for (const t of l.types) {
     if (chips.some(c => c.t === t && c.r === r)) continue;
     const seen = chips.filter(c => c.t === t).length; let pr = seen * 3 + (l.gone ? 1 : 0);
     if (focus.type === t || focus.road === r.id || (focus.node && (r.a === focus.node || r.b === focus.node))) pr -= 100; else if (l.links.some(x => x.status)) pr -= 20;
