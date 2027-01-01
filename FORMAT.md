@@ -210,13 +210,14 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
         fails: 1 in 5                    # for the drawing: every other failure works on a second try
         dead letters: Failed orders      # draws the line there
         repeat: safe                     # also fine on a kind. Getting the same thing twice does no harm
-        copies: 3
+        copies: 3                        # or: one for each Order. Then each order has one of its own
 
       flow Buy every 4s
         Shop -> Orders: PlaceOrder by SendMessage    # which operation. Checked against the contract
       flow Expire when Seat map gets Hold, after 10s # an alarm or a delay
 
   - What finds a flow or a part busy waits. When more than a few wait for a flow, it runs several times at once. So nothing is lost for being too much, and a pile that keeps growing is there to see.
+  - `copies: one for each Order` names a type. What one of them does never holds up another: with `works: 1 at a time` only what is about the same order waits. Worth a look names what comes in without saying which order it is about.
   - `works` and `fails` on a part you can step into hold for whatever crosses into it.
   - Old data read from something that lags is followed onwards, into whatever stores it and whoever reads that.
   - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, reads that can see old data right after a write, something that arrives at a queue, topic, route or step and goes nowhere from there, a field that names a type that isn't there, and a line between two tables with no field behind it.

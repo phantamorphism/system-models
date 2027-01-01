@@ -7,7 +7,7 @@ const text = label => ({ type: 'string', label }), number = label => ({ type: 'n
 const TYPES = ['entity', 'message', 'event'], types = label => ({ ...text(label), names: TYPES });
 const rows = (item, typed) => ({ type: 'list', item: Object.fromEntries(item.map(k => [k, { type: 'string', required: true, ...(k === typed && { names: TYPES }) }])) });
 export const PART = {
-  state: text('holds'), is: { ...text('keeps the contract'), names: ['contract'] }, copies: number('copies'),
+  state: text('holds'), is: { ...text('keeps the contract'), names: ['contract'] }, copies: number('copies'), each: types('one for each'),
   delivers: { type: 'enum', values: ['at least once', 'at most once', 'exactly once', 'about once'], label: 'delivers' }, keeps: text('keeps what nobody has taken for'), retries: number('tries again'), works: number('works on, at a time'), lag: number('reads lag by, in seconds'),
   repeat: yes('safe to repeat'), failsOneIn: number('fails, one in'), deadLetters: { type: 'node', label: 'dead letters go to' }, calledBy: text('called by'), writtenBy: text('written by'), calls: text('calls'), limits: rows(['limit']),
   takes: types('takes'), gives: types('gives'), exposes: types('exposes'), methods: rows(['name', 'sig'], 'sig'), outside: yes('outside'), from: text('described in'), does: text('does, in the design'), planned: text('not built yet'), until: text('goes away with'),
@@ -15,7 +15,7 @@ export const PART = {
 // One line icon for all, for the lists where there is no room for the drawing.
 const CUBE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>';
 const SHEET = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 4h14v16H5zM5 9h14M9 9v11"/></svg>';
-export const partKind = (label, traits, color = '#64748b') => ({ label, color, icon: CUBE, container: true, props: PART, display: { chips: ['is', 'copies', 'delivers'] }, traits });
+export const partKind = (label, traits, color = '#64748b') => ({ label, color, icon: CUBE, container: true, props: PART, display: { chips: ['is', 'copies', 'each', 'delivers'] }, traits });
 
 const fields = { look: text('drawn as'), fields: { type: 'list', item: { ...rows(['name', 'type'], 'type').item, planned: text('not built yet') } }, planned: text('not built yet') }, shown = { list: { prop: 'fields', columns: ['name', 'type'] } };
 const line = (label, color, style) => ({ label, color, props: { type: { ...types('carries'), required: true }, fromPart: text('from inside'), toPart: text('to inside') }, display: { label: [{ prop: 'type' }], style } });

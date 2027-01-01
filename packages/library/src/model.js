@@ -40,7 +40,7 @@ SV.parse = function (text, ctx = {}) {
     if (top && top.what === 'node' && (r = line.match(SV.PLANNED)) && !(r[1] && top.obj.kind === 'interface' && !SV.isStep(m, r[1]))) { top.obj.planned = r[1] || true; return; }
     if (top && top.what === 'node' && (r = line.match(SV.UNTIL)) && !(top.obj.kind === 'interface' && !SV.isStep(m, r[1]))) { top.obj.until = r[1]; return; }
     if (top && top.what === 'node' && top.obj.kind === 'interface' && !/^(note|is|uses|called)\s*:/.test(line) && (r = line.match(/^(\w+)\s*:\s*(.+)$/))) { top.obj.methods.push({ name: r[1], sig: r[2] }); return; }
-    if (top && top.what === 'node' && ((r = line.match(SV.NATURE)) || (r = line.match(SV.PARTLY)))) { const e = SV.natureLine(top.obj, r[1], r[2], true); if (e) err(n, e); return; }
+    if (top && top.what === 'node' && ((r = line.match(SV.NATURE)) || (r = line.match(SV.PARTLY)))) { const e = SV.natureLine(top.obj, r[1], r[2], true), { each } = top.obj.nature; if (e) err(n, e); else if (r[1] === 'copies' && each) later.push(() => { if (!m.types.has(each)) err(n, `no type called ${each}`); }); return; }
     if (top && top.what === 'node' && (r = line.match(/^does\s*:\s*(.+)$/))) { SV.doesLine(top.obj, r[1], n); return; }
     if (top && top.what === 'node' && (r = line.match(/^(uses|exposes|takes|gives)\s*:\s*(.+)$/))) {
       if (r[1] === 'uses') top.obj.uses.push(...list(r[2]).map(name => ({ name, line: n }))); else top.obj[r[1]] = list(r[2]); return;

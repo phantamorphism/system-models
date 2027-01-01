@@ -23,7 +23,7 @@ SV.natureLine = (o, k, v, onPart) => { // returns an error, or nothing
   else if (k === 'fails') { if (!(r = v.match(/^1 in (\d+)$/)) || +r[1] < 2) return 'write "fails: 1 in 5"'; o.fails = +r[1]; }
   else if (k === 'dead letters') o.dead = v;
   else if (k === 'repeat') { if (v !== 'safe') return 'write "repeat: safe" when getting the same thing twice does no harm'; o.repeat = true; }
-  else if (k === 'copies') { if (!/^\d+$/.test(v) || !+v) return 'copies is a number'; o.copies = +v; }
+  else if (k === 'copies') { delete o.copies; delete o.each; if ((r = v.match(/^one for each (\w+)$/))) o.each = r[1]; else if (!/^\d+$/.test(v) || !+v) return 'write "copies: 3", or "copies: one for each Order" with the name of a type'; else o.copies = +v; }
 };
 // The words a kind goes by, from its own to what it is like in the end.
 SV.kindsOf = (m, n) => { const out = []; let k = n.kind, s = n.shape || m.shapes.get(k); for (let i = 0; i < 6 && k; i++) { out.push(k); if (!s || !s.like) break; k = s.like; s = m.shapes.get(k); } if (n.act) out.push(n.act); return out; };
@@ -72,6 +72,12 @@ SV.foresee = m => {
     if (l.kind !== 'read' && a.retries && b.fails && !a.dead) say(`If ${L(l.to)} keeps failing, ${L(l.from)} has nowhere to put the ${l.type}`, l.from);
     if (l.kind !== 'read' && !a.keeps && !a.retries && a.delivers === 'at most once' && b.fails) say(`When ${L(l.to)} fails, the ${l.type} from ${L(l.from)} is lost`, l.to);
   }
+  // One for each order, and something comes in that doesn't say which. Who is one for each too knows, and so does whoever had it before in the same flow.
+  for (const l of m.links) {
+    const to = SV.up(m, l.to).find(x => nat(x).each), each = to && nat(to).each; if (!to || l.kind === 'read' || l.dead || m.nodes.get(to).doc || SV.plannedLine(m, l) || SV.up(m, l.from).some(x => nat(x).each === each) || SV.up(m, l.from).includes(to) || SV.tellsWhich(m, l.type, each) !== false) continue;
+    if (m.flows.some(f => f.steps.some((s, i) => { if (!s.links.includes(l)) return false; for (let j = s.pred; j !== null; j = f.steps[j].pred) if (SV.tellsWhich(m, f.steps[j].type, each)) return true; return !!f.when && !!SV.tellsWhich(m, f.when.type, each); }))) continue;
+    say(`${l.type} goes to ${L(to)}, and nothing says for which ${each}`, to);
+  }
   // What arrives where it can't stay, and nothing goes on from there. What isn't built yet may still be half a thought.
   const goes = (l, act) => m.flows.some(f => f.when && f.when.node === l.to && f.when.type === l.type || f.steps.some((s, i) => s.links.includes(l) && f.steps.some(q => q.pred === i)))
     || m.links.some(o => o !== l && !o.dead && o.from === l.to && (['queue', 'topic'].includes(act) ? o.type === l.type : o.kind !== 'read' && (!o.flows.length || o.flows.some(f => l.flows.includes(f)))));
@@ -82,6 +88,11 @@ SV.foresee = m => {
   SV.looseFields(m, say);
   // Reading back, in one flow, what was written a moment ago, from something that lags.
   for (const f of m.flows) f.steps.forEach((s, i) => { if (s.kind !== 'read') return; for (const l of s.links) if (nat(l.from).lag && f.steps.slice(0, i).some(q => q.kind !== 'read' && ent(q.type) && ent(q.type) === ent(l.type) && q.land !== s.land && m.nodes.get(q.land).act !== 'step' && !SV.isCode(m.nodes.get(q.land)))) say(`${L(s.land)} can read an old ${l.type} from ${L(l.from)} right after it was written`, l.from); });
+};
+// Whether a thing of this type says which order it is about: it is one, holds one, or has a field such as orderId. Null: its fields aren't described.
+SV.tellsWhich = (m, type, each, seen = []) => {
+  const t = m.types.get(type), flat = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''); if (type === each) return true; if (!t || !t.fields.length) return null;
+  return t.fields.some(f => flat(f.name).includes(flat(each)) || (f.type.match(/\w+/g) || []).some(w => w === each || m.types.has(w) && !seen.includes(w) && SV.tellsWhich(m, w, each, [...seen, type])));
 };
 // Fields that name a type that isn't there, and lines between tables that no field stands behind. Types that only code hands
 // round are left alone: what is read from code names a lot that isn't worth describing. So are words every language has.
@@ -103,7 +114,7 @@ SV.looseFields = (m, say) => {
 // In words, for the panel and for what a change does.
 SV.natureWords = (m, n) => {
   const q = n.nat || {}, out = [];
-  if (q.copies > 1) out.push(['Copies', String(q.copies)]);
+  if (q.copies > 1) out.push(['Copies', String(q.copies)]); if (q.each) out.push(['One for each', q.each]);
   if (q.delivers) out.push(['Delivers', q.delivers]); if (q.keeps) out.push(['Keeps', q.keeps]); if (q.retries !== undefined) out.push(['Tries again', q.retries ? q.retries + (q.retries === 1 ? ' time' : ' times') : 'never']);
   if (q.dead) out.push(['Dead letters', SV.label(m, q.dead)]); if (q.works) out.push(['Works', q.works + ' at a time']); if (q.lag) out.push(['Reads lag', 'up to ' + q.lag + ' s here']);
   if (q.calledBy) out.push(['Reached from', q.calledBy.map(k => m.shapes.get(k)?.tag || k).join(', ')]); if (q.writtenBy) out.push(['Written by', q.writtenBy.map(k => m.shapes.get(k)?.tag || k).join(', ')]); if (q.calls) out.push(['Can send to', q.calls.map(k => m.shapes.get(k)?.tag || k).join(', ')]);
