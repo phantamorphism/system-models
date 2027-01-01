@@ -31,6 +31,14 @@ export interface MountState {
   planned: boolean;
   /** Whether only what is built is acted out. */
   onlyBuilt: boolean;
+  /** The points of its plan that one can choose from: `Today`, each step by its name, and `Later` if something names no step. Empty when the text has neither `steps` nor `until`. */
+  steps: string[];
+  /** The point that is shown, as its place in `steps`. `null` is the whole plan at once. */
+  step: number | null;
+  /** Whether anything isn't there at that point, so that there is something to leave out. */
+  rest: boolean;
+  /** Whether what isn't there at that point is left out of the drawing. */
+  hideRest: boolean;
   /** Whether there is anything to compare: in this text, or in a document it is built on. */
   differs: boolean;
   problems: Problem[];
@@ -46,8 +54,12 @@ export interface MountChanges {
   /** Shows the change rather than the system as it is now. */
   comparing?: boolean;
   playing?: boolean;
-  /** Leaves what is `planned` out of what is acted out. It is still drawn, faintly. */
+  /** Leaves what is `planned` out of what is acted out. It is still drawn, faintly. The same as `step: 0`. */
   onlyBuilt?: boolean;
+  /** Shows the system as it is at one point of its plan: 0 is today, 1 after the first step, or the name of a step. What isn't there then is drawn faintly, or as an outline once it is gone. `null` shows the whole plan at once. */
+  step?: number | string | null;
+  /** Leaves what isn't there at that point out of the drawing. */
+  hideRest?: boolean;
   /** `auto` follows the reader's system. */
   theme?: 'auto' | 'light' | 'dark';
   place?: Place;
@@ -62,7 +74,7 @@ export interface MountOptions extends MountChanges {
   text: string;
   /** The details beside the drawing: `true` puts them in the same element, an element puts them there, `false` leaves them out. Default `true`. */
   panel?: boolean | Element;
-  /** Buttons for Pause, What changed and, where something is planned, Only what is built, in the drawing. `play` leaves out What changed, for a host that sets `comparing` itself. Default `true`. */
+  /** Buttons for Pause, What changed and, where something is planned, Only what is built or a list of the steps of the plan, in the drawing. `play` leaves out What changed, for a host that sets `comparing` itself. Default `true`. */
   controls?: boolean | 'play';
   /** Escape goes up a level and space pauses, while the focus is inside. Default `true`. */
   keys?: boolean;

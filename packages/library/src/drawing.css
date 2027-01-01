@@ -66,9 +66,10 @@
 .ml{fill:none;stroke:#17161a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.ml.light{stroke:#fff}.word{fill:#17161a;font-weight:800}
 .removed .ml,.removed .word{opacity:.35}
 .item.out .hop{opacity:.7}
-/* Not built yet: there, but only just */
+/* Not built yet: there, but only just. Gone by then: an outline, as in What changed */
 .item.planned .hop,.slab.planned{opacity:.4}.lane.planned{stroke-opacity:.45}.tip.planned{fill-opacity:.45}.road.planned{stroke-opacity:.5}
 .name.planned text{font-style:italic;font-weight:600;fill:var(--mute)}.chip.planned text{fill:var(--mute);font-style:italic}.chip.planned rect{stroke-dasharray:3 3}
+.slab.past .floor{fill-opacity:.4}
 .pk{stroke:var(--ink)}.hk{fill:var(--ink)}.lane.uses{stroke-width:2.4}.lane.does{stroke-width:3.4;stroke-dasharray:.1 8;stroke-linecap:round}.lane.keeps{stroke-width:2.4;stroke-dasharray:6 5;stroke-linecap:butt}
 .brace{fill:none;stroke:#17161a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .plate{fill:#17161a;stroke:#fffefc;stroke-width:.7}.plated{fill:#fff;font-weight:700}

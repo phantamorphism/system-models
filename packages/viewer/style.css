@@ -12,6 +12,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:var(--ui-space-1);pad
 #tabs div{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px}#tabs div+.ui-label{margin-top:8px}
 #tabs .ui-item{color:var(--ui-text)}#tabs svg{width:28px;height:30px;flex:none}
 .gap{flex:1}
+#step{flex:0 1 auto;min-height:var(--ui-size-control);max-width:220px;border-radius:var(--ui-round-button);font-size:var(--ui-size-text)}@media(pointer:coarse){#step{font-size:16px}} /* or a phone zooms in on it */
 #view{grid-column:2;grid-row:2;position:relative;overflow:hidden;margin:0 0 8px 8px;border-radius:var(--ui-round-card)}#view::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--ui-line);pointer-events:none}
 #details{grid-column:3;grid-row:1/3;overflow:hidden;--panel-ground:transparent}
 .system-model{min-height:0;--key:flex}#defs{position:absolute;width:0;height:0}
@@ -22,7 +23,7 @@ header{grid-column:1/3;display:flex;align-items:center;gap:var(--ui-space-1);pad
 @media(max-width:1000px){.system-model{--key:none}}
 @media(max-width:860px){body.ui{grid-template:auto auto minmax(0,1fr) minmax(0,40%)/minmax(0,1fr)}
 header{grid-column:1;flex-wrap:wrap;padding:8px}#now{flex:1 0 100%;justify-content:flex-start}.gap{display:none}#tabs{left:8px;width:calc(100vw - 16px)}
-header>.ui-button:not(#now){flex:1}
+header>.ui-button:not(#now),#step{flex:1}
 #view{grid-column:1;grid-row:3;margin:0 8px}#details{grid-column:1;grid-row:4;--panel-pad:14px 18px 32px}
 #edit{grid-column:1;grid-row:3/5;width:auto;padding:0 8px 8px;z-index:3;background:var(--ui-surface)}#text{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

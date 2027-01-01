@@ -45,6 +45,25 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
           planned
           Articles -> Summaries: Article
 
+- A plan can have steps, in their order, on one line at the left edge. `planned` and `until` then name them:
+
+      steps: Web shop, Kitchen screen, No more paper
+
+      server Shop server
+        planned: Web shop                # there once this step is done
+      files Order book
+        until: No more paper             # there until this step is done, and gone from then on
+      flow Print it for the book every 11s
+        planned: Web shop
+        until: No more paper             # both is fine
+        Shop server -> Order book: Order
+
+  - The page then offers **Today** and each step, and draws and acts out the system as it is after it: what isn't built yet faintly, what is gone as an outline. **Hide the rest** leaves both out. **The whole plan** is everything at once.
+  - What is inside a part comes and goes with it, and so does every line to it. So a flow that two steps share can name both the old part and the new one.
+  - What names no step counts as after the last one, and is there under **Later**. Worth a look says so when a name is meant as a step and isn't one.
+  - `until: second version` works without steps too, and then there is **Today** and **Later**.
+  - In a system that stands in another, steps of the same name are the same. The list is that of the outer one.
+
 - Linking to a container enters it through its first child.
 - `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
 - `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
@@ -194,5 +213,5 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand. A flow that starts in another way or has other steps is named with them, and so is a note that reads differently.
 
-Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
+Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `plan.js` what is there at each step of a plan, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
 Tests: `npm ci`, then `npm test`. In `packages/library/test`, `parse.cjs` reads without a browser, `types.cjs` checks the types and `mount.cjs` mounts models in a simulated page. In `packages/examples/test`, `docs.cjs` checks documents that refer to each other, `code.cjs` code and the platform libraries, `modules.cjs` the built modules. In `packages/viewer/test`, `walk.cjs` presses everything in the viewer, `shapes.cjs` defines new shapes, `pages.cjs` moves between documents, `icons.cjs` reads SVG and adds icons. `tools/test/read-code.cjs` checks the TypeScript reader. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

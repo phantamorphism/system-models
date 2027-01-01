@@ -10,7 +10,7 @@ export const PART = {
   state: text('holds'), is: { ...text('keeps the contract'), names: ['contract'] }, copies: number('copies'),
   delivers: { type: 'enum', values: ['at least once', 'at most once', 'exactly once', 'about once'], label: 'delivers' }, keeps: text('keeps what nobody has taken for'), retries: number('tries again'), works: number('works on, at a time'), lag: number('reads lag by, in seconds'),
   repeat: yes('safe to repeat'), failsOneIn: number('fails, one in'), deadLetters: { type: 'node', label: 'dead letters go to' }, calledBy: text('called by'), writtenBy: text('written by'), calls: text('calls'), limits: rows(['limit']),
-  takes: types('takes'), gives: types('gives'), exposes: types('exposes'), methods: rows(['name', 'sig'], 'sig'), outside: yes('outside'), from: text('described in'), does: text('does, in the design'), planned: text('not built yet'),
+  takes: types('takes'), gives: types('gives'), exposes: types('exposes'), methods: rows(['name', 'sig'], 'sig'), outside: yes('outside'), from: text('described in'), does: text('does, in the design'), planned: text('not built yet'), until: text('goes away with'),
 };
 // One line icon for all, for the lists where there is no room for the drawing.
 const CUBE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>';
@@ -27,11 +27,12 @@ const base = {
     entity: { label: 'Entity', color: '#1d4ed8', icon: SHEET, props: fields, display: shown }, message: { label: 'Message', color: '#6d28d9', icon: SHEET, props: fields, display: shown }, event: { label: 'Event', color: '#be185d', icon: SHEET, props: fields, display: shown },
     contract: { label: 'Contract', color: '#334155', icon: SHEET, props: { rules: rows(['name', 'sig'], 'sig') }, display: { list: { prop: 'rules', columns: ['name', 'sig'] } } },
     document: { label: 'Document it carries', color: '#475569', icon: SHEET, props: { sort: { type: 'enum', values: ['library', 'system'], label: 'is a' }, used: yes('its types are used here'), design: yes('the design this system carries out'), text: text('what it says') } },
+    plan: { label: 'Steps of the plan', color: '#475569', icon: SHEET, props: { steps: { ...rows(['name']), required: true } }, display: { list: { prop: 'steps', columns: ['name'] } } },
     look: { label: 'Look', color: '#64748b', icon: SHEET, props: { marks: { ...text('marks'), required: true } } }, icon: { label: 'Icon', color: '#64748b', icon: SHEET, props: { marks: { ...text('marks'), required: true } } },
   },
   edgeKinds: { message: line('sends', '#2563eb', { line: 'solid', width: 2 }), stream: line('streams', '#0891b2', { line: 'solid', width: 4 }), read: line('reads', '#15803d', { line: 'dotted', width: 2 }), reference: line('refers to', '#64748b', { line: 'dashed', width: 2 }), uses: { label: 'uses', color: '#475569', display: { style: { line: 'dashed', arrow: 'open' } } } },
-  flow: { branches: true, alternative: 'or', label: [{ prop: 'every', prefix: 'every ', suffix: ' s' }, { prop: 'when', prefix: 'when ' }, { prop: 'whenPart', prefix: '/' }, { prop: 'gets', prefix: ' gets ' }, { prop: 'nth', prefix: ', 1 in ' }, { prop: 'after', prefix: ', after ', suffix: ' s' }, { prop: 'planned', prefix: ', planned: ' }],
-    props: { every: number('starts every, in seconds'), when: { type: 'node', label: 'starts when' }, whenPart: text('inside it'), gets: types('gets'), nth: number('one in'), after: number('after, in seconds'), planned: text('not built yet') }, stepProps: { or: yes('instead of the one before'), new: yes('a new one'), marks: text('marked with'), by: text('by the operation') } },
+  flow: { branches: true, alternative: 'or', label: [{ prop: 'every', prefix: 'every ', suffix: ' s' }, { prop: 'when', prefix: 'when ' }, { prop: 'whenPart', prefix: '/' }, { prop: 'gets', prefix: ' gets ' }, { prop: 'nth', prefix: ', 1 in ' }, { prop: 'after', prefix: ', after ', suffix: ' s' }, { prop: 'planned', prefix: ', planned: ' }, { prop: 'until', prefix: ', until ' }],
+    props: { every: number('starts every, in seconds'), when: { type: 'node', label: 'starts when' }, whenPart: text('inside it'), gets: types('gets'), nth: number('one in'), after: number('after, in seconds'), planned: text('not built yet'), until: text('goes away with') }, stepProps: { or: yes('instead of the one before'), new: yes('a new one'), marks: text('marked with'), by: text('by the operation') } },
 };
 
 const COLORS = { AWS: '#c2410c', Cloudflare: '#d97706', 'Google Cloud': '#1d4ed8', Kubernetes: '#2563eb', Databases: '#15803d', Cell: '#0f766e' };

@@ -5,8 +5,8 @@
 const CALM = 6, AT_ONCE = 6, LINE = 8, HOLD = 500;
 import { SV } from './sv.js';
 SV.Sim = class {
-  constructor(m, { built = false } = {}) { // built: without what is only planned. Whatever waits for that then never happens
-    this.m = m; this.off = built ? l => SV.plannedLine(m, l) : () => false; this.flows = built ? m.flows.filter(f => !f.planned) : m.flows; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
+  constructor(m, { built = false, step = built ? 0 : null } = {}) { // step: as it is at that point of the plan, without what isn't built yet or is gone by then. Whatever waits for that never happens. built: as it is today
+    this.m = m; this.off = step === null ? () => false : l => !!SV.awayLine(m, l, step); this.flows = step === null ? m.flows : m.flows.filter(f => !SV.awayFlow(m, f, step)); this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
     this.stale = {}; this.line = {}; this.busy = {}; this.fresh = {}; this.sent = {}; this.came = {}; this.tale = {};
     this.flows.forEach((f, i) => { f.runs = 0; f.busy = 0; f.wait = []; f.seen = 0; if (f.every) this.later(.1 + i * .9, () => this.tick(f)); });
   }
