@@ -1,6 +1,7 @@
 // Starts artifacts on this machine with system models as a type, and puts in two documents the first time.
 //   npm run artifacts                 from the top of the repository. --port 9000 for another port
 //                                     --state <folder> for documents kept somewhere else
+//   npm run artifacts -- --put <file> puts a text file into the one that runs already, see put.js. --port if it isn't on 8798
 //   npm run artifacts -- --check      runs test/server.mjs against a server of its own instead, and stops
 // One process holds it all: the helper that runs Claude Code or Codex for the chat lives in this one, and the server is on a
 // leash from here. So however this one ends, nothing stays behind.
@@ -12,9 +13,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { artifacts } from './artifacts.js';
 import { documents } from '../../examples/read.js';
+import { put } from './put.js';
 
 const at = f => fileURLToPath(new URL(f, import.meta.url)), args = process.argv.slice(2), check = args.includes('--check');
 const option = name => args.includes(name) ? args[args.indexOf(name) + 1] : undefined, port = option('--port') ?? (check ? '8797' : '8798'), base = `http://localhost:${port}`;
+if (args.includes('--put')) { await put(option('--put'), { port, start: 'npm run artifacts', vars: at('.dev.vars'), tool: 'artifact_systemmodel_write', client: () => import('artifacts/client') }); process.exit(0); }
 const answers = () => fetch(`${base}/view`).then(r => r.ok, () => false);
 if (await answers()) { console.error(`Something runs on port ${port} already. Stop that first, or take another port with --port.`); process.exit(1); }
 for (const p of ['library', 'examples', 'artifact']) execFileSync(process.execPath, ['build.js'], { cwd: at(`../../${p}`), stdio: 'inherit' });

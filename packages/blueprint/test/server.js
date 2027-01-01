@@ -1,6 +1,7 @@
 // The type in the real server, on Blueprint: what an agent does with it over its tools. "npm run blueprint -- --check".
 import { compare, parse } from '../../library/src/parse.js';
 import { documents } from '../../examples/read.js';
+import { puts } from '../../artifact/test/put.mjs';
 
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x, null, 1)); throw new Error(s); } console.log('ok', s); };
 const all = documents.map(d => d.text), START = `system Bakery
@@ -27,7 +28,7 @@ flow Bake when The oven gets Order
   The oven -> Shelf: Bread
 `;
 
-export async function run({ client }) {
+export async function run({ client, base }) {
   const { contentOf } = await import('../dist/core.js'), mia = { id: 'mia', name: 'Mia' }, as = (agent, name) => client.as({ agent, name, for: mia, session: agent }, { share: 'edit', max: 'manage' }), a = as('one', 'One'), b = as('two', 'Two');
   const good = async (who, name, input) => { const r = await who.call(name, input); if (!r.ok) ok(false, `${name} works`, r); return r.text; }, bad = async (name, input, words, what) => { const r = await a.call(name, input); ok(!r.ok && words.test(r.text), what, r); };
   const ask = (artifact, q, ...words) => good(b, 'artifact_systemmodel_query', { artifact, ask: q, words }), graph = async name => JSON.parse((await good(b, 'artifact_read', { artifact: name })).replace(/\n#! .*/g, '')), text = async name => (await ask(name, 'text')).replace(/\n#! .*/g, '');
@@ -40,6 +41,8 @@ export async function run({ client }) {
     const back = await text(`ex-${d.id}`), at = back.indexOf('system '), { changes } = compare(d.text, back.slice(at), { documents: all }), said = parse(d.text, { documents: all }).notices.length, issues = await ask(`ex-${d.id}`, 'issues');
     ok(!changes.length && (issues.match(/worth-a-look/g) || []).length === said, `${d.name}: in the server and back, with the ${said} things that are worth a look`, { changes, issues, back });
   }
+
+  await puts({ client, base, start: '../../blueprint/example/start.js', unread: 'refused' });
 
   await good(a, 'artifact_create', { artifact: 'bakery', type: 'systemmodel', title: 'Bakery' });
   await bad('artifact_systemmodel_describe', { artifact: 'bakery', text: START.replace('Counter -> The oven', 'Counter -> The owen') }, /line 20.*owen/s, 'a description with a mistake changes nothing, and says where it is');
