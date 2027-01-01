@@ -29,6 +29,11 @@
 #view.flat #crumbs{right:auto;padding-right:6px;border-radius:var(--ui-round-button);background:color-mix(in srgb,var(--ground) 88%,transparent)}
 #key{position:absolute;left:20px;bottom:calc(18px + var(--foot,0px));display:var(--key,flex);flex-wrap:wrap;gap:4px 16px;max-width:60%;pointer-events:none;color:var(--ui-soft);font:var(--ui-size-small)/var(--ui-leading) var(--ui-font)}
 #key span{display:flex;align-items:center;gap:8px}#key svg{width:34px;height:10px;overflow:visible}
+/* Finding something, over the drawing. Each row has the body, or the mark, that it has in there */
+.ui-dialog#find{position:absolute;inset:54px 0 auto;z-index:2;width:min(520px,calc(100% - 24px));max-height:calc(100% - 66px - var(--foot,0px));margin:0 auto}
+#find .hit{align-items:center;cursor:pointer}.hit>svg{flex:none;width:34px;height:38px}.hit .way{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.hit>div{flex:1}.hit b{display:block;font-weight:var(--ui-weight-control);overflow-wrap:anywhere}.hit small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* The panel: a part, a type, a flow or the whole, in words */
 aside{height:100%;overflow-y:auto;padding:var(--panel-pad,18px 20px 32px);overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ui-line) transparent}

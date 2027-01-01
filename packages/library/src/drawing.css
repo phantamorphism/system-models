@@ -62,7 +62,7 @@
 .labels.focus .name{opacity:.3}.labels.focus .chip{opacity:.25}.labels.focus .on{opacity:1}
 .item,.chip,.name,.slab,.badge{cursor:pointer}.ripple{fill:none;stroke-width:3}
 .item:hover .hop{filter:brightness(1.04)}
-.item.picked .t{stroke:var(--ink);stroke-width:1.4}
+.item.picked .t{stroke:var(--ink);stroke-width:1.4}.slab.picked .st{stroke:var(--ink);stroke-width:2.5}
 .ml{fill:none;stroke:#17161a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.ml.light{stroke:#fff}.word{fill:#17161a;font-weight:800}
 .removed .ml,.removed .word{opacity:.35}
 .item.out .hop{opacity:.7}
