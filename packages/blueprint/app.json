@@ -2,10 +2,11 @@
   "$schema": "https://raw.githubusercontent.com/phantamorphism/workerd-desktop/main/app.schema.json",
   "id": "phantamorphism.system-models-blueprint",
   "name": "Systems on Blueprint",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Systems kept as a graph: in 3D and as a board, with questions, checks and runs.",
   "icon": "cell/icon.png",
   "compatibilityDate": "2026-08-01",
+  "build": ["cd ../.. && npm ci", "cd ../.. && npm run cell:blueprint"],
   "workers": {
     "web": {
       "main": "cell/worker.js",

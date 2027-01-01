@@ -2,10 +2,11 @@
   "$schema": "https://raw.githubusercontent.com/phantamorphism/workerd-desktop/main/app.schema.json",
   "id": "phantamorphism.system-models",
   "name": "System models",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Systems in 3D that you can step into, drawn from a text that people and agents edit together.",
   "icon": "packages/artifact/cell/icon.png",
   "compatibilityDate": "2026-08-01",
+  "build": ["npm ci", "npm run cell"],
   "workers": {
     "web": {
       "main": "packages/artifact/cell/worker.js",

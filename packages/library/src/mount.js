@@ -44,7 +44,7 @@ const differs = () => before() !== given.text || [...plain.deps.keys()].some(dri
 const L = n => SV.label(model, n);
 
 let model, plain, sim, scene, layer, labels, gone = false;
-let view = { at: null, flow: null, data: false, does: null }, left = {}, pick = {}, compare = !!options.comparing, wanted = options.step ?? (options.onlyBuilt ? 0 : null), step = null, rest = !!options.hideRest, playing = options.playing === undefined ? !still : !!options.playing;
+let view = { at: null, flow: null, data: false, does: null }, left = {}, pick = {}, trail = null, compare = !!options.comparing, wanted = options.step ?? (options.onlyBuilt ? 0 : null), step = null, rest = !!options.hideRest, playing = options.playing === undefined ? !still : !!options.playing;
 let cam = { x: 0, y: 0, k: 1 }, moved = false, fitK = 1, dirty = true, move = null, els = new Map(), tokens = new Map(), fx = [], words = [], heldKey = {};
 const stage = $('stage');
 stage.innerHTML = SV.DEFS + '<g id="layers"></g><g id="labels" class="labels"></g>';
@@ -60,7 +60,8 @@ function rebuild(stay) { // a reader who stays, and has moved the drawing themse
   if (!model.roots.length && SV.entities(model).length) view = { at: null, flow: null, data: true }; // all there is to see so far
   if (view.flow && !model.flows.some(f => f.name === view.flow)) view.flow = null;
   if (view.does && !asked(view.does)) view.does = null;
-  if (pick.node && !node(pick.node) || pick.type && !type(pick.type)) pick = {};
+  if (pick.node && !node(pick.node) || pick.type && !type(pick.type) || pick.line && !pick.line.every(node)) pick = {};
+  trail = trail && node(trail.name) ? SV.reach(model, trail.name, trail.way) : null;
   sim = new SV.Sim(model, { step }); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
   draw(); if (held && where === spotOf()) { cam = held; moved = true; }
   chrome(); if (given.onProblems) given.onProblems(problems());
@@ -90,16 +91,21 @@ function fit() {
 }
 const settle = () => { move = null; [...layers.children].forEach(l => l !== layer && l.remove()); layer.removeAttribute('opacity'); }; // stops a move between levels where it was going
 // Moving between levels. dir 1 goes in, -1 comes out.
-function go(next, dir, at, keepPick) { view = { at: null, flow: null, data: false, does: null, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
+function go(next, dir, at, keepPick) { view = { at: null, flow: null, data: false, does: null, ...next }; if (!keepPick) pick = {}; if (view.flow || view.data || view.does) trail = null; draw({ dir, at }); chrome(); }
 const slab = name => view.data ? null : scene.slabs.find(s => s.name === name && name !== view.at);
 const spot = name => { const i = scene.items.get(name), r = scene.slabs.find(s => s.name === name); const p = i ? SV.P(i.cx, i.cy, i.z + 30) : r ? SV.P(r.x + r.w / 2, r.y + r.h / 2, r.z) : null; return p && [p[0] * cam.k + cam.x, p[1] * cam.k + cam.y]; };
 const enter = name => go({ at: name }, 1, spot(name));
-const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
+const up = () => { if (pick.node || pick.type || pick.line) { pick = {}; focus(); chrome(); } else if (trail) stop(); else if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
 const leave = () => go(left.at && node(left.at)?.children.length ? { at: left.at } : left.flow && model.flows.some(f => f.name === left.flow) ? { flow: left.flow } : {}, -1); // back to where they came from
 const data = () => { if (view.data) leave(); else { left = view; go({ data: true }, 1); } };
+// Following the lines from a part, over all levels: `way` is 'from' for what it reaches and 'to' for what reaches it. It lasts until somebody ends it.
+function follow(name, way) { trail = SV.reach(model, name, way); pick = {}; if (view.flow || view.data || view.does || !reached().size) go({ at: node(name).parent }, -1); focus(); chrome(); }
+const stop = () => { trail = null; focus(); chrome(); };
+/** What is lit here: the parts on this level that are on the way, or that hold something that is. */
+const reached = () => new Set([...scene.items.keys()].filter(n => node(n) && SV.leaves(model, n).some(x => trail.at.has(x))));
 function show(name) { // the level where this thing can be seen
   const n = node(name), was = SV.up(model, view.at || '').length, p = n.parent;
-  if (!scene.items.has(name) || view.does || view.flow && !model.flows.find(f => f.name === view.flow).steps.some(s => s.links.some(l => l.from === name || l.to === name))) go({ at: p }, SV.up(model, p || '').length >= was ? 1 : -1, null);
+  if (!scene.items.has(name) && !(view.at === p && slab(name)) || view.does || view.flow && !model.flows.find(f => f.name === view.flow).steps.some(s => s.links.some(l => l.from === name || l.to === name))) go({ at: p }, SV.up(model, p || '').length >= was ? 1 : -1, null);
   pick = { node: name }; focus(); chrome();
 }
 function showLink(l) {
@@ -116,6 +122,13 @@ function focus() {
   }
   const lit = new Set(), nodes = new Set(); let on = false;
   const e = pick.type && type(pick.type).entity;
+  if (pick.line) { // one connection, whatever runs along it
+    const r = scene.roads.find(r => pick.line.includes(r.a) && pick.line.includes(r.b)); if (r) { on = true; lit.add('r' + r.id); r.lanes.forEach((_, i) => lit.add(r.id + '.' + i)); nodes.add(r.a).add(r.b); }
+  } else if (trail && !pick.node && !pick.type && !view.flow && !view.data && !view.does) {
+    for (const n of reached()) nodes.add(n); on = nodes.size > 0; if (scene.items.has(trail.name)) nodes.add(trail.name);
+    for (const n of scene.items.keys()) if (node(n) && SV.up(model, n).includes(trail.name)) nodes.add(n);
+    scene.roads.forEach(r => r.lanes.forEach((l, i) => { if (l.links.some(x => trail.lines.has(x))) { on = true; lit.add(r.id + '.' + i).add('r' + r.id); nodes.add(r.a).add(r.b); } }));
+  }
   if (pick.type || pick.node) {
     on = true; if (pick.node) nodes.add(pick.node);
     if (pick.node && slab(pick.node)) for (const n of scene.items.keys()) if (node(n) && n !== pick.node && SV.up(model, n).includes(pick.node)) nodes.add(n); // it stands open here, so what is picked is all that stands on it
@@ -129,7 +142,7 @@ function focus() {
   layer.classList.toggle('focus', on); labels.classList.toggle('focus', on); scene.lit = { on, lit, nodes };
   layer.querySelectorAll('[data-lane]').forEach(x => x.classList.toggle('on', lit.has(x.dataset.lane)));
   layer.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('on', lit.has('r' + x.dataset.road)));
-  els.forEach((x, n) => { x.classList.toggle('on', nodes.has(n)); x.classList.toggle('picked', n === pick.node); }); layer.querySelectorAll('[data-slab]').forEach(x => x.classList.toggle('picked', x.dataset.slab === pick.node && view.at !== pick.node)); dirty = true;
+  els.forEach((x, n) => { x.classList.toggle('on', nodes.has(n)); x.classList.toggle('picked', n === (pick.node || !pick.type && !pick.line && trail && trail.name)); }); layer.querySelectorAll('[data-slab]').forEach(x => x.classList.toggle('picked', x.dataset.slab === pick.node && view.at !== pick.node)); dirty = true;
 }
 
 // ---- finding, and moving by keyboard ----
@@ -171,7 +184,7 @@ function walkTo(k) { // the nearest one that way, as it stands on the screen
   pick = view.data ? { type: to[0] } : { node: to[0] }; focus(); chrome(); if (!view.data) bring(to[0]);
   $('say').textContent = view.data ? to[0] : `${L(to[0])}, ${phrase(node(to[0]).kind)}${node(to[0]).children.length ? '. Enter steps inside' : ''}`;
 }
-const out = () => { const was = view.at; if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (was) { go({ at: node(was).parent }, -1); if (scene.items.has(was) || slab(was)) { pick = { node: was }; focus(); chrome(); } } else return false; return true; };
+const out = () => { const was = view.at; if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (was) { go({ at: node(was).parent }, -1); if (!trail && (scene.items.has(was) || slab(was))) { pick = { node: was }; focus(); chrome(); } } else return false; return true; };
 /** A key that was pressed while the reader is in here. Says whether it did something. */
 function press(e) {
   const k = e.key, mod = e.metaKey || e.ctrlKey, at = (e.composedPath && e.composedPath()[0]) || e.target, within = s => !!(at && at.closest && at.closest(s));
@@ -270,7 +283,7 @@ function crossing(name) { // every message over this thing's edge, with whoever 
   }
   return [ins, outs];
 }
-const ports = (arr, word) => arr.map(o => `<div class="port">${ty(o.t)}<span>${o.lone ? (word === 'to' ? 'handed back' : o.who[0]) + '</span></div>' : (o.s === 'removed' ? 'no longer ' : o.s === 'added' ? 'new, ' : '') + `${word} ${esc(o.who.map(L).join(', '))}</span></div>`}`).join('');
+const ports = (arr, word) => arr.map(o => `<div class="port">${ty(o.t)}<span>${o.lone ? (word === 'to' ? 'handed back' : o.who[0]) + '</span></div>' : (o.s === 'removed' ? 'no longer ' : o.s === 'added' ? 'new, ' : '') + `${word} ${o.who.map(w => `<button data-show="${esc(w)}"><u>${esc(L(w))}</u></button>`).join(', ')}</span></div>`}`).join('');
 const looks = at => { const x = model.notices.filter(q => q.design ? false : !at || q.at === at || q.at && SV.up(model, q.at).includes(at)); return x.length ? '<h3 class="ui-label">Worth a look</h3>' + x.map(q => note(q)).join('') : ''; };
 const note = q => !q.at ? `<div class="ui-item ui-notice ui-is-wait row warn"><b>${esc(q.msg)}</b></div>` : `<button class="ui-item ui-notice ui-is-wait row warn" data-show="${esc(q.tie ? q.tie.from : q.at)}"><b>${esc(q.msg)}</b><small>in ${esc(L(q.at))}</small></button>`; // one about the whole document leads nowhere
 const joined = (h, arr) => arr.length ? `<h3 class="ui-label">${h}</h3>` + arr.map(([n, s]) => `<button class="ui-item row" data-show="${esc(n)}"><b>${esc(L(n))}</b>${s ? `<span class="mk ${s}" title="${s}"></span>` : ''}<small>${esc(phrase(node(n).kind))}${node(n).parent ? ', in ' + esc(L(node(n).parent)) : ''}</small></button>`).join('') : '';
@@ -280,6 +293,26 @@ const runs = n => { // code shows what depends on what, so this is the way to se
   return fs.length ? '<h3 class="ui-label">See what runs through it</h3>' + fs.map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}</small></button>`).join('') : '';
 };
 const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'reads got old data', stale: 'times it took in old data', skipped: 'left out, because too much was waiting for the drawing to keep' };
+const WAYS = { from: ['What it reaches', 'reaches'], to: ['What reaches it', 'reaches'] }, steps = n => `${n} step${n === 1 ? '' : 's'}`;
+const ways = n => { // how far one gets from here along the lines, either way
+  const all = ['from', 'to'].map(w => [w, SV.reach(model, n.name, w)]).filter(([, r]) => r.at.size); if (!all.length) return '';
+  return '<h3 class="ui-label">Follow the lines</h3>' + all.map(([w, r]) => `<button class="ui-item row" data-follow="${w}" data-of="${esc(n.name)}"><b>${WAYS[w][0]}</b><small>${r.at.size} part${r.at.size === 1 ? '' : 's'}, ${r.far === 1 ? 'all one step away' : `up to ${steps(r.far)} away`}</small></button>`).join('');
+};
+const trailName = () => trail.way === 'from' ? `What ${L(trail.name)} reaches` : `What reaches ${L(trail.name)}`;
+function trailPanel() { // every part on the way, nearest first, and how one got there
+  const other = trail.way === 'from' ? 'to' : 'from', back = SV.reach(model, trail.name, other), how = x => { const { line, from } = trail.by.get(x), who = L(from); return line.type ? `${line.type} ${trail.way === 'from' ? 'from' : 'to'} ${who}` : line.kind === 'uses' ? trail.way === 'from' ? `depends on ${who}` : `${who} depends on it` : trail.way === 'from' ? `kept by ${who}` : `keeps ${who}`; };
+  const rows = i => [...trail.at].filter(([, k]) => k === i).map(([x]) => `<button class="ui-item row" data-show="${esc(x)}"><b>${esc(L(x))}</b><small>${esc(how(x))}${node(x).parent ? `. In ${esc(SV.up(model, x).slice(1).map(L).join(', in '))}` : ''}</small></button>`).join('');
+  return `<h2>${esc(trailName())}</h2><p>${trail.at.size ? `${trail.at.size} part${trail.at.size === 1 ? '' : 's'}, along every line there is, whichever flow it belongs to. They stay lit while you step in and out.` : 'Nothing: no line leads ' + (trail.way === 'from' ? 'on from it.' : 'to it.')}</p>`
+    + Array.from({ length: trail.far }, (_, i) => `<h3 class="ui-label">${i ? steps(i + 1) + ' away' : 'Next to it'}</h3>${rows(i + 1)}`).join('')
+    + `<h3 class="ui-label">And then</h3>${back.at.size ? `<button class="ui-item row" data-follow="${other}" data-of="${esc(trail.name)}"><b>${esc(other === 'from' ? `What ${L(trail.name)} reaches` : `What reaches ${L(trail.name)}`)}</b><small>The other way</small></button>` : ''}<button class="ui-item row" data-stop><b>Stop following</b></button>`;
+}
+function linePanel([a, b]) { // everything that runs between two parts here, also what runs between things deeper inside them
+  const r = scene.roads.find(r => [a, b].includes(r.a) && [a, b].includes(r.b)), lanes = r ? r.lanes.flatMap(l => l.links.map(x => [x, l.fwd ? r.a : r.b, l.fwd ? r.b : r.a])) : [];
+  const flows = x => [...new Set(x.flows || [])].map(f => { const q = model.flows.find(y => y.name === f); return q && q.label || f; }).join(', ');
+  const row = ([x, from, to]) => { const deep = x.from !== from || x.to !== to ? `${L(x.from)} → ${L(x.to)}. ` : ''; return x.type ? `<button class="ui-item row" data-link="${model.links.indexOf(x)}"><b>${esc(x.type)}</b>${x.status ? `<span class="mk ${x.status}" title="${x.status}"></span>` : ''}<small>${esc(deep)}${x.kind === 'read' ? 'Read' : x.kind === 'stream' ? 'Streamed' : 'Sent'}${x.ops ? ` by ${esc(x.ops.join(', '))}` : ''}${flows(x) ? ` in ${esc(flows(x))}` : x.dead ? ' when it is given up on' : ', in no flow'}</small></button>` : `<div class="ui-item row"><b>${esc(x.kind === 'uses' ? 'Depends on it' : 'Keeps its interface')}</b>${x.status ? `<span class="mk ${x.status}" title="${x.status}"></span>` : ''}<small>${esc(deep)}</small></div>`; };
+  const way = (from, to) => { const all = lanes.filter(x => x[1] === from); return all.length ? `<h3 class="ui-label">${esc(L(from))} to ${esc(L(to))}</h3>` + all.map(row).join('') : ''; };
+  return `<h2>${esc(L(a))} and ${esc(L(b))}</h2><p>What runs between them. Each leads to the two that really talk to each other.</p>${way(a, b)}${way(b, a)}<h3 class="ui-label">The two of them</h3>${[a, b].map(n => `<button class="ui-item row" data-show="${esc(n)}"><b>${esc(L(n))}</b><small>${esc(phrase(node(n).kind))}</small></button>`).join('')}`;
+}
 const nature = n => { const w = SV.natureWords(model, n).filter(([k]) => k !== 'Works like'), q = n.nat || {}; return (w.length ? `<h3 class="ui-label">How it behaves</h3><dl class="ui-facts">${w.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${a === 'One for each' && type(b) ? ty(b) : esc(b)}</dd>`).join('')}</dl><p id="tale"></p>` : '') + (q.limits && q.limits.length ? `<h3 class="ui-label">Limits</h3><ul class="plain">${q.limits.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''); };
 const held = (n, r) => { const q = n.promise && n.promise.get(r.name); return q ? `<small class="how">${q.how}${q.why ? `: ${esc(q.why)}` : ''}</small>` : ''; }, swap = k => { const no = SV.lacks(k); return `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>${no.length ? `, which has no ${esc(no.join(', '))}` : ''}`; };
 const ops = n => { const c = n.is && model.contracts.get(n.is); if (!c || c.inCode) return ''; const used = new Set(model.links.filter(l => l.status !== 'removed' && (l.to === n.name || l.from === n.name)).flatMap(l => l.ops || [])); return `<h3 class="ui-label">Contract: ${esc(n.is)}</h3><ul class="ops">${c.rules.map(r => `<li class="${used.has(r.name) ? 'used' : ''}${n.promise && n.promise.has(r.name) ? ` ${n.promise.get(r.name).how.replace('in ', '')}` : ''}"><b>${esc(r.name)}</b><small>${esc(r.sig || r.types.join(', '))}</small>${held(n, r)}</li>`).join('')}</ul>${used.size ? '<p>The dark ones are used here.</p>' : ''}`; };
@@ -302,7 +335,7 @@ function nodePanel(n) {
     + `<div class="body"><div class="ports in">${ports(ins, 'from')}</div><div class="core">${n.methods && n.methods.length ? `<ul class="asks">${n.methods.map(q => `<li>${esc(q.name)}<small>${esc(q.sig)}</small></li>`).join('')}</ul>` : n.state.length ? `<ul>${n.state.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : `<ul><li>${kids.length ? kids.length + (kids.length === 1 ? ' thing inside' : ' things inside') : ['step', 'route', 'function'].includes(n.act) ? 'Keeps nothing' : 'No state described'}</li></ul>`}<div id="lately"></div></div><div class="ports outs">${ports(outs, 'to')}</div></div>`
     + (kids.length && view.at !== n.name ? `<button class="ui-button ui-main go" data-enter="${esc(n.name)}">Step inside</button>` : '')
     + (code || SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (view.at === n.name || !code ? looks(SV.hostOf(model, n.name)) : '') : '')
-    + like(n) + nature(n)
+    + ways(n) + like(n) + nature(n)
     + (!code && !SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (x => x)(looks(n.name)) : '')
     + ops(n) + runs(n)
     + (n.exposes ? `<h3 class="ui-label">Exposes</h3><p>${esc(n.exposes.join(', '))}. Everything else in it is its own business.</p>` : '')
@@ -378,10 +411,10 @@ function systemPanel() {
     + under('Step inside', model.roots.filter(r => node(r).children.length).map(r => `<button class="ui-item row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('')) + reach();
 }
 function chrome() {
-  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.data ? dataPanel() : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.does ? designPanel(model.design.parts.get(view.does)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
+  const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : pick.line ? linePanel(pick.line) : trail ? trailPanel() : view.data ? dataPanel() : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.does ? designPanel(model.design.parts.get(view.does)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
   if (p) p.scrollTop = 0;
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
-  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button class="ui-button ui-plain" data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && !view.does && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button class="ui-button ui-plain" aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button class="ui-button ui-plain" aria-current="true">Data model</button>' : view.does ? `<i>/</i><button class="ui-button ui-plain" aria-current="true">${esc(SV.label(model.design.model, view.does))}, in ${esc(model.design.name)}</button>` : '');
+  $('crumbs').innerHTML = bits.map(([t, n], i) => `<button class="ui-button ui-plain" data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && !view.does && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button class="ui-button ui-plain" aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button class="ui-button ui-plain" aria-current="true">Data model</button>' : view.does ? `<i>/</i><button class="ui-button ui-plain" aria-current="true">${esc(SV.label(model.design.model, view.does))}, in ${esc(model.design.name)}</button>`  : '') + (trail ? `<span class="ui-chip">${esc(trailName())}<button class="ui-button ui-plain ui-only" data-stop aria-label="Stop following" title="Stop following">×</button></span>` : '');
   if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } tools(); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').hidden = view.data; }
   $('view').classList.toggle('flat', view.data); $('data').hidden = !SV.entities(plain).some(t => t.fields.length); $('data').setAttribute('aria-pressed', view.data);
   const kinds = new Set(view.data ? scene.lines.flatMap(l => [l.near, l.far]) : scene.roads.flatMap(r => r.lanes.map(l => l.kind))); for (const k of ['planned', 'past']) if (layer.querySelector('.' + k)) kinds.add(k); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
@@ -405,8 +438,9 @@ function live() {
 
 // ---- what the host sees ----
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
-const state = () => ({ at: view.at, flow: view.flow, data: view.data, does: view.does, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: step === 0, steps: SV.points(model), step, rest: !view.data && !view.does && SV.anyAway(model, step), hideRest: rest, differs: differs(), problems: problems(), notices: notices() });
-function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d = false, does = null }) { // names that aren't there lead to the top
+const state = () => ({ at: view.at, flow: view.flow, data: view.data, does: view.does, node: pick.node || null, type: pick.type || null, from: trail && trail.way === 'from' ? trail.name : null, to: trail && trail.way === 'to' ? trail.name : null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: step === 0, steps: SV.points(model), step, rest: !view.data && !view.does && SV.anyAway(model, step), hideRest: rest, differs: differs(), problems: problems(), notices: notices() });
+function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d = false, does = null, from = null, to = null }) { // names that aren't there lead to the top
+  if (from && node(from) || to && node(to)) { follow(from && node(from) ? from : to, from && node(from) ? 'from' : 'to'); return; } trail = null;
   if (d && SV.entities(model).length) { if (!view.data) { left = view; go({ data: true }, 1); } pick = t && type(t) ? { type: t } : {}; focus(); chrome(); return; }
   if (asked(does)) { if (view.does !== does) go({ does }, 1); pick = {}; focus(); chrome(); return; }
   const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
@@ -426,7 +460,7 @@ function update(next = {}) { // text, before, documents, theme, comparing, playi
   if (anew) moved = false; // other parts in the drawing, so it is fitted anew
   if (has('playing') && !!next.playing !== playing) { playing = !!next.playing; look = true; }
   const place = next.place, named = place && Object.values(place).some(Boolean);
-  if (read) { if (place) { view = { at: null, flow: null, data: false }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
+  if (read) { if (place) { view = { at: null, flow: null, data: false }; pick = {}; trail = null; } rebuild(!place); if (named) { goTo(place); settle(); } }
   else if (place) goTo(place); else if (look) chrome();
 }
 // Lights up parts for a moment, such as what somebody else has just changed. What is out of sight shows on whatever holds it.
@@ -461,6 +495,8 @@ roots.forEach(r => r.addEventListener('click', e => {
   else if (d.show) { if (node(d.show).holds && node(d.show).kind !== 'sample') { pick = { type: node(d.show).holds }; focus(); chrome(); } else show(d.show); }
   else if (d.flow) go({ flow: d.flow }, 1);
   else if (d.does) go({ does: d.does }, 1);
+  else if (d.follow) follow(d.of, d.follow);
+  else if (d.stop !== undefined) stop();
   else if (d.point) update({ step: +d.point === step ? null : +d.point });
   else if (d.link) showLink(model.links[+d.link]);
   else if (d.change) { const c = model.changes[+d.change]; if (c.flow) { if (model.flows.some(f => f.name === c.flow)) go({ flow: c.flow }, 1); } else if (c.def) { if (c.at) show(c.at); } else if (c.node) show(c.node); else if (c.type) { pick = { type: c.type }; focus(); chrome(); } else if (c.tie) show(c.link.from); else { pick = { type: c.link.type }; showLink(c.link); } }
@@ -488,7 +524,11 @@ const middle = f => zoomAt(f, stage.clientWidth / 2, stage.clientHeight / 2); $(
 stage.classList.toggle('shares', given.scroll === 'page'); if (given.keys || given.scroll === 'page') stage.tabIndex = 0;
 stage.addEventListener('wheel', e => { if (given.scroll === 'page' && !main.activeElement && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); if (e.ctrlKey || e.metaKey || !e.deltaX && Math.abs(e.deltaY) >= 40) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX - r.left, e.clientY - r.top); else { cam.x -= e.deltaX; cam.y -= e.deltaY; dirty = moved = true; } }, { passive: false });
 const fingers = new Map(); let dragged = 0, target = null;
-stage.addEventListener('pointerdown', e => { if (move) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { dragged = 0; target = e.target; } stage.setPointerCapture(e.pointerId); });
+stage.addEventListener('contextmenu', e => { // picks what would otherwise open, so that one can read about it, and follow its lines, from out here
+  const n = e.target.closest('[data-node]'), s = e.target.closest('[data-slab]'), name = n ? n.dataset.node : s && s.dataset.slab; if (move || !node(name) || node(name).holds || name === view.at) return;
+  e.preventDefault(); target = null; pick = { node: name }; focus(); chrome();
+});
+stage.addEventListener('pointerdown', e => { if (move || e.button > 1) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { dragged = 0; target = e.target; } stage.setPointerCapture(e.pointerId); });
 stage.addEventListener('pointermove', e => {
   const p = fingers.get(e.pointerId); if (!p) return; const q = [e.clientX, e.clientY], r = stage.getBoundingClientRect();
   if (fingers.size === 2) { const o = [...fingers].find(f => f[0] !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, b = Math.hypot(q[0] - o[0], q[1] - o[1]); zoomAt(b / a, (q[0] + o[0]) / 2 - r.left, (q[1] + o[1]) / 2 - r.top); dragged = 99; }
@@ -503,7 +543,7 @@ function tap(t) {
   else if (view.does) { const x = n && n.dataset.node, r = s && s.dataset.slab; if (node(x)) return show(x); if (node(r)) return enter(r); pick = {}; } // the design's own part leads nowhere, it is what this level is about
   else if (n && node(n.dataset.node).holds && node(n.dataset.node).kind !== 'sample') pick = { type: node(n.dataset.node).holds };
   else if (n) { const x = node(n.dataset.node); if (x.children.length) return enter(x.name); if (pick.node === x.name) pick = {}; else if (scene.items.get(x.name)?.ext) return show2(x.name); else pick = { node: x.name }; }
-  else if (l) { const [r, i] = l.dataset.lane.split('.'), lane = scene.roads[r].lanes[i]; pick = lane.types.length ? { type: lane.types[0] } : { node: lane.fwd ? scene.roads[r].a : scene.roads[r].b }; }
+  else if (l) { const [r, i] = l.dataset.lane.split('.'), lane = scene.roads[r].lanes[i]; pick = node(scene.roads[r].a) && node(scene.roads[r].b) && !view.flow ? { line: [scene.roads[r].a, scene.roads[r].b] } : lane.types.length ? { type: lane.types[0] } : { node: lane.fwd ? scene.roads[r].a : scene.roads[r].b }; }
   else if (s && s.dataset.slab !== view.at && !view.flow) return enter(s.dataset.slab);
   else pick = {};
   focus(); chrome();

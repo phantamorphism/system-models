@@ -2,15 +2,17 @@
 
 The same systems, kept as a graph instead of as text. Blueprint is a graph engine with a document type of its own for [artifacts](https://github.com/phantamorphism/artifacts). It brings the document, the questions and commands that agents use, history, drafts and the board. This folder brings what makes it a system: the kinds of parts, how they look, the checks, the simulation and the 3D view. `packages/artifact` stays as it is: `npm run artifacts` keeps a system as text, with the text to type in beside the drawing.
 
-**Blueprint is not in this repository, and neither is anything built from it.** You need a checkout of it. Without one this folder still builds and its tests still run, but it can't be started.
+**Blueprint is not in this repository, and neither is anything built from it.** To start it you need to be able to read Blueprint's repository. Without that this folder still builds and its tests still run.
 
 ## See it
 
-With Node 22.6 or later, [Bun](https://bun.sh) and git, and with `bun install` run once in the checkout of Blueprint:
+With Node 22.6 or later, [Bun](https://bun.sh) and git:
 
-    BLUEPRINT=<path to Blueprint> npm run blueprint
+    npm run blueprint
 
-It prints a link to the viewer, with four of the examples in it. Without `BLUEPRINT` it tries the folder `blueprint` beside this repository. The first start gets artifacts from GitHub into the checkout of Blueprint. `ARTIFACTS=<path>` takes a checkout of your own, from commit `0020b2a` on.
+It prints a link to the viewer, with four of the examples in it. The first start gets Blueprint from GitHub into `packages/blueprint/.blueprint`, which git ignores, with the sign-in that Git has already. That works once `git ls-remote https://github.com/phantamorphism/blueprint` does. It takes the version that `"follows"` names in `package.json` here. Nothing raises that by itself, because the tests on GitHub can't read a private repository: change it by hand, and try `npm run blueprint -- --check` with it.
+
+If there is a folder `blueprint` beside this repository, that is used as it is, and `BLUEPRINT=<path>` takes a checkout somewhere else. Run `bun install` in it once. Artifacts comes along with Blueprint. `ARTIFACTS=<path>` takes a checkout of your own, from commit `0020b2a` on.
 
 It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Documents of `npm run artifacts` can't be opened here, nor the other way round: keep the two folders apart. To take one along, put its text in with `--put`. Ctrl-C ends everything it started, and so does any other end of that command.
 
@@ -18,13 +20,17 @@ It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes 
 
 ### In Cell
 
-It is an app for [Cell](https://github.com/phantamorphism/workerd-desktop) too, called Systems on Blueprint there. From the top of the repository, with the same `BLUEPRINT` and `ARTIFACTS`:
+It is an app for [Cell](https://github.com/phantamorphism/workerd-desktop) too, called Systems on Blueprint there. Cell gets it from Git, and says when there is a new version:
 
-    BLUEPRINT=<path to Blueprint> npm run cell:blueprint     # builds what it runs. Again after every update, of Blueprint too
+    cell install phantamorphism/system-models#:packages/blueprint
+
+It gets Blueprint in the same way as above, into Cell's own copy of this repository, so it needs the same. From a folder of yours, to work on it, from the top of the repository and with the same `BLUEPRINT` and `ARTIFACTS`:
+
+    npm run cell:blueprint                                   # builds what it runs. Again after every update, of Blueprint too
     npm run cell:blueprint -- --documents                    # once: copies the documents of npm run blueprint, with their history
     cell packages/blueprint                                  # adds it to Cell and opens it
 
-What is said about Cell in the [README of packages/artifact](../artifact/README.md#in-cell) holds here too. Blueprint is read from its folder on your computer, and nothing of it gets into this repository.
+What is said about Cell in the [README of packages/artifact](../artifact/README.md#in-cell) holds here too.
 
 ## What is there
 
