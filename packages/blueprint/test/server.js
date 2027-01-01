@@ -57,6 +57,8 @@ export async function run({ client }) {
   const lib = 'library Bakery words\nentity Cake as box\n  name: text\nshape cakestand\n  cylinder 20 10\n'; await good(a, 'artifact_systemmodel_bring', { artifact: 'bakery', text: lib }); await edit('bakery', { op: 'addNode', node: { id: 'stand', kind: 'cakestand', label: 'Cake stand' } }, { op: 'addEdge', edge: { from: 'shelf', to: 'stand', kind: 'message', props: { type: 'Cake' } } });
   ok(/use .*Bakery words\n/.test(await text('bakery')) && /link Shelf -> Cake stand: Cake/.test(await text('bakery')) && /\nwith library Bakery words\n {2}entity Cake as box\n/.test(await text('bakery')), 'a library that is brought in, with a type and a kind from it', await text('bakery'));
   await good(a, 'artifact_systemmodel_bring', { artifact: 'bakery', text: lib.replace('name: text', 'name: text\n  price: money') }); ok(/price: money/.test(await text('bakery')), 'and brought up to date');
+  await good(a, 'artifact_systemmodel_rename', { artifact: 'bakery', from: 'Bread', to: 'Loaf' }); g = await graph('bakery'); ok(g.nodes.some(n => n.id === 'Loaf') && !/Bread/.test(await text('bakery')) && g.edges.find(e => e.to === 'shelf').id === line.id, 'a type gets another name everywhere', await text('bakery'));
+  await bad('artifact_systemmodel_edit', { artifact: 'bakery', ops: [{ op: 'updateNode', id: 'Loaf', set: { label: 'Roll' } }] }, /rename/, 'and not by its label alone');
   await bad('artifact_systemmodel_kind', { artifact: 'bakery', name: 'pan', lines: 'boks 10 10 10' }, /boks|line/i, 'and one that can\'t be drawn is refused');
 
   const run = await ask('ex-orders', 'run', '120'); ok(/took in \d+/.test(run), 'acted out, it says what each part went through', run); console.log(run.split('\n').slice(0, 6).join('\n'));

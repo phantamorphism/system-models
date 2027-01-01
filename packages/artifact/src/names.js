@@ -24,14 +24,14 @@ export function names(node) {
     return out;
   }
   if (inside === 'look') return out;
-  if (inside === 'flow') {
-    if (!(r = line.match(/^(.+?)(\s+(?:~>|->|<-)\s+)(.+?)(\s*:\s*)(.+)$/))) return out;
-    let at = 0; for (const p of r[1].split(/(\s+or\s+)/)) { if (!/^\s+or\s+$/.test(p)) add('part', p, at); at += p.length; }
+  const step = start => { // "A or B -> C: Type", from this place in the line on
+    if (!(r = line.slice(start).match(/^(.+?)(\s+(?:~>|->|<-)\s+)(.+?)(\s*:\s*)(.+)$/))) return;
+    let at = start; for (const p of r[1].split(/(\s+or\s+)/)) { if (!/^\s+or\s+$/.test(p)) add('part', p, at); at += p.length; }
     add('part', r[3], at += r[2].length); at += r[3].length + r[4].length;
     let type = null, by = false; for (const w of r[5].matchAll(/\S+/g)) { if (w[0][0] === '+' || w[0] === 'new') continue; if (type && w[0] === 'by') { by = true; continue; } if (by) { by = false; continue; } type = w; }
     if (type) add('type', type[0], at + type.index);
-    return out;
-  }
+  };
+  if (inside === 'flow') { step(0); return out; }
   if (inside === 'part') {
     if (up.kind === 'interface' && !/^(note|is|uses)\s*:/.test(line) && /^\w+\s*:/.test(line)) { types(value()); return out; }
     if (NATURE.test(line)) { each('kind', value()); return out; }
@@ -48,6 +48,7 @@ export function names(node) {
     if ((r = line.match(/^(with\s+(system|library)\s+)(\S.*)$/))) { node.what = 'with'; add('system', r[3], r[1].length, true); return out; }
     if (/^use\s/.test(line)) { each('system', 3); return out; }
     if (/^about\s/.test(line)) return out;
+    if ((r = line.match(/^link\s+/)) && / (?:~>|->|<-) /.test(line)) { step(r[0].length); return out; }
     if ((r = line.match(/^(does\s+)(\S.*)$/))) { add('design', r[2], r[1].length); return out; }
     if ((r = line.match(/^((?:entity|message|event)\s+)(\w+)(?:(\s+as\s+)(\w+))?$/))) { node.what = 'type'; add('type', r[2], r[1].length, true); if (r[4]) add('look', r[4], r[1].length + r[2].length + r[3].length); return out; }
     if ((r = line.match(/^((shape|look|icon)\s+)(\S+)$/))) { node.what = r[2] === 'shape' ? 'shape' : 'look'; add(r[2] === 'shape' ? 'kind' : 'look', r[3], r[1].length, true); return out; }
