@@ -30,6 +30,9 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   ok(!p.seen.listeners.length && Object.keys(w).join() === keys && !w.localStorage.length, 'nothing is hung on the page, its window or its storage', p.seen.listeners);
   tap(w, find(r, 'Note keeper'));
   ok(m.state.node === 'Note keeper' && said.changes.at(-1).node === 'Note keeper' && r.querySelector('#panel h2').textContent === 'Note keeper', 'picking a part shows it and tells the host');
+  const heads = () => [...r.querySelectorAll('#panel h3')].map(h => h.textContent).join();
+  m.update({ text: 'system Mine\nserver One\n' }); ok(heads() === '', 'the panel has no heading with nothing under it', heads());
+  m.update({ text: 'system Mine\nentity Word\nserver One\n  process Two\nserver Three\nflow Say every 4s\n  Two -> Three: Word\n' }); ok(heads() === 'Follow a flow,What moves through it,Step inside', 'and each of them where there is something', heads());
   m.update({ text: 'system Mine\nserver One\n  process Two\nserver Three\nWhat?\n' }); w.tick(5);
   ok(parts(r).join() === 'Two,Three' || parts(r).includes('Two') && parts(r).includes('Three'), 'a new text is drawn', parts(r));
   ok(m.state.problems.length === 1 && said.problems.at(-1)[0].line === 5 && m.state.node === null, 'and what is wrong with it is told');

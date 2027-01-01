@@ -292,10 +292,11 @@ function libraryPanel() {
     + (c.length ? '<h3 class="ui-label">Contracts</h3>' + c.map(x => `<div class="ui-item row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
 }
 const reach = () => model.deps.size ? '<h3 class="ui-label">Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : model.does && model.does.name === n ? 'the design that it carries out' : 'a system that stands inside it')).join('') : '';
+const under = (head, rows) => rows ? `<h3 class="ui-label">${head}</h3>${rows}` : ''; // no heading over nothing
 function systemPanel() {
-  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${designs()}<h3 class="ui-label">Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join('')
-    + `<h3 class="ui-label">What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
-    + `<h3 class="ui-label">Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="ui-item row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
+  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${designs()}` + under('Follow a flow', model.flows.filter(f => !f.doc).map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join(''))
+    + (model.types.size ? `<h3 class="ui-label">What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>` : '')
+    + under('Step inside', model.roots.filter(r => node(r).children.length).map(r => `<button class="ui-item row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('')) + reach();
 }
 function chrome() {
   const p = $('panel'); if (p) p.innerHTML = pick.type ? typePanel(type(pick.type)) : pick.node ? nodePanel(node(pick.node)) : view.data ? dataPanel() : view.flow ? flowPanel(model.flows.find(f => f.name === view.flow)) : view.does ? designPanel(model.design.parts.get(view.does)) : view.at ? nodePanel(node(view.at)) : compare ? changePanel() : model.kind === 'library' ? libraryPanel() : systemPanel();
