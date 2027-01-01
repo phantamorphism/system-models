@@ -26,7 +26,7 @@ const PANEL = '<aside id="panel" class="ui" aria-label="Details"></aside>';
 
 export function mount(element, options = {}) {
 const doc = element && element.ownerDocument, win = doc && doc.defaultView; if (!win) throw new TypeError('mount needs an element of a page to draw in');
-const given = { text: '', before: null, documents: [], theme: 'auto', panel: true, controls: true, keys: true, scroll: 'page', onChange: null, onProblems: null, onOpen: null };
+const given = { text: '', before: null, documents: [], theme: 'auto', panel: true, controls: true, keys: true, scroll: 'page', onChange: null, onProblems: null, onOpen: null, onFile: null };
 for (const k of Object.keys(given)) if (options[k] !== undefined) given[k] = options[k];
 
 // Shadow roots, so that this page's styles and ids and the host's never meet. The panel gets its own when it stands somewhere else.
@@ -287,7 +287,8 @@ function drawLabels() {
   labels.removeAttribute('opacity'); labels.innerHTML = SV.drawLabels(scene, cam, pick);
   if (scene.lit?.on) {
     labels.querySelectorAll('.name').forEach(x => x.classList.toggle('on', scene.lit.nodes.has(x.dataset.node)));
-    labels.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', scene.lit.lit.has('r' + x.dataset.r) && (!pick.type || x.dataset.type === pick.type || type(x.dataset.type).entity === type(pick.type).entity)));
+    const only = view.line !== null && !pick.node && !pick.type && flowOf().steps[view.line].type; // while one step is shown, its own word
+    labels.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', scene.lit.lit.has('r' + x.dataset.r) && (!only || x.dataset.type === only) && (!pick.type || x.dataset.type === pick.type || type(x.dataset.type).entity === type(pick.type).entity)));
   }
 }
 
@@ -340,6 +341,13 @@ function linePanel([a, b]) { // everything that runs between two parts here, als
   const way = (from, to) => { const all = lanes.filter(x => x[1] === from); return all.length ? `<h3 class="ui-label">${esc(L(from))} to ${esc(L(to))}</h3>` + all.map(row).join('') : ''; };
   return `<h2>${esc(L(a))} and ${esc(L(b))}</h2><p>What runs between them. Each leads to the two that really talk to each other.</p>${way(a, b)}${way(b, a)}<h3 class="ui-label">The two of them</h3>${[a, b].map(n => `<button class="ui-item row" data-show="${esc(n)}"><b>${esc(L(n))}</b><small>${esc(phrase(node(n).kind))}</small></button>`).join('')}`;
 }
+const FILES = 12, placeText = q => q.file + (q.line && !q.url?.startsWith(q.file) ? ':' + q.line : '');
+const places = n => { // where its code is, and that of everything in it
+  const q = SV.placeOf(model, n.name), deep = [...model.nodes.values()].filter(x => x !== n && x.file && x.status !== 'removed' && SV.up(model, x.name).includes(n.name)), t = q && esc(placeText(q)), at = esc(n.name);
+  return (q ? `<h3 class="ui-label">Where its code is</h3><div class="ui-item row file"><b>${given.onFile ? `<button data-file="${at}"><u>${t}</u></button>` : q.url ? `<a class="ui-link" href="${esc(q.url)}" target="_blank" rel="noopener noreferrer">${t}</a>` : t}</b><button class="ui-button ui-plain" data-copy="${esc(q.url && !given.onFile ? q.url : placeText(q))}">Copy</button></div>` : '')
+    + (deep.length ? `<h3 class="ui-label">Files in it</h3>${deep.slice(0, FILES).map(x => `<button class="ui-item row" data-show="${esc(x.name)}"><b>${esc(placeText(SV.placeOf(model, x.name)))}</b><small>${esc(L(x.name))}</small></button>`).join('')}${deep.length > FILES ? `<p>And ${deep.length - FILES} more, further in.</p>` : ''}` : '');
+};
+function copy(b) { const said = ok => { b.textContent = ok ? 'Copied' : 'Press copy'; }, by = () => { const s = doc.getSelection && doc.getSelection(); if (s && s.selectAllChildren) s.selectAllChildren(b.parentElement.querySelector('b')); said(false); }; const c = win.navigator.clipboard; if (c && c.writeText) c.writeText(b.dataset.copy).then(() => said(true), by); else by(); }
 const nature = n => { const w = SV.natureWords(model, n).filter(([k]) => k !== 'Works like'), q = n.nat || {}; return (w.length ? `<h3 class="ui-label">How it behaves</h3><dl class="ui-facts">${w.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${a === 'One for each' && type(b) ? ty(b) : esc(b)}</dd>`).join('')}</dl><p id="tale"></p>` : '') + (q.limits && q.limits.length ? `<h3 class="ui-label">Limits</h3><ul class="plain">${q.limits.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''); };
 const held = (n, r) => { const q = n.promise && n.promise.get(r.name); return q ? `<small class="how">${q.how}${q.why ? `: ${esc(q.why)}` : ''}</small>` : ''; }, swap = k => { const no = SV.lacks(k); return `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>${no.length ? `, which has no ${esc(no.join(', '))}` : ''}`; };
 const ops = n => { const c = n.is && model.contracts.get(n.is); if (!c || c.inCode) return ''; const used = new Set(model.links.filter(l => l.status !== 'removed' && (l.to === n.name || l.from === n.name)).flatMap(l => l.ops || [])); return `<h3 class="ui-label">Contract: ${esc(n.is)}</h3><ul class="ops">${c.rules.map(r => `<li class="${used.has(r.name) ? 'used' : ''}${n.promise && n.promise.has(r.name) ? ` ${n.promise.get(r.name).how.replace('in ', '')}` : ''}"><b>${esc(r.name)}</b><small>${esc(r.sig || r.types.join(', '))}</small>${held(n, r)}</li>`).join('')}</ul>${used.size ? '<p>The dark ones are used here.</p>' : ''}`; };
@@ -362,7 +370,7 @@ function nodePanel(n) {
     + `<div class="body"><div class="ports in">${ports(ins, 'from')}</div><div class="core">${n.methods && n.methods.length ? `<ul class="asks">${n.methods.map(q => `<li>${esc(q.name)}<small>${esc(q.sig)}</small></li>`).join('')}</ul>` : n.state.length ? `<ul>${n.state.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : `<ul><li>${kids.length ? kids.length + (kids.length === 1 ? ' thing inside' : ' things inside') : ['step', 'route', 'function'].includes(n.act) ? 'Keeps nothing' : 'No state described'}</li></ul>`}<div id="lately"></div></div><div class="ports outs">${ports(outs, 'to')}</div></div>`
     + (kids.length && view.at !== n.name ? `<button class="ui-button ui-main go" data-enter="${esc(n.name)}">Step inside</button>` : '')
     + (code || SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (view.at === n.name || !code ? looks(SV.hostOf(model, n.name)) : '') : '')
-    + ways(n) + like(n) + nature(n)
+    + places(n) + ways(n) + like(n) + nature(n)
     + (!code && !SV.leaves(model, n.name).some(x => SV.isCode(node(x))) ? (x => x)(looks(n.name)) : '')
     + ops(n) + runs(n)
     + (n.exposes ? `<h3 class="ui-label">Exposes</h3><p>${esc(n.exposes.join(', '))}. Everything else in it is its own business.</p>` : '')
@@ -488,7 +496,7 @@ function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d 
 function update(next = {}) { // text, before, documents, theme, comparing, playing, place and the listeners. The rest is settled when it is mounted
   if (gone) return; let read = false, look = false, anew = false; const has = k => next[k] !== undefined;
   for (const k of ['text', 'before', 'documents']) if (has(k) && next[k] !== given[k]) { given[k] = k === 'documents' ? [...next[k]] : next[k]; read = true; }
-  for (const k of ['onChange', 'onProblems', 'onOpen']) if (has(k) && next[k] !== given[k]) { look = look || k === 'onOpen'; given[k] = next[k]; }
+  for (const k of ['onChange', 'onProblems', 'onOpen', 'onFile']) if (has(k) && next[k] !== given[k]) { look = look || k === 'onOpen' || k === 'onFile'; given[k] = next[k]; }
   if (has('theme')) { given.theme = next.theme; dress(); }
   if (has('comparing') && !!next.comparing !== compare) { compare = !!next.comparing; read = true; }
   if (has('onlyBuilt') && !!next.onlyBuilt !== (step === 0)) { wanted = next.onlyBuilt ? 0 : null; read = true; anew = rest; }
@@ -528,6 +536,8 @@ function destroy() {
 roots.forEach(r => r.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.open) given.onOpen(d.open);
+  else if (d.file) { if (given.onFile) given.onFile({ part: d.file, ...SV.placeOf(model, d.file) }); }
+  else if (d.copy) copy(b);
   else if (d.type) { pick = { type: d.type }; focus(); chrome(); }
   else if (d.enter) enter(d.enter);
   else if (d.show) { if (node(d.show).holds && node(d.show).kind !== 'sample') { pick = { type: node(d.show).holds }; focus(); chrome(); } else show(d.show); }

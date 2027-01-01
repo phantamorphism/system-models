@@ -39,6 +39,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Walk through it**, in the panel of a flow, shows one step at a time, with what it sends, by which operation, and which other flows it sets off. The arrow keys go to the next step and back.
 
+**Where the code is:** write `file: src/booking.ts:12` under a part, and its panel shows that, with a button that copies it. With an address at the part around it, such as `file: https://github.com/acme/shop/blob/main`, it is a link. What has parts in it lists the files in there, and Find knows them too.
+
 **Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
 
 **A plan in steps:** write `steps: Web shop, Kitchen screen, No more paper` at the left edge, `planned: Web shop` under what a step brings, and `until: No more paper` under what goes with one. Then choose how far to go, and see the system as it is after each step. **Hide the rest** leaves out what isn't there yet, or any more. Bakery orders among the examples does that.
@@ -69,7 +71,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
       theme: 'auto',                // or 'light', 'dark'
       onProblems: list => {},       // after each reading: [{ line, message }], empty when all is well
       onChange: state => {},        // the reader moved, picked, paused or compared, or the text changed
-      onOpen: name => {}            // the reader wants another document. Without it, none is offered
+      onOpen: name => {},           // the reader wants another document. Without it, none is offered
+      onFile: place => {}           // the reader wants the code: { part, file, line, url }. Without it, an address opens in a new tab
     });
 
     model.update({ text: next });   // any of the above, at any time, and `comparing`, `playing`, `place`
@@ -119,7 +122,7 @@ A text that is wrong or half written never throws.
 | `FORMAT.md` | the whole language, written so that an agent can use it |
 | `tools/look.cjs` | checks one description and draws every level of it as PNG, or the whole after each step of its plan. What it uses is found beside it, then in the examples |
 | `tools/icons.cjs` | turns SVG icons into lines of a description |
-| `tools/read-code.cjs` | reads a TypeScript project and prints its modules, interfaces and dependencies |
+| `tools/read-code.cjs` | reads a TypeScript project and prints its modules, interfaces and dependencies, and with `--files` where each of them is |
 | `tools/bundle.mjs` | joins the modules into single files for the builds |
 
 `systems/NAME.before.txt` and `NAME.after.txt` are the two sides of a change. To add a system, put its text there and its name in `packages/examples/catalog.json`. A new target is a new folder in `packages/`, added to `workspaces` in `package.json`.

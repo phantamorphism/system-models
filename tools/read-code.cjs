@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Reads a TypeScript project and prints its level of code, ready to paste into a system:
-//   node tools/read-code.cjs SRC_DIR --host "worker API" [--with OTHER_SRC_DIR] [--depth 3] [--only "booking/**"] [--parts 20] [--lines 20] [--private]
+//   node tools/read-code.cjs SRC_DIR --host "worker API" [--with OTHER_SRC_DIR] [--depth 3] [--only "booking/**"] [--parts 20] [--lines 20] [--private] [--files src/]
 //     --host     what runs it: the part the code is printed inside
 //     --with     the same project before or after a change. Both get the same folding, so a difference is the code's, not the tool's
 //     --depth    how many folders deep to open. Deeper ones are drawn closed
 //     --only     read only these files (paths from SRC_DIR; *, ** and {a,b})
 //     --parts    the most parts on one level (20), and --lines the most lines (20)
 //     --private  also draw what a file keeps to itself
+//     --files    also say where each thing is: what comes before the paths, such as "src/", "./" for nothing, or an address like
+//                "https://github.com/acme/shop/blob/main/src", which then stands at the host
 // It shows contracts and dependencies, not every function. What it folds goes to stderr, with the reason.
 // It only reads files. Needs the "typescript" package (5.x): TYPESCRIPT=/path/to/typescript if it is not installed here.
 //
@@ -302,6 +304,8 @@ function print(P, pl, opt) {
   const contracts = [], lines = [], put = (d, s) => lines.push('  '.repeat(d) + s);
   const taken = new Set(); walk(host, n => { if (n.kind === 'interface') taken.add(n.name); });
   const names = (a, max = 8) => a.length > max ? `${a.slice(0, max).join(', ')} and ${a.length - max} more` : a.join(', ');
+  const web = /^https?:/.test(opt.files || ''), before = web ? '' : (opt.files || '').replace(/^(\.\/)+|^\.$/, '').replace(/([^/])$/, '$1/');
+  const place = n => { const u = n.unit || n.rest && n.units[0], F = u ? u.file : n.face || n.file; if (!F) return n.dir ? `${before}${n.dir}/` : ''; const s = n.unit && u.nodes[0]; return before + F.rel + (s ? `:${F.sf.getLineAndCharacterOfPosition(s.getStart(F.sf)).line + 1}` : ''); };
   const show = (n, d) => {
     put(d, `${n.kind} ${n.name}`); const u = n.unit, note = [];
     if (u) { const t = P.note(u); if (t) note.push(t); if (u.half) note.push('An abstract class: part of the work is done in it'); if (u.outer && !u.error) note.push(`Extends ${u.outer}`); if (u.handles) note.push(`Answers ${u.handles.join(', ')}`); if (u.table) note.push('A table of functions'); }
@@ -311,6 +315,7 @@ function print(P, pl, opt) {
     let is = null; if (u) { const k = u.kind === 'interface' ? (u.up ? [u.up] : u.keeps) : u.keeps, drawn = k.map(x => el.get(x)).filter(Boolean).sort((a, b) => b.unit.keptBy.size - a.unit.keptBy.size); is = drawn[0]; if (drawn.length > 1) { note.push(`Also keeps ${names(drawn.slice(1).map(x => x.name))}`); warn.push(`${u.name} keeps ${drawn.length} interfaces. Only one fits after "is", so ${drawn.slice(1).map(x => x.name).join(', ')} is in its note`); } }
     if (note.length) put(d + 1, `note: ${note.join('. ')}`);
     if (is) put(d + 1, `is: ${is.name}`);
+    if (opt.files) { const at = place(n); if (at) put(d + 1, `file: ${at}`); }
     if (u && u.kind === 'interface') { const q = P.methods(u).filter(m => !/^(is|note)$/.test(m.name) || !warn.push(`${u.name} asks for "${m.name}", which means something else in a description`)); q.forEach(m => put(d + 1, `${m.name}: ${m.sig}`)); const lost = uses(n); if (lost.length) warn.push(`${u.name} mentions ${names(lost.map(x => x.name))}. An interface can't say "uses", so no line is drawn`); }
     if (u && u.kind === 'class') {
       const s = P.state(u); if (s.length) put(d + 1, `state: ${s.slice(0, 5).join(', ')}`);
@@ -324,7 +329,7 @@ function print(P, pl, opt) {
   host.kids.forEach(k => show(k, 1));
   for (const u of P.units.filter(known).sort((a, b) => a.name < b.name ? -1 : 1)) out.push(`entity ${u.name}`, ...P.fields(u).map(f => '  ' + f));
   if (out.length) out.push(''); if (contracts.length) out.push('# What each class offers to others', ...contracts, '');
-  out.push(opt.host, ...lines);
+  out.push(opt.host, ...(web ? [`  file: ${opt.files}`] : []), ...lines);
   const outside = new Map(); for (const F of P.files.values()) for (const p of F.packages) outside.set(p, [...(outside.get(p) || []), F.rel]);
   if (outside.size) warn.push(`packages it leans on, not drawn: ${[...outside].map(([p, f]) => `${p} (${f.length > 2 ? f.length + ' files' : f.join(', ')})`).join('; ')}`);
   const spaces = P.units.filter(u => u.space); if (spaces.length) warn.push(`namespaces are not opened: ${names(spaces.map(u => u.name))}`);
@@ -355,8 +360,8 @@ exports.readCode = (src, o = {}) => {
 if (require.main === module) {
   const a = process.argv.slice(2), o = {}; let src = null;
   const die = m => { console.error(m); process.exit(1); };
-  while (a.length) { const w = a.shift(); if (w === '--private') o.private = true; else if (/^--(host|with|depth|only|parts|lines)$/.test(w)) { const v = a.shift(); if (v === undefined) die(`${w} needs a value`); o[w.slice(2)] = /depth|parts|lines/.test(w) ? +v : v; } else if (/^--/.test(w) || src) die(`can't read ${w}. Usage: read-code.cjs SRC_DIR --host "worker API" [--with OTHER_SRC_DIR] [--depth N] [--only GLOB] [--parts N] [--lines N] [--private]`); else src = w; }
-  if (!src || !fs.existsSync(src)) die('Usage: read-code.cjs SRC_DIR --host "worker API" [--with OTHER_SRC_DIR] [--depth N] [--only GLOB] [--parts N] [--lines N] [--private]');
+  while (a.length) { const w = a.shift(); if (w === '--private') o.private = true; else if (/^--(host|with|depth|only|parts|lines|files)$/.test(w)) { const v = a.shift(); if (v === undefined) die(`${w} needs a value`); o[w.slice(2)] = /depth|parts|lines/.test(w) ? +v : v; } else if (/^--/.test(w) || src) die(`can't read ${w}. Usage: read-code.cjs SRC_DIR --host "worker API" [--with OTHER_SRC_DIR] [--depth N] [--only GLOB] [--parts N] [--lines N] [--private] [--files BEFORE]`); else src = w; }
+  if (!src || !fs.existsSync(src)) die('Usage: read-code.cjs SRC_DIR --host "worker API" [--with OTHER_SRC_DIR] [--depth N] [--only GLOB] [--parts N] [--lines N] [--private] [--files BEFORE]');
   if (o.host && !/^[a-z]\w*\s+\S/.test(o.host)) die('--host is a kind and a name, like "worker API"');
   if (o.depth !== undefined && !(o.depth >= 0) || o.parts !== undefined && !(o.parts > 1) || o.lines !== undefined && !(o.lines > 0)) die('--depth, --parts and --lines are numbers');
   try { const r = exports.readCode(src, o); process.stdout.write(r.text); for (const n of r.notes) console.error(n); } catch (e) { die(e.code === 'MODULE_NOT_FOUND' ? 'needs the "typescript" package. Set TYPESCRIPT to where it is' : e.message); }

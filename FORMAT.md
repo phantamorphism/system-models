@@ -35,6 +35,13 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
     flow Make thumbnails when Thumbnail jobs gets MakeThumb, 1 in 5   # starts on an arrival
 
 - `#` starts a comment, up to the end of the line. In a line of words, such as `note:` or `about`, only `#` with a space after it does, so `note: Waits for #12` keeps all of its text.
+- `file:` under a part says where its code is: a path from the top of the repository, with the line if that helps, or an address. Paths inside a part with an address go on from there, so the panel can lead to them. A folder ends with a slash. What changed tells when something moved to another file, and not when only its line did, or the version in its address.
+
+        worker Sales API
+          file: https://github.com/acme/shop/blob/main
+          step Place booking
+            file: src/booking.ts:12
+
 - Under a type every line with a colon is a field. Worth a look says so when one reads like a note or a plan.
 - A line in a flow runs once whoever starts it was last reached in that flow.
 - `planned` under a part or a flow says that it isn't built yet, and `planned: second version` says when it will be. What is inside such a part isn't built either, nor any line to it. It is drawn faintly. **Only what is built** acts the system out without it, so it shows how far the system gets today. What changed says what has been built since.
@@ -204,7 +211,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
           class AuroraStore
             is: BookingStore                      # keeps that interface
 
-  - `tools/read-code.cjs SRC_DIR --host "worker API"` reads a TypeScript project and prints this level. For a change, run it on both versions and give each the other with `--with`, so both are folded the same way. It says on stderr what it left out. See `packages/examples/systems/code.*.txt`.
+  - `tools/read-code.cjs SRC_DIR --host "worker API"` reads a TypeScript project and prints this level. For a change, run it on both versions and give each the other with `--with`, so both are folded the same way. It says on stderr what it left out. With `--files src/` every part also says which file and line it is from. See `packages/examples/systems/code.*.txt`.
   - `is: One, Two` when a class keeps more than one interface.
   - `uses` stays inside one running thing. Between two of them, write a message in a flow.
   - Inside code the page draws dependencies, and the messages that cross the edge. Following a flow shows the messages between functions.
@@ -259,5 +266,5 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand. A flow that starts in another way or has other steps is named with them, and so is a note that reads differently.
 
-Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `plan.js` what is there at each step of a plan, `groups.js` which types belong together, `scene.js` lays out one level, `data.js` the data model, `reach.js` follows the lines from a part, `find.js` finds something by a word, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
+Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `place.js` where the code of a part is, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `plan.js` what is there at each step of a plan, `groups.js` which types belong together, `scene.js` lays out one level, `data.js` the data model, `reach.js` follows the lines from a part, `find.js` finds something by a word, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
 Tests: `npm ci`, then `npm test`. In `packages/library/test`, `parse.cjs` reads without a browser, `types.cjs` checks the types and `mount.cjs` mounts models in a simulated page. In `packages/examples/test`, `docs.cjs` checks documents that refer to each other, `code.cjs` code and the platform libraries, `modules.cjs` the built modules. In `packages/viewer/test`, `walk.cjs` presses everything in the viewer, `shapes.cjs` defines new shapes, `pages.cjs` moves between documents, `icons.cjs` reads SVG and adds icons. `tools/test/read-code.cjs` checks the TypeScript reader. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

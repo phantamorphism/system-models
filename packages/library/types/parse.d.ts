@@ -41,6 +41,8 @@ export interface SystemPart {
   children: string[];
   state: string[];
   note: string | null;
+  /** Where its code is, as the text says it: a path or an address. */
+  file?: string;
   /** Not built yet, and when it will be if the text says so. */
   planned?: string | true;
   /** Goes away, and when. */

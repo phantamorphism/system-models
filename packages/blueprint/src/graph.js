@@ -21,6 +21,8 @@ const later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v 
 const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 /** What a part may be called in a description. Anything else goes by its id there, with what people read beside it. */
 const plain = s => !!s && s === oneLine(s) && !/(^|\s)#|->|~>|<-|:|,|\sor\s|\s(every|when|gets)\s/.test(s);
+/** What a description can say of where something is. A ticket, or a path that it can't write, stays in the graph only. */
+const isFile = r => !!r && ['file', 'url'].includes(r.type) && typeof r.value === 'string' && r.value === oneLine(r.value) && SV.isPlace(r.value) && SV.isWeb(r.value) === (r.type === 'url');
 /** A part or a type that isn't built yet has the status "planned", and in `planned` when it will be, if it says so. A graph from before that has "yes" there, and so has a flow, which has no status. */
 const notYet = n => n.props?.planned || (n.status === 'planned' ? 'yes' : '');
 
@@ -68,7 +70,7 @@ export function toText(graph, { ids = false } = {}) {
     const p = n.props || {}, say = (k, v) => put(deep + 1, `${k}: ${v}`, n.id);
     put(deep, `${p.outside && !deep ? 'outside ' : ''}${n.kind} ${name(n)}`, n.id);
     if (name(n) !== n.label) say('called', oneLine(n.label));
-    if (p.from) say('from', p.from); if (p.does) say('does', oneLine(p.does)); if (p.is) { say('is', p.is); for (const k of p.promise || []) put(deep + 2, `${k.name}: ${k.how}${k.why ? `, ${oneLine(k.why)}` : ''}`, n.id); } if (p.like && by.has(p.like)) say('like', ref(p.like)); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id); if (p.until) say('until', oneLine(p.until));
+    if (p.from) say('from', p.from); if (p.does) say('does', oneLine(p.does)); if (p.is) { say('is', p.is); for (const k of p.promise || []) put(deep + 2, `${k.name}: ${k.how}${k.why ? `, ${oneLine(k.why)}` : ''}`, n.id); } if (p.like && by.has(p.like)) say('like', ref(p.like)); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (isFile(n.ref)) say('file', n.ref.value); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id); if (p.until) say('until', oneLine(p.until));
     if (p.delivers) say('delivers', p.delivers); if (p.keeps) say('keeps', p.keeps); if (p.retries !== undefined) say('retries', p.retries); if (p.works !== undefined) say('works', `${p.works} at a time`); if (p.lag !== undefined) say('lag', p.lag ? `${p.lag} s` : 'none');
     if (p.calledBy) say('called by', p.calledBy); if (p.writtenBy) say('written by', p.writtenBy); if (p.calls) say('calls', p.calls); for (const l of p.limits || []) say('limit', oneLine(l.limit));
     if (p.repeat) say('repeat', 'safe'); if (p.failsOneIn) say('fails', `1 in ${p.failsOneIn}`); if (p.deadLetters && by.has(p.deadLetters)) say('dead letters', ref(p.deadLetters)); if (p.each) say('copies', `one for each ${p.each}`); else if (p.copies !== undefined) say('copies', p.copies);
@@ -115,6 +117,7 @@ export function fromText(text, { documents = [], had = null, all: whole = false 
   const m = SV.parse(text, { docs: shelf(documents, 'text', text) }), { root, items } = read(text), lines = new Map(items.map(x => [x.line, x])), nodes = [], edges = [], flows = [], kinds = {}, uses = [];
   const taken = new Set(['root', SHELF]), was = new Map((had?.nodes || []).map(n => [n.id, n])), extra = n => Object.fromEntries(['description', 'status', 'owner', 'tags', 'evidence', 'confidence', 'ref', 'action'].filter(k => n?.[k] !== undefined).map(k => [k, n[k]]));
   const state = (n, planned) => { const { status, ...more } = extra(n), now = planned ? 'planned' : status === 'planned' ? undefined : status; return now === undefined ? more : { ...more, status: now }; };
+  const place = (file, old) => file ? { ref: { ...(old && isFile(old) && old.value === file ? old : {}), type: SV.isWeb(file) ? 'url' : 'file', value: file } } : whole && isFile(old) ? { ref: undefined } : {};
   const free = base => { let id = base; for (let i = 2; taken.has(id); i++) id = `${base}-${i}`; taken.add(id); return id; };
   const def = (id, label, kind, props, about, planned) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...state(was.get(id), planned), ...(about || !(whole && TYPES.includes(kind)) && was.get(id)?.summary ? { summary: about || was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
 
@@ -155,7 +158,7 @@ export function fromText(text, { documents = [], had = null, all: whole = false 
       repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, like: like?.id, copies: q.copies, each: q.each, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: n.planned === true ? undefined : n.planned || undefined, until: n.until, methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
     for (const k in props) if (props[k] === undefined) delete props[k];
     if (!SV.forms[n.kind] && !m.shapes.has(n.kind)) kinds[n.kind] ??= partKind(n.kind, {});
-    nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...state(was.get(id), n.planned), ...(Object.keys(props).length ? { props } : {}) });
+    nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...state(was.get(id), n.planned), ...place(n.file, was.get(id)?.ref), ...(Object.keys(props).length ? { props } : {}) }); if (!nodes.at(-1).ref) delete nodes.at(-1).ref;
   }
   if (nodes.some(n => n.parent === SHELF)) nodes.unshift({ id: SHELF, label: 'Types and contracts', kind: 'shelf', ...extra(was.get(SHELF)), summary: was.get(SHELF)?.summary ?? 'What moves through the system, and what its parts promise' });
 

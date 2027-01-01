@@ -15,7 +15,7 @@ function things(m) { // everything that can be found: { sort, name, label, where
   for (const n of m.nodes.values()) {
     if (n.kind === 'shelf' || n.holds && n.kind !== 'sample') continue; // the shelves of a library: what they hold is found as a type
     const s = m.shapes.get(n.kind), up = SV.up(m, n.name).slice(1).reverse().map(x => SV.label(m, x));
-    add('part', n.name, SV.label(m, n.name), up, [['is', n.kind], ['is', s && s.tag], ['', n.note], ...(n.state || []).map(x => ['holds', x]), ...[n.is, ...(n.also || [])].map(x => ['keeps', x]), ...(n.methods || []).map(x => ['offers', x.name]), ...(n.exposes || []).map(x => ['exposes', x]), ['', s && s.about], ['', n.name]]);
+    add('part', n.name, SV.label(m, n.name), up, [['is', n.kind], ['is', s && s.tag], ['', n.note], ...(n.state || []).map(x => ['holds', x]), ...[n.is, ...(n.also || [])].map(x => ['keeps', x]), ...(n.methods || []).map(x => ['offers', x.name]), ...(n.exposes || []).map(x => ['exposes', x]), ['', s && s.about], ['in', n.file], ['', n.name]]);
   }
   for (const t of m.types.values()) add('type', t.name, t.name, [], [['is', t.sort], ['in the group', t.group], ['', t.about], ...t.fields.map(f => ['has', `${f.name}: ${f.type}`])]);
   for (const f of m.flows) if (!f.doc) add('flow', f.name, f.label || f.name, [], [['is', 'flow'], ['', f.name], ...[...new Set(f.steps.map(s => s.by).filter(Boolean))].map(x => ['calls', x])]);
