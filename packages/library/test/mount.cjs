@@ -50,6 +50,13 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   ok(p.frames() === 0 && p.seen.observers === 0 && w.document.documentElement.outerHTML === empty, 'after clean-up nothing runs and the page is as it was');
   const again = mount($('#a'), { text: text('new') }); w.tick(2); ok(parts(p.inside($('#a'))).length > 1, 'the same element can be used again'); again.destroy();
 }
+{ // Palette's styles stay in there
+  const p = world(), { w, $ } = p, m = mount($('#a'), { text: text('new') }), r = p.inside($('#a')), css = [...r.querySelectorAll('style')].map(x => x.textContent).join('');
+  ok(/:host \{[^}]*--ui-page:/.test(css) && !/:root[^{]*\{[^}]*--ui-/.test(css) && !w.customElements.get('ui-icon') && ![...w.document.querySelectorAll('body style, head style')].some(x => /--ui-/.test(x.textContent)), 'its look comes along in the shadow root, and nothing of it reaches the page');
+  ok(r.querySelector('#play').classList.contains('ui-button') && r.querySelector('#panel').classList.contains('ui') && r.querySelector('#panel .row').classList.contains('ui-item'), 'and its buttons and rows are Palette\'s'); m.destroy();
+  const over = h => { w.getComputedStyle = () => ({ paddingBottom: h }); const q = mount($('#b'), { text: text('new') }), s = p.inside($('#b')); for (const [k, v] of [['clientWidth', 900], ['clientHeight', 600]]) Object.defineProperty(s.querySelector('#stage'), k, { value: v }); q.fit(); w.tick(2); const y = +s.querySelector('#layers').lastElementChild.getAttribute('transform').match(/translate\(\S+ (\S+)\)/)[1]; q.destroy(); return y; };
+  ok(over('88px') < over('0px'), 'the drawing makes room for what a host lays over its lower end');
+}
 { // what isn't built yet
   const p = world(), { w, $ } = p, t = 'system Mine\nentity X\nserver One\nserver Two\n  planned: in spring\nserver Three\n  planned\n  process Four\nflow Go every 1s\n  One -> Two: X\nflow Later every 9s\n  planned\n  One -> Four: X\n', m = mount($('#a'), { text: t }), r = p.inside($('#a')), faint = s => [...r.querySelectorAll(`#layers ${s}.planned`)], button = r.querySelector('#built'); w.tick(60);
   ok(faint('.item').map(e => e.dataset.node).sort().join() === 'Four,Two' && faint('.slab')[0].dataset.slab === 'Three' && new Set(faint('.lane').map(e => e.dataset.lane)).size === 2 && !r.querySelector('#key [data-k="planned"]').hidden, 'what is planned is drawn faintly, with what is inside it and the lines to it');

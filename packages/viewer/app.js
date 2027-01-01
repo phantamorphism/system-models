@@ -44,8 +44,8 @@ function chrome() {
 }
 function tabs() {
   const all = docs().map(d => ({ ...d, ...nameOf(d.text) })), form = d => d.kind === 'library' ? 'files' : d.form;
-  const card = s => `<button data-sys="${s.id}" title="${s.kind}" aria-current="${s.id === sys.id}">${picture(form(s))}${esc(s.name)}</button>`;
-  $('tabs').innerHTML = ['system', 'library'].map(k => `<h3>${k === 'system' ? 'Systems' : 'Libraries'}</h3><div>${all.filter(d => d.kind === k).map(card).join('')}</div>`).join('');
+  const card = s => `<button class="ui-item" data-sys="${s.id}" title="${s.kind}" aria-current="${s.id === sys.id}">${picture(form(s))}<span class="ui-item-text">${esc(s.name)}</span></button>`;
+  $('tabs').innerHTML = ['system', 'library'].map(k => `<h3 class="ui-label">${k === 'system' ? 'Systems' : 'Libraries'}</h3><div>${all.filter(d => d.kind === k).map(card).join('')}</div>`).join('');
   const now = all.find(d => d.id === sys.id); $('now').innerHTML = card(now).replace(/^<button[^>]*>|<\/button>$/g, '');
 }
 const menu = on => { $('tabs').hidden = !on; $('now').setAttribute('aria-expanded', on); };

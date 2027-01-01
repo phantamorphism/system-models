@@ -1,4 +1,4 @@
-// Joins modules into one file, so that a build needs nothing installed. It reads the plain forms this project uses, at the start of a line:
+// Joins modules into one file, so that a build needs nothing but Palette installed. It reads the plain forms this project uses, at the start of a line:
 //   import { a, b as c } from './x.js'    import * as x from './x.js'    import x from './x.js'    import './x.js'    import text from './x.css'
 //   export const a    export function a    export default a    export { a, b as c }    export { a } from './x.js'
 // Each module becomes a function that returns what it exports, so names never meet. Modules can't import each other in a circle.
@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packages = new Map(fs.readdirSync(path.join(root, 'packages')).map(d => path.join(root, 'packages', d)).filter(d => fs.existsSync(path.join(d, 'package.json'))).map(d => { const p = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')); return [p.name, { dir: d, exports: p.exports || {} }]; }));
+const named = fs.readdirSync(path.join(root, 'packages')).map(d => path.join(root, 'packages', d)).concat(path.join(root, 'node_modules/@phantamorphism/palette')); // what may be imported by name
+const packages = new Map(named.filter(d => fs.existsSync(path.join(d, 'package.json'))).map(d => { const p = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')); return [p.name, { dir: d, exports: p.exports || {} }]; }));
 
 export function resolve(name, from) { // a file beside the one that asks, or what a package here exports
   if (/^[./]/.test(name)) return path.resolve(path.dirname(from), name);
@@ -47,9 +48,9 @@ export function bundle(entry, { global } = {}) {
   if (global === undefined) return `${code}\nconst { ${[...last.keys()].filter(k => k !== 'default').join(', ')} } = ${id};\nexport { ${[...last.keys()].filter(k => k !== 'default').join(', ')} };\n`;
   return `(() => {\n'use strict';\n${code}${global ? `globalThis.${global} = ${id};\n` : ''}})();\n`;
 }
-// A page with its styles and script put inside it. Links to other sites stay.
+// A page with its styles, the letters they name and its script put inside it. Links to other sites stay.
 export function page(file) {
-  file = fileURLToPath(file); const read = n => fs.readFileSync(resolve(n, file), 'utf8');
+  file = fileURLToPath(file); const read = n => { const at = resolve(n, file); return fs.readFileSync(at, 'utf8').replace(/url\(([\w./-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(path.dirname(at), f)).toString('base64')})`); };
   const html = fs.readFileSync(file, 'utf8')
     .replace(/<link rel="stylesheet" href="(?!https?:)([^"]+)">/g, (_, n) => `<style>\n${read(n)}</style>`)
     .replace(/<script type="module" src="([^"]+)"><\/script>/g, (_, n) => { const js = bundle(resolve(n, file), { global: '' }); if (/<\/script/i.test(js)) throw new Error(`${n}: "</script" in the code would end it early`); return `<script>\n${js}</script>`; });
