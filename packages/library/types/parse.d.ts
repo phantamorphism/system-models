@@ -43,6 +43,8 @@ export interface SystemPart {
   planned?: string | true;
   /** Goes away, and when. */
   until?: string;
+  /** The part that it works like. Its lines stand for the way through that one. */
+  like?: string;
   line: number;
   status?: Status;
 }

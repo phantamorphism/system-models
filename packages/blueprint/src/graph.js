@@ -60,7 +60,7 @@ export function toText(graph, { ids = false } = {}) {
     const p = n.props || {}, say = (k, v) => put(deep + 1, `${k}: ${v}`, n.id);
     put(deep, `${p.outside && !deep ? 'outside ' : ''}${n.kind} ${name(n)}`, n.id);
     if (name(n) !== n.label) say('called', oneLine(n.label));
-    if (p.from) say('from', p.from); if (p.does) say('does', oneLine(p.does)); if (p.is) say('is', p.is); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id); if (p.until) say('until', oneLine(p.until));
+    if (p.from) say('from', p.from); if (p.does) say('does', oneLine(p.does)); if (p.is) say('is', p.is); if (p.like && by.has(p.like)) say('like', ref(p.like)); if (p.state) say('state', oneLine(p.state)); if (n.summary) say('note', oneLine(n.summary)); if (notYet(n)) put(deep + 1, later(notYet(n)), n.id); if (p.until) say('until', oneLine(p.until));
     if (p.delivers) say('delivers', p.delivers); if (p.keeps) say('keeps', p.keeps); if (p.retries !== undefined) say('retries', p.retries); if (p.works !== undefined) say('works', `${p.works} at a time`); if (p.lag !== undefined) say('lag', p.lag ? `${p.lag} s` : 'none');
     if (p.calledBy) say('called by', p.calledBy); if (p.writtenBy) say('written by', p.writtenBy); if (p.calls) say('calls', p.calls); for (const l of p.limits || []) say('limit', oneLine(l.limit));
     if (p.repeat) say('repeat', 'safe'); if (p.failsOneIn) say('fails', `1 in ${p.failsOneIn}`); if (p.deadLetters && by.has(p.deadLetters)) say('dead letters', ref(p.deadLetters)); if (p.each) say('copies', `one for each ${p.each}`); else if (p.copies !== undefined) say('copies', p.copies);
@@ -141,10 +141,10 @@ export function fromText(text, { documents = [], had = null } = {}) {
   /** what a name in the text leads to: a part here, and what in it, when a whole system stands there */
   const find = name => { const f = SV.find(m, name); if (f.error) return null; let x = m.nodes.get(f.id); while (x.doc) x = m.nodes.get(x.parent); return { id: ids.get(x.name), name: f.id, inner: f.id === x.name ? undefined : f.id.slice(x.name.length + 1) }; };
   for (const n of mine) {
-    const q = n.nature || {}, id = ids.get(n.name), dead = q.dead && find(q.dead), props = {
+    const q = n.nature || {}, id = ids.get(n.name), dead = q.dead && find(q.dead), like = n.like && find(n.like), props = {
       from: n.from, does: n.does?.map(q => q.name).join(', '), outside: n.outside || undefined, is: n.is && !n.given ? [n.is, ...(n.also || [])].join(', ') : undefined, state: n.state.length ? n.state.join(', ') : undefined,
       delivers: q.delivers, keeps: q.keeps === null ? 'nothing' : q.keeps, retries: q.retries, works: q.works, lag: q.lag, calledBy: q.calledBy?.join(', '), writtenBy: q.writtenBy?.join(', '), calls: q.calls?.join(', '), limits: q.limits?.map(limit => ({ limit })),
-      repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, copies: q.copies, each: q.each, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: n.planned === true ? undefined : n.planned || undefined, until: n.until, methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
+      repeat: q.repeat, failsOneIn: q.fails, deadLetters: dead?.id, like: like?.id, copies: q.copies, each: q.each, takes: n.takes?.join(', '), gives: n.gives?.join(', '), exposes: n.exposes?.join(', '), planned: n.planned === true ? undefined : n.planned || undefined, until: n.until, methods: n.methods?.length ? n.methods.map(x => ({ name: x.name, sig: x.sig })) : undefined };
     for (const k in props) if (props[k] === undefined) delete props[k];
     if (!SV.forms[n.kind] && !m.shapes.has(n.kind)) kinds[n.kind] ??= partKind(n.kind, {});
     nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...state(was.get(id), n.planned), ...(Object.keys(props).length ? { props } : {}) });

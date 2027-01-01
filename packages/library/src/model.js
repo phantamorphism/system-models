@@ -41,6 +41,7 @@ SV.parse = function (text, ctx = {}) {
     if (top && top.what === 'node' && (r = line.match(SV.UNTIL)) && !(top.obj.kind === 'interface' && !SV.isStep(m, r[1]))) { top.obj.until = r[1]; return; }
     if (top && top.what === 'node' && top.obj.kind === 'interface' && !/^(note|is|uses|called)\s*:/.test(line) && (r = line.match(/^(\w+)\s*:\s*(.+)$/))) { top.obj.methods.push({ name: r[1], sig: r[2] }); return; }
     if (top && top.what === 'node' && ((r = line.match(SV.NATURE)) || (r = line.match(SV.PARTLY)))) { const e = SV.natureLine(top.obj, r[1], r[2], true), { each } = top.obj.nature; if (e) err(n, e); else if (r[1] === 'copies' && each) later.push(() => { if (!m.types.has(each)) err(n, `no type called ${each}`); }); return; }
+    if (top && top.what === 'node' && (r = line.match(/^like\s*:\s*(.+)$/))) { top.obj.like = r[1]; top.obj.likeLine = n; return; }
     if (top && top.what === 'node' && (r = line.match(/^does\s*:\s*(.+)$/))) { SV.doesLine(top.obj, r[1], n); return; }
     if (top && top.what === 'node' && (r = line.match(/^(uses|exposes|takes|gives)\s*:\s*(.+)$/))) {
       if (r[1] === 'uses') top.obj.uses.push(...list(r[2]).map(name => ({ name, line: n }))); else top.obj[r[1]] = list(r[2]); return;
@@ -135,7 +136,7 @@ SV.parse = function (text, ctx = {}) {
   for (const x of m.nodes.values()) if (x.kind === 'interface' && !m.contracts.has(SV.label(m, x.name))) m.contracts.set(SV.label(m, x.name), { name: SV.label(m, x.name), inCode: true, rules: x.methods.map(q => ({ name: q.name, types: q.sig.split(/[\s,()>-]+/).filter(Boolean) })) });
   for (const s of m.shapes.values()) for (const p of s.parts) if (p.k === 'icon' && !p.art) { p.art = m.icons.get(p.icon); if (!p.art) err(p.line || s.line, `no icon called ${p.icon}`); }
   for (const x of m.nodes.values()) if (!x.act) x.act = SV.actsAs(m, x.kind);
-  SV.natures(m);
+  SV.natures(m); SV.alike(m, err);
   for (const x of m.nodes.values()) { for (const i of [x.is, ...(x.also || [])]) if (i && !m.contracts.has(i)) err(x.line, `no contract or interface called ${i}`); if (!x.act) x.act = SV.actsAs(m, x.kind); }
   later.forEach(f => f());
   SV.deadLines(m, err);
@@ -231,8 +232,8 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     const g = { ...l, status: 'removed' }; m.links.push(g); out.push({ s: 'removed', link: g, text: `${L(l.from)} → ${L(l.to)}`, sub: `no longer sent: ${l.type}` });
   }
   const word = { uses: ['now depends on it', 'no longer depends on it'], keeps: ['now keeps this interface', 'no longer keeps this interface'] };
-  for (const t of m.ties) if (!a.ties.some(o => o.key === t.key)) { mark(t, 'added'); out.push({ s: 'added', link: t, tie: true, text: `${L(t.from)} → ${L(t.to)}`, sub: word[t.kind][0] }); }
-  for (const t of a.ties) if (!m.ties.some(o => o.key === t.key) && m.nodes.has(t.from) && m.nodes.has(t.to)) { const g = { ...t, status: 'removed' }; m.ties.push(g); out.push({ s: 'removed', link: g, tie: true, text: `${L(t.from)} → ${L(t.to)}`, sub: word[t.kind][1] }); }
+  for (const t of m.ties) if (!a.ties.some(o => o.key === t.key)) { mark(t, 'added'); if (word[t.kind]) out.push({ s: 'added', link: t, tie: true, text: `${L(t.from)} → ${L(t.to)}`, sub: word[t.kind][0] }); }
+  for (const t of a.ties) if (!m.ties.some(o => o.key === t.key) && m.nodes.has(t.from) && m.nodes.has(t.to)) { const g = { ...t, status: 'removed' }; m.ties.push(g); if (word[t.kind]) out.push({ s: 'removed', link: g, tie: true, text: `${L(t.from)} → ${L(t.to)}`, sub: word[t.kind][1] }); }
   m.fresh = m.notices.filter(x => !a.notices.some(o => o.msg === x.msg)); m.eased = a.notices.filter(x => !m.notices.some(o => o.msg === x.msg));
   for (const t of m.types.values()) {
     if (t.status === 'removed') continue; const o = a.types.get(t.name), show = f => `${f.name}: ${f.type}`, when = o ? [plans(o, t), ...t.fields.map(f => { const g = o.fields.find(g => show(g) === show(f)), p = g && plans(g, f); return p && `${f.name}: ${p}`; })].filter(Boolean) : [];

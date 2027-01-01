@@ -9,7 +9,7 @@ const rows = (item, typed) => ({ type: 'list', item: Object.fromEntries(item.map
 export const PART = {
   state: text('holds'), is: { ...text('keeps the contract'), names: ['contract'] }, copies: number('copies'), each: types('one for each'),
   delivers: { type: 'enum', values: ['at least once', 'at most once', 'exactly once', 'about once'], label: 'delivers' }, keeps: text('keeps what nobody has taken for'), retries: number('tries again'), works: number('works on, at a time'), lag: number('reads lag by, in seconds'),
-  repeat: yes('safe to repeat'), failsOneIn: number('fails, one in'), deadLetters: { type: 'node', label: 'dead letters go to' }, calledBy: text('called by'), writtenBy: text('written by'), calls: text('calls'), limits: rows(['limit']),
+  repeat: yes('safe to repeat'), failsOneIn: number('fails, one in'), deadLetters: { type: 'node', label: 'dead letters go to' }, like: { type: 'node', label: 'works like' }, calledBy: text('called by'), writtenBy: text('written by'), calls: text('calls'), limits: rows(['limit']),
   takes: types('takes'), gives: types('gives'), exposes: types('exposes'), methods: rows(['name', 'sig'], 'sig'), outside: yes('outside'), from: text('described in'), does: text('does, in the design'), planned: text('not built yet'), until: text('goes away with'),
 };
 // One line icon for all, for the lists where there is no room for the drawing.

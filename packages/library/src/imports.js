@@ -73,7 +73,7 @@ SV.mount = (m, at, sub, line) => {
   for (const n of sub.nodes.values()) if (SV.up(sub, n.name).some(x => sub.nodes.get(x).outside)) away.add(n.name);
   for (const n of sub.nodes.values()) {
     if (away.has(n.name)) continue;
-    m.nodes.set(id(n.name), { ...n, name: id(n.name), label: n.label || n.name, parent: n.parent ? id(n.parent) : at, children: n.children.map(id), shape: n.shape || sub.shapes.get(n.kind) || null, act: n.act, nat: n.nat && { ...n.nat, dead: n.nat.dead && id(n.nat.dead) }, doc: n.doc || sub.name, line });
+    m.nodes.set(id(n.name), { ...n, name: id(n.name), label: n.label || n.name, parent: n.parent ? id(n.parent) : at, children: n.children.map(id), shape: n.shape || sub.shapes.get(n.kind) || null, act: n.act, like: n.like && !away.has(n.like) ? id(n.like) : undefined, nat: n.nat && { ...n.nat, dead: n.nat.dead && id(n.nat.dead) }, doc: n.doc || sub.name, line });
     if (!n.parent) host.children.push(id(n.name));
   }
   for (const [k, v] of sub.twins) m.twins.set(id(k), v);
