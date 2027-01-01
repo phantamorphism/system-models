@@ -5,7 +5,10 @@ import { mount } from 'system-models';
 import { SV } from '../../library/src/core.js';
 import drawing from '../../library/src/drawing.css';
 import { shelf } from '../../library/src/documents.js';
-import { DEFS, isPart, toText } from './graph.js';
+import { check } from '../../library/src/parse.js';
+import { editor } from './editor.js';
+import { DEFS, fromText, isPart, toText } from './graph.js';
+import { NAMELESS } from './typing.js';
 import { layerOf } from './vocabulary.js';
 
 const NAMES = new Map(PLATFORMS.map(t => SV.docName(t)).filter(d => d.kind === 'library').map(d => [layerOf(d.name), d.name])), OWN = 'vocab.own.json';
@@ -39,13 +42,24 @@ blueprint.view({
   },
 });
 
+// The same as text, to type and paste in. What makes it a graph is the command describe, as for an agent.
+const LIBRARY = 'this is a library. A document here is a system, and starts with "system"', editors = new WeakMap();
 blueprint.view({
   id: 'text', label: 'Text',
-  mount(element, first) {
-    const pre = document.createElement('pre'); pre.tabIndex = 0; pre.setAttribute('aria-label', 'The system as a description');
-    pre.style.cssText = 'margin:0;height:100%;overflow:auto;padding:16px 20px calc(16px + var(--room,0px));font:13px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,Consolas,monospace);color:var(--ink);background:var(--bg);tab-size:2';
-    const show = now => { pre.textContent = toText(full(now)).text; }; show(first); element.append(pre);
-    return { update: show, end() { pre.remove(); } };
+  mount(element, first, api) {
+    if (!editors.has(api)) {
+      let graph = first.graph;
+      const it = editor(api, {
+        stored(now) { graph = now.graph; return toText(full(now)).text; },
+        check(text) {
+          if (!/^(system|library)[ \t]+\S/m.test(text)) return { problems: [{ line: 1, message: NAMELESS }], stored: null }; if (SV.docName(text).kind === 'library') return { problems: [{ line: 1, message: LIBRARY }], stored: null };
+          const { problems } = check(text, { documents: PLATFORMS }); if (problems.length) return { problems, stored: null };
+          const r = fromText(text, { documents: PLATFORMS, had: graph, all: true }); return { problems, stored: toText({ ...r.graph, uses: r.uses, kinds: r.kinds }).text };
+        },
+      });
+      editors.set(api, it);
+    }
+    const it = editors.get(api); it.mount(element, first); return it;
   },
 });
 
