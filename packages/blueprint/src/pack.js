@@ -6,7 +6,7 @@ import { check as checkText } from '../../library/src/parse.js';
 import { shelf } from '../../library/src/documents.js';
 import { read, write } from '../../artifact/src/lines.js';
 import { rename } from '../../artifact/src/names.js';
-import { DEFS, SHELF, carriedNode, fromText, isPart, toText } from './graph.js';
+import { DEFS, SHELF, carriedNode, fromText, isGroup, isPart, toText } from './graph.js';
 import { layerOf, partKind, vocabulary } from './vocabulary.js';
 
 const OWN = 'vocab.own.json', cut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
@@ -101,6 +101,17 @@ export function systemPack(documents) {
           const graph = { ...input.graph, nodes: [...shelf, ...(old ? nodes.map(n => n === old ? put : n) : [...nodes, put])].filter(n => !same.has(n.id)) }, back = toText({ ...full({ ...input, graph }), kinds: left }).text, { problems } = checkText(back, { documents });
           if (problems.length) throw new Error(`it doesn't fit, so nothing was changed:\n${problems.slice(0, 12).map(p => `- ${p.message}`).join('\n')}`);
           const r = fromText(back, { documents, had: graph }); return { graph: { ...graph, ...r.graph, vocabulary: input.graph.vocabulary }, kinds: { ...left, ...r.kinds } };
+        },
+      },
+      group: {
+        description: 'Put types into a group, so that a lot of them stays readable on the board, in the data model and in lists. A type keeps its name and everything that uses it. Without a name they go out of their groups. Without anything, the types that are in no group are sorted by what they are, if there are many.',
+        input: { type: 'object', properties: { name: { ...string, maxLength: 80, description: 'The group, made if it isn\'t there yet' }, types: { type: 'array', maxItems: 500, items: string } } },
+        run(input, { name = '', types = [] }) {
+          const known = SV.parse(toText(full(input)).text, { docs: docs(toText(full(input)).text) }).types, no = types.filter(t => !known.has(t)), label = name.replace(/[\s:]+/g, ' ').trim(); if (no.length) throw new Error(`no type called ${no.join(', ')}`); if (label && !types.length) throw new Error('say which types go into it');
+          let { nodes } = input.graph; const into = new Set(types), g = label && nodes.find(n => isGroup(n) && n.label === label), id = g ? g.id : 'types.new-group', own = new Set(nodes.filter(n => ['entity', 'message', 'event'].includes(n.kind)).map(n => n.id)), more = types.filter(t => !own.has(t));
+          nodes = [...nodes, ...(label && !g ? [{ id, parent: SHELF, label, kind: 'shelf' }] : [])].map(n => into.has(n.id) && own.has(n.id) ? { ...n, parent: label ? id : SHELF } : isGroup(n) ? { ...n, props: { ...n.props, more: [...(n.props?.more || '').split(',').map(s => s.trim()).filter(t => t && !into.has(t)), ...(n.id === id ? more : [])].join(', ') } } : n);
+          const graph = { ...input.graph, nodes }, r = fromText(toText(full({ ...input, graph })).text, { documents, had: { ...graph, nodes: nodes.filter(n => n.id !== 'types.new-group') } });
+          return { graph: { ...graph, ...r.graph, vocabulary: graph.vocabulary }, kinds: r.kinds };
         },
       },
       rename: {

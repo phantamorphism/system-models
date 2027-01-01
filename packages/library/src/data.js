@@ -2,7 +2,7 @@
 // Nothing in the description says where a card goes. Cards stand in columns, and lines run only between them.
 import { SV } from './sv.js';
 {
-const W = [210, 300], HEAD = 46, SUB = 15, ROW = 24, FOOT = 10, GAP = 34, LANE = 11, SIDE = 58;
+const W = [210, 300], HEAD = 46, SUB = 15, ROW = 24, FOOT = 10, GAP = 34, LANE = 11, SIDE = 58, HEADLINE = 34, EDGE = 16;
 const esc = SV.esc, sum = a => a.reduce((x, y) => x + y, 0), f = n => +n.toFixed(1);
 
 SV.entities = (m, showGone = true) => [...m.types.values()].filter(t => t.sort === 'entity' && (showGone || t.status !== 'removed'));
@@ -27,7 +27,7 @@ function columns(cards, rels, w) {
   if (known.key !== key) known = { key, cols: arrange(cards, rels, w).map(q => q.map(c => cards.indexOf(c))) };
   return known.cols.map(q => q.map(i => cards[i]));
 }
-function arrange(cards, rels, w) {
+function arrange(cards, rels, w, most = Infinity) {
   const n = cards.length, h = cards.map(c => c.h + GAP), at = new Map(cards.map((c, i) => [c.name, i])), step = w + SIDE + 20;
   const E = rels.filter(r => r.from !== r.to).map(r => [at.get(r.from), at.get(r.to), HEAD + r.row * ROW + ROW / 2]), few = E.length <= 40;
   const cost = cols => {
@@ -37,7 +37,7 @@ function arrange(cards, rels, w) {
     if (few) for (let i = 0; i < ends.length; i++) for (let j = 0; j < i; j++) { const x = ends[i], y = ends[j]; if (x[0] === y[0] && x[1] === y[1] && x[4] !== y[4] && (x[2] - y[2]) * (x[3] - y[3]) < 0) s += 60; }
     return s;
   };
-  const ideal = Math.sqrt(sum(h) * 1.5 / step), tries = [...new Set((n > 40 ? [1] : [0, 1, 2]).map(d => Math.max(1, Math.min(n, Math.floor(ideal) + d))))];
+  const ideal = Math.sqrt(sum(h) * 1.5 / step), tries = [...new Set((n > 40 ? [1] : [0, 1, 2]).map(d => Math.max(1, Math.min(n, most, Math.floor(ideal) + d))))];
   let best = null;
   for (const c of tries) {
     let cols = Array.from({ length: c }, () => []), y = Array(c).fill(0); cards.forEach((_, i) => { const k = y.indexOf(Math.min(...y)); cols[k].push(i); y[k] += h[i]; });
@@ -57,12 +57,53 @@ function arrange(cards, rels, w) {
   return best ? best.cols.map(q => q.map(i => cards[i])) : [];
 }
 
+// With groups, each has a frame of its own. Frames stand under each other in a few stacks, as wide as one to three columns of
+// cards, and the cards in a frame are arranged like a data model of their own.
+let framed = { key: null, plan: null };
+function frames(cards, rels, groups, w) {
+  const key = JSON.stringify([w, cards.map(c => [c.name, c.h, c.head]), rels.map(r => [r.from, r.to, r.row]), groups.map(g => [g.name, g.cards.length])]), at = new Map(cards.map((c, i) => [c, i]));
+  if (framed.key !== key) framed = { key, plan: stacks(groups, rels, w).map(s => ({ wide: s.wide, groups: s.groups.map(g => ({ g: groups.indexOf(g), cols: g.cols.map(q => q.map(c => at.get(c))) })) })) };
+  const cols = [], out = [];
+  for (const s of framed.plan) {
+    const from = cols.length, mine = Array.from({ length: s.wide }, () => []), stack = { from, to: from + s.wide - 1, groups: [] };
+    for (const { g, cols: q } of s.groups) { const frame = { name: groups[g].name, cols: mine.map((_, k) => (q[k] || []).map(i => cards[i])) }; frame.cols.forEach((c, k) => mine[k].push(...c)); stack.groups.push(frame); }
+    cols.push(...mine); out.push(stack);
+  }
+  return { cols, stacks: out };
+}
+function stacks(groups, rels, w) {
+  const step = w + SIDE + 20, home = new Map(groups.flatMap(g => g.cards.map(c => [c.name, g]))), out = rels.filter(r => home.get(r.from) !== home.get(r.to)); let best = null;
+  const inside = new Map([1, 2, 3].map(c => [c, groups.map(g => { const cols = arrange(g.cards, rels.filter(r => home.get(r.from) === g && home.get(r.to) === g), w, c); return { cols, h: HEADLINE + 40 + Math.max(...cols.map(q => sum(q.map(x => x.h + GAP)))) }; })]));
+  for (const [c, size] of inside) for (let n = 1; n <= Math.min(groups.length, 6); n++) {
+    const cost = list => { // list: for each stack, which groups stand in it
+      const at = new Map(); let tall = 0, wide = 0; list.forEach((q, k) => { let y = 0; for (const i of q) { at.set(groups[i], [k, y + size[i].h / 2]); y += size[i].h; } tall = Math.max(tall, y); wide += Math.max(0, ...q.map(i => size[i].cols.length)) * step + 36; });
+      return Math.max(wide / 1.5, tall) * (2 + out.length * .12) + Math.sqrt(wide * tall) * .5 + sum(out.map(r => { const [a, p] = at.get(home.get(r.from)), [b, q] = at.get(home.get(r.to)); return Math.abs(a - b) * step * c * .5 + Math.abs(p - q) * .4; }));
+    };
+    let list = Array.from({ length: n }, () => []); const y = Array(n).fill(0); groups.forEach((_, i) => { const k = y.indexOf(Math.min(...y)); list[k].push(i); y[k] += size[i].h; });
+    let now = cost(list);
+    for (let round = 0; round < 40; round++) { // the best single move until none helps, as for the cards
+      let move = null; for (let i = 0; i < groups.length; i++) { const without = list.map(q => q.filter(x => x !== i)); for (let k = 0; k < n; k++) for (let j = 0; j <= without[k].length; j++) { const next = without.map((q, x) => x === k ? [...q.slice(0, j), i, ...q.slice(j)] : q), s = cost(next); if (s < now - .5 && (!move || s < move.s)) move = { s, next }; } }
+      if (!move) break; list = move.next; now = move.s;
+    }
+    if (!best || now < best.s) best = { s: now, list: list.filter(q => q.length), size };
+  }
+  return best.list.map(q => ({ wide: Math.max(...q.map(i => best.size[i].cols.length)), groups: q.map(i => Object.assign(groups[i], { cols: best.size[i].cols })) }));
+}
+
 // ---- how the lines run ----
 // A line leaves from its field, runs up or down between two columns, and ends at the head of the card it names. Lines that
 // end the same way at the same card come together before it. To pass a column, a line goes between two of its cards.
-function route(cols, lines) {
+function route(cols, lines, stacks = null) {
   const place = new Map(cols.flatMap((c, k) => c.map((card, i) => [card.name, { card, k, i }]))), n = cols.length;
-  const stack = (gapOf = () => GAP) => cols.forEach((c, k) => { let y = gapOf(k, 0) - GAP; c.forEach((card, i) => { card.y = y; y += card.h + gapOf(k, i + 1); }); });
+  const free = gapOf => cols.forEach((c, k) => { let y = gapOf(k, 0) - GAP; c.forEach((card, i) => { card.y = y; y += card.h + gapOf(k, i + 1); }); });
+  const held = gapOf => stacks.forEach(s => { // each frame starts where the one above it ends, whatever column its cards stand in
+    const seen = s.groups[0].cols.map(() => 0); let y = 0;
+    for (const g of s.groups) {
+      g.y = y; let low = y + HEADLINE; g.cols.forEach((c, x) => { const k = s.from + x; let at = y + HEADLINE - 20; c.forEach(card => { card.y = at + gapOf(k, seen[x]); at = card.y + card.h; seen[x]++; }); if (c.length) low = Math.max(low, at + EDGE + (seen[x] === cols[k].length ? gapOf(k, seen[x]) - GAP : 0)); });
+      g.h = low - y; y = low + EDGE + 8;
+    }
+  });
+  const stack = (gapOf = () => GAP) => (stacks ? held : free)(gapOf);
   stack(); const wide = new Map(), rowY = l => l.a.card.y + l.a.card.head + l.row * ROW + ROW / 2;
   for (const l of lines) {
     l.a = place.get(l.from); l.b = place.get(l.to); const { k: i } = l.a, { k: j } = l.b;
@@ -94,8 +135,9 @@ function route(cols, lines) {
     let now = crossings(list); for (let go = true; go && now;) { go = false; for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) { [list[i], list[j]] = [list[j], list[i]]; const s = crossings(list); if (s < now) { now = s; go = true; } else [list[i], list[j]] = [list[j], list[i]]; } }
     list.forEach((x, i) => { x.i = i; }); return list.length;
   });
-  const w = cols[0][0].w; let x = 0; const xs = [], starts = tracks.map((t, g) => { const outer = g === 0 || g === n, room = t ? (outer ? 34 : SIDE) + LANE * (t - 1) : outer ? 0 : 36, at = x + (g === 0 ? 8 : g === n ? 26 : room / 2 - LANE * (t - 1) / 2); x += room; if (g < n) { xs.push(x); x += w; } return at; });
+  const w = cols[0][0].w; let x = 0; const xs = [], starts = tracks.map((t, g) => { const outer = g === 0 || g === n, room = (t ? (outer ? 34 : SIDE) + LANE * (t - 1) : outer ? 0 : 36) + (!outer && stacks && stacks.some(s => s.from === g) ? 2 * EDGE : 0), at = x + (g === 0 ? 8 : g === n ? 26 : room / 2 - LANE * (t - 1) / 2); x += room; if (g < n) { xs.push(x); x += w; } return at; });
   cols.forEach((c, k) => c.forEach(card => { card.x = xs[k]; }));
+  for (const s of stacks || []) for (const g of s.groups) { g.x = xs[s.from] - EDGE; g.w = xs[s.to] + w - xs[s.from] + 2 * EDGE; }
   for (const l of lines) {
     const side = (card, d) => card.x + (d > 0 ? card.w : 0), p = [[side(l.a.card, l.out), l.start]];
     for (const s of l.legs) { const at = starts[s.g] + ways[s.g].get(l.net).i * LANE; p.push([at, s.y], [at, s.to]); }
@@ -110,8 +152,10 @@ SV.dataScene = (m, showGone = true, step = null) => { // step: a point of the pl
   const all = SV.entities(m, showGone), w = Math.ceil(Math.min(W[1], Math.max(W[0], ...all.map(size))));
   S.cards = all.map(t => { const rows = rowsOf(t), head = HEAD + (t.origin ? SUB : 0); return { name: t.name, type: t, rows, w, head, h: head + rows.length * ROW + FOOT, x: 0, y: 0 }; });
   S.lines = SV.relations(m, showGone, step);
-  if (S.cards.length) route(columns(S.cards, S.lines, w), S.lines);
-  const xs = [...S.cards.flatMap(c => [c.x, c.x + c.w]), ...S.lines.flatMap(l => l.pts.map(p => p[0]))], ys = [...S.cards.flatMap(c => [c.y, c.y + c.h]), ...S.lines.flatMap(l => l.pts.map(p => p[1]))];
+  const groups = SV.typeGroups(m, all, 'Other entities'), card = new Map(S.cards.map(c => [c.name, c])); S.frames = [];
+  if (groups.some(g => g.own)) { const r = frames(S.cards, S.lines, groups.map(g => ({ name: g.name, cards: g.types.map(t => card.get(t.name)) })), w); route(r.cols, S.lines, r.stacks); S.frames = r.stacks.flatMap(s => s.groups); }
+  else if (S.cards.length) route(columns(S.cards, S.lines, w), S.lines);
+  const xs = [...S.frames.flatMap(g => [g.x, g.x + g.w]), ...S.cards.flatMap(c => [c.x, c.x + c.w]), ...S.lines.flatMap(l => l.pts.map(p => p[0]))], ys = [...S.frames.flatMap(g => [g.y, g.y + g.h]), ...S.cards.flatMap(c => [c.y, c.y + c.h]), ...S.lines.flatMap(l => l.pts.map(p => p[1]))];
   S.box = xs.length ? [Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) - Math.min(...xs) + 32, Math.max(...ys) - Math.min(...ys) + 32] : [0, 0, 300, 200];
   return S;
 };
@@ -136,5 +180,6 @@ const drawCard = (S, c) => {
       return `<g class="field${x.status ? ' ' + x.status : ''}${links.has(i) ? ' ref' : ''}${later ? ' planned' : ''}">${type !== x.type || name !== x.name || later ? `<title>${esc(`${x.name}: ${x.type}${later ? `. Not built yet${x.planned === true ? '' : `: ${x.planned}`}` : ''}`)}</title>` : ''}${x.status === 'added' ? `<rect class="new" x="10" y="${y + 1}" width="${c.w - 18}" height="${ROW - 2}" rx="5"/>` : ''}<text x="18" y="${y + 17}">${esc(name)}</text><text class="is" x="${c.w - 14}" y="${y + 17}" text-anchor="end">${esc(type)}</text></g>`;
     }).join('') + '</g>';
 };
-SV.drawData = S => `<g>${S.lines.map((l, i) => drawLine(S, l, i)).join('')}</g><g>${S.cards.map(c => drawCard(S, c)).join('')}</g>`;
+const drawFrame = g => `<g class="frame"><rect x="${f(g.x)}" y="${f(g.y)}" width="${f(g.w)}" height="${f(g.h)}" rx="16"/><text x="${f(g.x + EDGE)}" y="${f(g.y + 24)}">${esc(fit(g.name, 16, g.w - 2 * EDGE))}</text></g>`;
+SV.drawData = S => `${S.frames.length ? `<g>${S.frames.map(drawFrame).join('')}</g>` : ''}<g>${S.lines.map((l, i) => drawLine(S, l, i)).join('')}</g><g>${S.cards.map(c => drawCard(S, c)).join('')}</g>`;
 }

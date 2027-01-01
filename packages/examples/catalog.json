@@ -10,6 +10,7 @@
   { "id": "greenhouse", "form": "sensor" },
   { "id": "bikes", "form": "phone" },
   { "id": "bakery", "form": "person" },
+  { "id": "museum", "form": "files" },
   { "id": "finance" },
   { "id": "locker-words" },
   { "id": "cloudflare" },

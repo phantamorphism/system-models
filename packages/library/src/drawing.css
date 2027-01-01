@@ -83,7 +83,7 @@
 .lane.dead{stroke-dasharray:9 7;stroke-width:2.6;stroke-linecap:butt}
 .token.old .fill,.token.old .deep{opacity:.35}.said{font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--ground);stroke-width:4px;stroke-linejoin:round}.px{stroke:var(--ink)}.ring2{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:4 4}
 /* The data model: flat cards, and lines in the colour of what they lead to. */
-.sheet{fill:var(--paper);stroke:var(--edge)}.card{cursor:pointer}.card:hover .sheet,.card.picked .sheet{stroke:var(--ink)}.card.picked .sheet{stroke-width:2.5}
+.frame rect{fill:var(--u1);fill-opacity:.45;stroke:var(--edge);stroke-opacity:.5}.frame text{font-size:16px;font-weight:700;fill:var(--ink)}.sheet{fill:var(--paper);stroke:var(--edge)}.card{cursor:pointer}.card:hover .sheet,.card.picked .sheet{stroke:var(--ink)}.card.picked .sheet{stroke-width:2.5}
 .card .title{font-size:17px;font-weight:700;fill:var(--ink)}.card .from{font-size:12.5px;fill:var(--mute)}
 .field text{font-size:14px;fill:var(--ink)}.field .is{font:12px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;fill:var(--mute)}.field.ref .is{fill:var(--ink);font-weight:700}
 .rel{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.rel circle{fill:var(--ground)}.rel.gone g *{stroke-dasharray:none}

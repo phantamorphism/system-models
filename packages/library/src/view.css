@@ -52,6 +52,7 @@ div.row{cursor:default}div.row:not(.live):hover{background:none}
 .row b{font-weight:var(--ui-weight-control);overflow-wrap:anywhere}.row small{grid-column:1;overflow-wrap:anywhere}
 .row.live{background:var(--ui-picked)}.row.live small{color:var(--ui-soft)}
 .row.warn{margin-bottom:6px;padding:8px 12px;border-radius:var(--ui-round-card);background:color-mix(in srgb,var(--tone) 11%,var(--ui-page))}.row.warn small{color:var(--ui-soft)}button.row.warn:hover{background:color-mix(in srgb,var(--tone) 18%,var(--ui-page))}
+aside h4{margin:12px 0 5px;color:var(--ui-text);font-size:var(--ui-size-text);font-weight:var(--ui-weight-control)}aside .ui-label+h4{margin-top:4px}
 .types{display:flex;flex-wrap:wrap;gap:6px}
 /* A type, with the mark that it has in the drawing: round for an entity, square for a message, on its point for an event */
 .ty{--who:var(--c);border:0;font-family:inherit;line-height:1.3;text-align:start;cursor:pointer}.ty:hover{background:color-mix(in srgb,var(--who) 24%,var(--ui-page))}
