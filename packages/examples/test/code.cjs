@@ -34,12 +34,14 @@ one(T + 'process P\n  function f\n    takes: Nope', 'no type called Nope', 'a ty
 one(T + 'process P\n  module a\n    function f\n  module b\n    function f\n  function g\n    uses: f', 'more than one f', 'two parts with one name need their module');
 ok(parse(T + 'process P\n  module a\n    function f\n  module b\n    function f\n  function g\n    uses: b/f').ties[0].to === 'b/f', 'and the module in front settles it');
 one(T + 'use Kubernetes\nserver S\n  sidecar Proxy', 'lives in a pod', 'a sidecar lives in a pod');
+one(T + 'use Cell\ncellworker W\n  cellalarm A', 'lives in a cellobject', 'an alarm of Cell lives in an object');
+one(T + 'use Cell\ncellwindow W\ncellobject O\nflow F every 5s\n  W -> O: Order', "can't reach O directly", 'and a window goes through a worker to reach one');
 one('system A\nshape odd\n  like: nonsense\nodd One', 'nothing called nonsense', 'like what?');
 for (const side of ['text']) for (const L of SV.systems.filter(x => SV.docName(x.text).kind === 'library')) {
   const l = parse(L[side]); ok(!l.errors.length, L.name + ' reads cleanly', l.errors);
 }
 const names = {}; for (const L of SV.systems) for (const q of L.text.matchAll(/^shape (\w+)/gm)) (names[q[1]] ||= []).push(L.name);
 ok(!Object.values(names).some(x => x.length > 1), 'no two libraries use one word', Object.entries(names).filter(x => x[1].length > 1));
-const every = ['Cloudflare', 'AWS', 'Google Cloud', 'Kubernetes', 'Databases'];
+const every = ['Cloudflare', 'AWS', 'Google Cloud', 'Kubernetes', 'Databases', 'Cell'];
 ok(!errs('system All\nuse ' + every.join(', ') + '\nserver S').length, 'all the libraries work together');
 console.log('all good');

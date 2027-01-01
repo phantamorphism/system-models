@@ -88,7 +88,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - Lines to a system's inner parts read `Payment provider/Payment record`. The part's own name leads to its first inner part.
   - Lines that cross in or out are checked against what the inner system says it takes and gives, from its lines to and from its `outside` parts.
   - Circles are reported. A change in a library or an inner system shows under What changed in every system built on it, and is accepted in its own document.
-- Libraries that come with it: Cloudflare, AWS, Google Cloud, Kubernetes and Databases, each with a library of icons beside it (sources and terms in ICONS.md). `use AWS`, then `sqs Order queue`. No two of them use the same word, so one system can use them all. Open a library on the page to see its words.
+- Libraries that come with it: Cloudflare, AWS, Google Cloud, Kubernetes and Databases, each with a library of icons beside it (sources and terms in ICONS.md), and Cell, which draws its parts without icons. `use AWS`, then `sqs Order queue`. No two of them use the same word, so one system can use them all. Open a library on the page to see its words.
 - Code goes inside whatever runs it (a process, a worker, a pod), and holds only more code. Describe what others depend on, not every function:
 
       worker Sales API

@@ -1,0 +1,177 @@
+library Cell
+about Cell runs apps made of Workers and Durable Objects on your own computer. What each part promises was read in its code or tried out, on 1 January 2027 at 13fa141.
+
+# ---- An app, and what runs in it ----
+
+shape cellapp
+  tag: Cell app
+  like: process
+  about: a folder of Workers with an app.json, run as one workerd process of its own
+  limit: it stops when Cell stops, and starts again with it if it ran before
+  limit: one that crashes stays down until somebody starts it
+  limit: only its own windows can call it, or anything on this computer if app.json says so
+  box 78 64 6
+  box 70 56 5
+    left rect 5 1 60 3 slot
+  box 50 38 30
+    left rect 6 6 38 20 screen
+    left circle 11 11 2 ink
+    left circle 17 11 2 ink
+
+shape cellworker
+  tag: Cell worker
+  like: worker
+  about: code run for each request. It can reach what app.json binds it to, and the internet unless that is turned off
+  is: CellWorker
+  limit: nothing runs on a schedule. A worker's scheduled() is never called
+  limit: network is public, all or none. It can't name the sites it needs
+
+shape cellobject
+  tag: Object
+  like: actor
+  about: one object for one name, with a thread and a SQLite file of its own
+  is: CellObject
+  called by: cellworker, cellobject
+  works: 1 at a time
+  limit: reached through a binding, from any worker of its own app
+  limit: one alarm at a time
+
+shape cellalarm
+  tag: Alarm
+  like: clock
+  in: cellobject
+  about: the one time at which the object wakes itself
+  is: CellAlarm
+  delivers: at least once
+  retries: 6
+  limit: there is only one, so everything that has a time of its own shares it
+  limit: one that was due while the app was off goes off at the next start
+  limit: Cell doesn't show when it goes off next, nor that it failed
+
+shape cellstorage
+  tag: SQLite
+  like: database
+  in: cellobject
+  about: a file of the object's own, on this computer. Only its object can open it
+  is: CellStorage
+  limit: writes with no wait between them happen together or not at all
+  limit: an app run by itself, without the manager, has other data
+
+shape cellwindow
+  tag: Window
+  like: browser
+  about: a page of the app, in Cell, in a window of its own or in a browser
+  is: CellWindows
+  limit: in a browser a worker can't open more of them
+
+# ---- What a worker can be bound to ----
+
+shape cellbucket
+  tag: Bucket
+  like: bucket
+  about: files in a folder on this computer, with the calls and answers of R2
+  is: CellBucket
+  called by: cellworker, cellobject
+  limit: it belongs to its app. Another app's bucket of that name is another bucket
+  limit: 64 MB for one part of an upload in parts
+
+shape cellsecret
+  tag: Keychain
+  like: database
+  about: a value in the keychain of the computer. app.json has only its name
+  called by: cellworker, cellobject
+  limit: the worker gets null while it isn't set
+  limit: a new value counts from the app's next start
+  box 54 46 46
+    left rect 6 6 42 34 slot
+    left circle 27 20 7 ink
+    left rect 24 22 6 14 ink
+
+shape cellservice
+  tag: Service
+  like: process
+  about: a program of your own beside the workers, in any language. It answers HTTP on a socket
+  called by: cellworker, cellobject
+  limit: it starts and stops with the app. It can't be started for one job
+  limit: it is given its socket and nothing else: no folder for its data, no port, no limits
+  limit: one that stops isn't started again
+  limit: it can't call the workers
+  prism 8 34 8
+  box 40 40 36
+    left path M8 10L17 17L8 24L11 27L23 17L11 7Z
+    left rect 22 24 12 4 ink
+
+# ---- Extensions ----
+
+shape cellpoint
+  tag: Plug in
+  like: process
+  about: a place in an app where extensions of it can add something. The app calls each one
+  is: CellPoint
+  limit: only the ones that run can be called, one by one
+  limit: nothing is kept for one that is off, or tried again
+  box 76 54 10
+  cylinder 11 5 at -20 0 10
+  cylinder 11 5 at 20 0 10
+  cylinder 7 20 at -20 0 15
+  cylinder 7 20 at 20 0 15
+
+shape cellextension
+  tag: Extension
+  like: process
+  about: an app that adds something to another one, in a process and with data of its own
+  limit: it extends one app, and can call only what that app offers it
+  limit: calls between the two are fetch. WebSockets and RPC don't cross
+  box 66 50 30
+    left rect 6 6 54 18 slot
+  box 52 36 5
+  cylinder 7 14 at -14 0 35
+  cylinder 7 14 at 14 0 35
+
+shape cellshared
+  tag: Added to Cell
+  about: a kind of binding that an extension adds to Cell, such as a bucket that apps share. The same name is the same thing in every app
+  is: CellShared
+  called by: cellworker, cellobject
+  limit: calls fail while the extension that brings it isn't running
+  limit: it answers calls, and can't call the app that uses it
+  prism 6 38 7
+  cylinder 24 26
+  prism 6 30 6
+  ball 9
+
+contract CellWorker
+  fetch: Request -> Response
+  waitUntil: work that outlives the answer
+contract CellObject
+  getByName: name -> stub
+  fetch: Request -> Response
+  acceptWebSocket: socket
+  setAlarm: time
+  alarm: which attempt this is
+contract CellAlarm
+  setAlarm: time
+  getAlarm: -> time?
+  deleteAlarm: nothing is set any more
+contract CellStorage
+  exec: SQL -> rows
+  put: key, value
+  get: key -> value?
+  transactionSync: writes that happen together or not at all
+contract CellWindows
+  open: name, path?, title? -> true, or false where there are no windows
+  close: name
+  focus: name
+  setTitle: name, title
+  list: -> windows
+contract CellBucket
+  put: key, bytes, onlyIf? -> object
+  get: key, range? -> object?
+  head: key -> size, etag?
+  list: prefix -> objects
+  delete: keys
+contract CellPoint
+  list: -> the extensions that run, with what each says about itself
+  call: which one, Request -> Response
+contract CellShared
+  fetch: Request -> Response

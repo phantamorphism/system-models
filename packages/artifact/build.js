@@ -5,7 +5,7 @@ import { documents } from '../examples/read.js';
 import { bundle, write } from '../../tools/bundle.mjs';
 const at = f => new URL(f, import.meta.url), read = f => fs.readFileSync(at(f), 'utf8');
 
-const PLATFORMS = ['cloudflare', 'aws', 'gcloud', 'kubernetes', 'databases'];
+const PLATFORMS = ['cloudflare', 'aws', 'gcloud', 'kubernetes', 'databases', 'cell'];
 const ships = documents.filter(d => PLATFORMS.includes(d.id) || d.id.endsWith('-icons'));
 // The terms of the icons stand at the start of the examples' own modules. They go wherever the icons go.
 const terms = ships.map(d => (read(`../examples/dist/${d.id}.js`).match(/^\/\*![\s\S]*?\*\/\n/) || [''])[0]).join('') + `/*!\nICONS.md, named above:\n\n${read('../examples/ICONS.md').replace(/\*\//g, '* /').trim()}\n*/\n`;
