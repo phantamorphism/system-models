@@ -67,7 +67,7 @@ function rebuild(stay) { // a reader who stays, and has moved the drawing themse
 const shown = () => { const m = rest ? SV.asOf(model, step) : model; return view.flow ? m.flows.some(f => f.name === view.flow) ? m : model : !view.at || m.nodes.get(view.at)?.children.length ? m : model; };
 function draw(go) {
   const old = layer, oldCam = { ...cam };
-  scene = view.data ? SV.dataScene(model, compare) : view.does ? SV.designScene(model, view.does) : SV.scene(shown(), view, compare, step); if (compare && !view.does) SV.countChanges(scene);
+  scene = view.data ? SV.dataScene(model, compare, step) : view.does ? SV.designScene(model, view.does) : SV.scene(shown(), view, compare, step); if (compare && !view.does) SV.countChanges(scene);
   layer = doc.createElementNS(NS, 'g'); layers.append(layer);
   layer.innerHTML = view.data ? SV.drawData(scene) : `<g>${SV.drawGround(scene)}</g><g>${[...scene.items.values()].sort((a, b) => a.d - b.d).map(i => SV.drawItem(scene, i, heldBy(i))).join('')}</g>`;
   els = new Map([...layer.lastChild.children].filter(e => e.dataset.node).map(e => [e.dataset.node, e])); tokens = new Map(); fx = []; words = []; heldKey = {};
@@ -267,8 +267,8 @@ const until = x => x.planned === true ? '' : `: ${esc(x.planned)}`, later = n =>
 function typePanel(t) {
   const carry = [...model.types.values()].filter(o => o !== t && t.entity && o.entity === t.entity), own = model.links.filter(l => l.type === t.name || t.sort === 'entity' && type(l.type).entity === t.name);
   const say = t.sort === 'entity' ? 'An entity: the thing itself, wherever it shows up.' : `${t.sort === 'event' ? 'An event: something that happened' : 'A message: something asked of someone'}${t.entity && t.entity !== t.name ? `, carrying a ${esc(t.entity)}` : ''}.`;
-  const f = o => { const b = bare(o.type), k = type(b); return `<div class="${(t.added || []).includes(o.name) ? 'plus' : ''}">${esc(o.name)}: ${k ? `<button data-type="${esc(b)}" style="--c:${hue(b)}">${esc(o.type)}</button>` : esc(o.type)}</div>`; };
-  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2>${t.about ? `<p>${esc(t.about)}</p>` : ''}<p>${say}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
+  const f = o => { const b = bare(o.type), k = type(b); return `<div class="${(t.added || []).includes(o.name) ? 'plus' : ''}">${esc(o.name)}: ${k ? `<button data-type="${esc(b)}" style="--c:${hue(b)}">${esc(o.type)}</button>` : esc(o.type)}${o.planned ? ` <small>not built yet${until(o)}</small>` : ''}</div>`; };
+  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2>${t.about ? `<p>${esc(t.about)}</p>` : ''}<p>${say}${t.planned ? ` <b>Not built yet${until(t)}.</b>` : ''}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
     <div class="ui-code shape">${t.fields.map(f).join('')}${(t.removed || []).map(o => `<div class="minus">${esc(o.name)}: ${esc(o.type)}</div>`).join('') || (t.fields.length ? '' : 'No fields described')}</div>`
     + (carry.length ? `<h3 class="ui-label">${t.sort === 'entity' ? 'Carried by' : 'Same ' + esc(t.entity) + ', other forms'}</h3><div class="types">${carry.map(o => ty(o.name)).join('')}</div>` : '')
     + (model.kind === 'library' ? usedBy() : `<h3 class="ui-label">Where it travels</h3>`) + (model.kind === 'library' ? '' : own.map(l => `<button class="ui-item row" data-link="${model.links.indexOf(l)}"><b>${esc(L(l.from))} → ${esc(L(l.to))}</b>${l.status ? `<span class="mk ${l.status}" title="${l.status}"></span>` : ''}<small>${t.name === l.type ? '' : 'as ' + esc(l.type) + ', '}${l.kind === 'read' ? 'read' : l.kind === 'stream' ? 'streamed' : 'sent'} in ${esc([...new Set(l.flows.map(f => { const q = model.flows.find(x => x.name === f); return q && q.label || f; }))].join(', '))}</small></button>`).join('') || '<p>Nothing carries it yet.</p>');
@@ -277,8 +277,8 @@ function dataPanel() { // what the drawing says, in words
   const all = SV.entities(model, compare), rel = scene.lines.filter(l => l.status !== 'removed'), only = (a, k) => [...new Set(a.map(x => x[k]))];
   const says = t => {
     const mine = rel.filter(l => l.from === t.name), who = only(rel.filter(l => l.to === t.name && l.from !== t.name), 'from');
-    const field = row => { const ls = mine.filter(l => l.row === row), to = only(ls, 'to').join(' or '); return `${ls[0].field}: ${ls[0].far === 'many' ? 'any number of ' + to : to + (ls[0].far === 'maybe' && ls.length === 1 ? ' or none' : '')}`; };
-    return [only(mine, 'row').map(field).join(', '), who.length && `Named by ${who.join(', ')}`].filter(Boolean).join('. ');
+    const field = row => { const ls = mine.filter(l => l.row === row), to = only(ls, 'to').join(' or '); return `${ls[0].field}: ${ls[0].far === 'many' ? 'any number of ' + to : to + (ls[0].far === 'maybe' && ls.length === 1 ? ' or none' : '')}${t.fields[row]?.planned ? ' (not built yet)' : ''}`; };
+    return [t.planned && 'Not built yet', only(mine, 'row').map(field).join(', '), who.length && `Named by ${who.join(', ')}`].filter(Boolean).join('. ');
   };
   return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3 class="ui-label">Entities</h3>` + all.map(t => `<button class="ui-item row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('');
 }
@@ -321,7 +321,7 @@ let listed = '';
 function tools() { // where the text gives steps, a list of them stands in for the one button
   const all = SV.points(model), s = state(), list = all.map((t, i) => `<option value="${i}">${esc(pointName(t, i))}</option>`).join('');
   if (list !== listed) { listed = list; $('step').innerHTML = `<option value="">The whole plan</option>${list}`; }
-  $('step').hidden = !all.length || view.data; $('step').value = step === null ? '' : String(step);
+  $('step').hidden = !all.length || view.data && ![...model.types.values()].some(t => t.planned || t.fields.some(f => f.planned)); $('step').value = step === null ? '' : String(step);
   $('built').hidden = !!all.length || !SV.anyPlanned(model) || view.data; $('built').setAttribute('aria-pressed', step === 0);
   $('rest').hidden = !s.rest; $('rest').setAttribute('aria-pressed', rest);
   $('view').classList.toggle('three', !$('built').hidden && $('rest').hidden); $('view').classList.toggle('more', !$('step').hidden || !$('rest').hidden);

@@ -16,7 +16,7 @@ export function names(node) {
   let r; const inside = up && up.what;
   if (!line) return out;
 
-  if (inside === 'type') { if (/^[\w?]+\s*:/.test(line)) types(value()); return out; }
+  if (inside === 'type') { if (node.parent !== up && /^planned(\s*:|$)/.test(line)) return out; if (/^[\w?]+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'contract') { if (/^\w+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'shape') {
     if (/^(like|in)\s*:/.test(line) || NATURE.test(line)) each('kind', value()); else if (/^is\s*:/.test(line)) each('contract', value());

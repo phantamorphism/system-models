@@ -49,6 +49,13 @@ for (const [name, text] of systems) {
   const live = { ...graph, nodes: graph.nodes.map(n => n.label === 'One' ? { ...n, status: 'deprecated' } : n) }, built = whole(fromText(toText(live).text.replace('    planned\n', ''), { had: live })); ok(at(built, 'Two').status === undefined && at(built, 'One').status === 'deprecated', 'once it is built it has none, and another status stays', built.nodes);
 }
 
+// The same for a type and for one of its fields.
+{
+  const text = 'system Plans\n\nentity X\n  planned second version\n  id: id\nentity Y\n  planned\nmessage Z\n  x: X\n    planned: in spring\n  n: int\n    planned\n\nserver S\n', graph = whole(fromText(text)), at = id => graph.nodes.find(n => n.id === id);
+  ok(toText(graph).text === text && at('X').status === 'planned' && at('X').props.planned === 'second version' && at('Y').status === 'planned' && !at('Y').props && at('Z').props.fields.map(f => f.planned).join() === 'in spring,yes', 'planned types and fields come back as planned', [toText(graph).text, graph.nodes]);
+  const built = whole(fromText(text.replace('  planned second version\n', '').replace('    planned: in spring\n', ''), { had: graph })).nodes; ok(built.find(n => n.id === 'X').status === undefined && !('planned' in built.find(n => n.id === 'Z').props.fields[0]), 'and once they are built nothing says so');
+}
+
 // Text that names a type says so, which is what Blueprint answers "what depends on this" from. And flows say what starts them.
 {
   const { kinds, edgeKinds, flow } = systemPack(all).layers[0], named = [kinds.entity.props.fields.item.type, edgeKinds.message.props.type, flow.props.gets, kinds.server.props.takes]; ok(named.every(p => p.names.join() === 'entity,message,event') && kinds.server.props.is.names.join() === 'contract' && !kinds.entity.props.fields.item.name.names, 'what names a type is known to');

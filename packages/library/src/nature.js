@@ -32,9 +32,9 @@ SV.kindsOf = (m, n) => { const out = []; let k = n.kind, s = n.shape || m.shapes
 SV.misread = m => {
   const several = s => s.split('|').some(x => /\S\s+\S/.test(x.trim()));
   for (const t of m.types.values()) if (!t.origin || m.carried.has(t.origin)) for (const f of t.fields) {
-    if (!(f.name === 'note' && several(f.type) || f.name === 'planned' && (several(f.type) || /^(later|soon|next|yes|v?\d.*)$/i.test(f.type)))) continue;
+    if (!(f.name === 'note' && several(f.type) || f.name === 'planned' && (several(f.type) || SV.isStep(m, f.type) || /^(later|soon|next|yes|v?\d.*)$/i.test(f.type)))) continue;
     m.notices = m.notices.filter(n => !n.msg.startsWith(`${t.name}.${f.name} names `)); // one remark about a line is enough
-    m.notices.push({ msg: `"${f.name}: ${f.type}" under ${t.name} is read as a field called ${f.name}.${f.name === 'planned' ? ' Only parts and flows can be planned' : ''}`, at: null, tie: null });
+    m.notices.push({ msg: `"${f.name}: ${f.type}" under ${t.name} is read as a field called ${f.name}.${f.name === 'planned' ? ` Without a colon it is about all of ${t.name}, and under a field about that field` : ''}`, at: null, tie: null });
   }
 };
 SV.natures = m => {
@@ -89,7 +89,8 @@ const KNOWN = new Set('Date Map Set Record Array Promise String Number Boolean O
 SV.looseFields = (m, say) => {
   const code = l => SV.isCode(m.nodes.get(l.from)) || SV.isCode(m.nodes.get(l.to)), carried = new Map(); for (const l of m.links) carried.set(l.type, (carried.get(l.type) ?? true) && code(l));
   const words = f => (f.type.match(/[A-Za-z_]\w*/g) || []), inCode = new Set([...carried].filter(([, c]) => c).map(([t]) => t));
-  for (const t of m.types.values()) if (!t.origin && !inCode.has(t.name)) for (const f of t.fields) {
+  for (const t of m.types.values()) if (!t.origin && !t.planned && !inCode.has(t.name)) for (const f of t.fields) {
+    if (f.planned) continue; // what isn't built yet may still be half a thought
     if (f.type.includes('|') && !words(f).some(w => m.types.has(w))) continue; // a list of values
     for (const w of words(f)) if (/^[A-Z]\w*[a-z]/.test(w) && !KNOWN.has(w) && !m.types.has(w) && !m.contracts.has(w)) say(`${t.name}.${f.name} names ${w}, and no type here has that name`, null);
   }

@@ -23,6 +23,7 @@ for (const d of documents) {
 ok(true, `whatever is renamed, the text still says the same: ${Object.entries(count).map(([k, n]) => `${n} ${k}`).join(', ')}`);
 
 const on = (text, ...a) => { const { items } = read(text), r = rename(items, ...a); return r.why ? r : { ...r, text: apply(items, r) }; };
+const plan = on('system A\nentity Order\n  x: Order\n    planned: Order of May\n  planned: Order\n', 'Order', 'Sale', 'type'); ok(plan.text === 'system A\nentity Sale\n  x: Sale\n    planned: Order of May\n  planned: Sale\n', 'when a field will be built names no type', plan);
 const TEXT = `system Shop
 entity Order as page
   id: id

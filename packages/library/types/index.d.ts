@@ -27,7 +27,7 @@ export interface MountState {
   does: string | null;
   comparing: boolean;
   playing: boolean;
-  /** Whether anything in it is marked as not built yet. */
+  /** Whether anything that is acted out is marked as not built yet: a part, a flow, or a type that something carries. */
   planned: boolean;
   /** Whether only what is built is acted out. */
   onlyBuilt: boolean;
