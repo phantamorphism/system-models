@@ -45,6 +45,7 @@ export function toText(graph, { ids = false } = {}) {
     for (const n of all) {
       const p = n.props || {}, word = n.kind === 'contract' || n.kind === 'look' || n.kind === 'icon' ? n.id.replace(/^(contract|look|icon)\./, '') : n.id;
       put(0, `${n.kind} ${word}${p.look ? ` as ${p.look}` : ''}`, n.id);
+      if (n.summary && sort.includes('entity')) put(1, `about ${oneLine(n.summary).replace(/^:+\s*/, '')}`, n.id);
       for (const f of p.fields || []) put(1, `${f.name}: ${f.type}`, n.id); for (const r of p.rules || []) put(1, `${r.name}: ${r.sig}`, n.id); for (const l of (p.marks || '').split('\n')) if (l.trim()) put(1, l, n.id);
     }
   }
@@ -104,10 +105,10 @@ export function fromText(text, { documents = [], had = null } = {}) {
   const taken = new Set(['root', SHELF]), was = new Map((had?.nodes || []).map(n => [n.id, n])), extra = n => Object.fromEntries(['description', 'status', 'owner', 'tags', 'evidence', 'confidence', 'ref', 'action'].filter(k => n?.[k] !== undefined).map(k => [k, n[k]]));
   const state = (n, planned) => { const { status, ...more } = extra(n), now = planned ? 'planned' : status === 'planned' ? undefined : status; return now === undefined ? more : { ...more, status: now }; };
   const free = base => { let id = base; for (let i = 2; taken.has(id); i++) id = `${base}-${i}`; taken.add(id); return id; };
-  const def = (id, label, kind, props) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...extra(was.get(id)), ...(was.get(id)?.summary ? { summary: was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
+  const def = (id, label, kind, props, about) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...extra(was.get(id)), ...(about ?? was.get(id)?.summary ? { summary: about ?? was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
 
   // Types, contracts, looks and icons, and the kinds that it defines itself.
-  for (const t of m.types.values()) if (!t.origin) def(t.name, t.name, t.sort, { look: t.look || undefined, fields: t.fields.length ? t.fields.map(f => ({ name: f.name, type: f.type })) : undefined });
+  for (const t of m.types.values()) if (!t.origin) def(t.name, t.name, t.sort, { look: t.look || undefined, fields: t.fields.length ? t.fields.map(f => ({ name: f.name, type: f.type })) : undefined }, t.about);
   for (const c of m.contracts.values()) if (!c.origin && !c.inCode) def(`contract.${c.name}`, c.name, 'contract', { rules: c.rules.length ? c.rules.map(r => ({ name: r.name, sig: r.sig })) : undefined });
   for (const x of root.kids) {
     const r = said(x.text).match(/^(look|icon|shape|use)\s+(.+)$/); if (!r) continue;

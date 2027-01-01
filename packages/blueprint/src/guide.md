@@ -53,7 +53,7 @@ In a flow, `->` sends, `~>` streams and `<-` reads. `A or B -> C: Photo` is eith
 
 ### A good system model
 
-- Name parts after what they are in this system, and types after what they mean. One noun, one type.
+- Name parts after what they are in this system, and types after what they mean. One noun, one type. What a type means, where its name doesn't say it all, goes into its `summary`.
 - Put into the graph what somebody would ask about. Three to seven parts on one level.
 - Every line belongs to a flow. A flow starts on a clock or when something arrives.
 - After a change ask for `issues`. What is worth a look is often a real gap in the design.
