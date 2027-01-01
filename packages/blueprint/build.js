@@ -5,9 +5,9 @@ import { documents } from '../examples/read.js';
 import { bundle, write } from '../../tools/bundle.mjs';
 const at = f => new URL(f, import.meta.url), read = f => fs.readFileSync(at(f), 'utf8');
 
-// Every library, and the one system that an example puts inside a part of its own. Another document
+// Every library, and the systems that an example names: one stands inside a part of another, one is the design that another carries out. Another document
 // of the server can't be named, only carried as a copy, so these are all there is to name.
-const ships = documents.filter(d => d.kind === 'library' || d.id === 'provider');
+const ships = documents.filter(d => d.kind === 'library' || ['provider', 'lockers'].includes(d.id));
 // The terms of the icons stand at the start of the examples' own modules. They go wherever the icons go.
 const terms = ships.map(d => (read(`../examples/dist/${d.id}.js`).match(/^\/\*![\s\S]*?\*\/\n/) || [''])[0]).join('') + `/*!\nICONS.md, named above:\n\n${read('../examples/ICONS.md').replace(/\*\//g, '* /').trim()}\n*/\n`;
 const view = bundle(at('src/view.js'), { global: '' });
