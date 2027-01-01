@@ -84,6 +84,15 @@ const lit = p => [...p.root.querySelectorAll('.lit')].map(e => e.parentElement.d
     p.running.end();
     const q = open(main, { past: was, editable: false }); q.tick(2); ok(q.root.querySelector('#panel h2')?.textContent === 'What changed', 'a viewer that starts while they compare shows it at once'); q.running.end();
   }
+  { // the data model
+    const p = open(photos), was = p.doc.doc, id = w => p.doc.id(w), cards = more => [...p.root.querySelectorAll(`#layers > :last-child .card${more || ''}`)].map(e => e.dataset.type).join(), glow = () => [...p.root.querySelectorAll('.lit')].map(e => e.parentElement.dataset.type).join(); p.tick(10);
+    p.root.querySelector('#data').click(); p.tick(30); ok(cards() === 'Photo,User,Session' && !p.picked.ids.length, 'the data model opens on the entities', cards());
+    const e = new p.w.Event('pointerdown', { bubbles: true }), f = new p.w.Event('pointerup', { bubbles: true }); for (const x of [e, f]) { Object.assign(x, { pointerId: 1, clientX: 5, clientY: 5 }); p.root.querySelector('.card').dispatchEvent(x); }
+    ok(p.picked.ids.join() === id('entity Photo as picture'), 'an entity that is picked there is selected by the ID of its line', p.picked);
+    p.others('  id: id\n  owner: User\n', '  id: id\n  album: Album?\n  owner: User\n'); ok(glow() === 'Photo' && p.root.querySelector('#crumbs').textContent.includes('Data model'), 'a change by somebody else lights up its card', glow());
+    p.others('message UploadPhoto', 'entity Album\n  of: Photo[]\nmessage UploadPhoto'); p.past = was; p.editable = false; p.show(); p.tick(30); ok(cards('.added') === 'Album' && p.root.querySelectorAll('.field.added').length === 1, 'and what a draft does to it shows there too', cards('.added'));
+    p.running.end();
+  }
   { // what is typed and what is compared stay apart
     const p = open('system S\nserver A\nserver B\n'); p.button('Text').click(); const was = p.doc.doc, both = new Document(type, 'system S\nserver Main\nserver A\nserver B\n').doc, compare = on => { p.past = on ? was : null; p.merged = on ? both : null; p.editable = !on; p.show(); };
     p.type('system S\nserver A\nserver Bee\n'); compare(true); ok(p.area.readOnly && p.area.value.includes('server Main') && !p.area.value.includes('Bee') && p.$('.text p').hidden, 'while they compare, the text is what came of it', p.area.value);

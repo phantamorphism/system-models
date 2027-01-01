@@ -38,7 +38,7 @@ new MutationObserver(() => view.update({ theme: theme() })).observe(document.doc
 function chrome() {
   const s = view.state, m = model(), e = s.problems, own_ = before !== text;
   $('changes').hidden = !s.differs; $('changes').setAttribute('aria-pressed', s.comparing); $('base').hidden = !own_; $('gone').hidden = !sys.mine;
-  $('built').hidden = !s.planned; $('built').setAttribute('aria-pressed', s.onlyBuilt); $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play';
+  $('built').hidden = !s.planned || s.data; $('built').setAttribute('aria-pressed', s.onlyBuilt); $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play'; $('play').hidden = s.data;
   $('describe').textContent = e.length ? `Describe, ${e.length} to fix` : 'Describe'; $('says').innerHTML = e.length ? e.slice(0, 6).map(x => `<div><b>Line ${x.line}:</b> ${esc(x.message)}</div>`).join('') : `${m.kind === 'library' ? m.shapes.size + ' shapes, ' + (m.looks.size + m.icons.size) + ' icons' : m.nodes.size + ' things, ' + m.links.length + ' links'}, ${m.types.size} types. Edits stay in this browser.`;
   const own = pictures(m); $('own').hidden = !own.length; $('own').innerHTML = own.map(o => `<figure>${o.svg}<figcaption>${esc(o.name)}</figcaption></figure>`).join('');
 }
@@ -59,7 +59,7 @@ document.addEventListener('click', e => {
 });
 $('play').onclick = () => view.update({ playing: !view.state.playing });
 $('built').onclick = () => view.update({ onlyBuilt: !view.state.onlyBuilt });
-$('changes').onclick = () => view.update({ comparing: !view.state.comparing, place: {} });
+$('changes').onclick = () => view.update({ comparing: !view.state.comparing, place: { data: view.state.data } });
 $('describe').onclick = $('shut').onclick = () => { const h = $('edit').hidden = !$('edit').hidden; $('describe').setAttribute('aria-pressed', !h); view.fit(); };
 $('copy').onclick = () => navigator.clipboard.writeText(text).then(() => { $('says').textContent = 'Copied.'; }, () => { $('text').select(); $('says').textContent = 'Selected. Press copy on your keyboard.'; });
 $('base').onclick = () => { before = text; store(); read({ comparing: false }); };

@@ -58,7 +58,7 @@ artifact.viewer((element, now) => {
       if (!step) return links.flatMap(l => [l.from, l.to]);
       return [...step[1].split(/\s+or\s+/), step[2]].map(p => m.nodes.has(p) ? p : [...m.nodes.keys()].find(k => k.endsWith('/' + p.split('/').pop()))).filter(Boolean);
     }
-    if (/^(entity|message|event)$/.test(word)) return m.links.filter(l => l.type === name).flatMap(l => [l.from, l.to]);
+    if (/^(entity|message|event)$/.test(word)) return model.state.data ? [name] : m.links.filter(l => l.type === name).flatMap(l => [l.from, l.to]);
     if (word === 'shape') return [...m.nodes.values()].filter(n => n.kind === name).map(n => n.name);
     return [];
   };
@@ -100,7 +100,7 @@ artifact.viewer((element, now) => {
       const was = { text: here.text, before: past && past.text }; now = next; here = version(now.data); past = now.before ? version(now.before) : null;
       const { text } = here, before = past && past.text, begins = past && was.before === null, ends = !past && was.before !== null;
       // Where they are and how far they have zoomed in stays, but whoever asks what changed gets the list of it, which is at the top.
-      model.update({ text, before, theme: now.theme, ...((begins || ends) && { comparing: !!past }), ...(begins && { place: {} }) });
+      model.update({ text, before, theme: now.theme, ...((begins || ends) && { comparing: !!past }), ...(begins && { place: { data: model.state.data } }) });
       if (text !== was.text || before !== was.before) tell();
       if (begins) { aside = area.value; say(''); }
       if (past) put(text);

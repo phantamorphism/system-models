@@ -9,5 +9,6 @@ import './imports.js';
 import './code.js';
 import './route.js';
 import './scene.js';
+import './data.js';
 import './sim.js';
 export { SV };

@@ -1,0 +1,88 @@
+system Bike hire
+about Bikes to hire by the minute, from stands across a town. Start with its data model.
+
+entity Rider as person
+  id: id
+  name: text
+  plan: Plan?                    # none when they pay for each ride
+  invitedBy: Rider?
+entity Plan as tag
+  id: id
+  name: text
+  price: decimal
+entity Stand as drop
+  id: id
+  place: text
+  docks: int
+entity Bike as key
+  id: id
+  kind: pedal | electric
+  battery: percent?
+  at: Stand?                     # nowhere while somebody rides it
+entity Ride as ticket
+  id: id
+  rider: Rider
+  bike: Bike
+  from: Stand
+  to: Stand?                     # not known until it ends
+  started: time
+  ended: time?
+entity Payment as coin
+  id: id
+  rides: Ride[]                  # a month of them at once, for who has a plan
+  amount: decimal
+  status: open | paid | failed
+entity Repair as bolt
+  bike: Bike
+  reportedBy: Rider | Mechanic   # either of the two
+  parts: Part[]
+  done: time?
+entity Mechanic as person
+  id: id
+  name: text
+  stands: Stand[]
+entity Part as box
+  code: text
+  name: text
+  stock: int
+
+message Unlock
+  rider: Rider
+  bike: Bike
+message Report
+  repair: Repair
+event RideEnded
+  ride: Ride
+
+phone Phone
+  component Map
+  component Ride screen
+    state: ride, minutes
+board Dock
+  valve Lock
+server Hire service
+  actor Ride keeper
+    state: rides under way
+  process Billing
+  process Workshop list
+  database Town records
+    table bikes
+    table rides
+    table payments
+    table repairs
+external Card company
+
+flow Hire a bike every 7s
+  Map <- bikes: Bike
+  Ride screen -> Ride keeper: Unlock
+  Ride keeper -> Lock: Unlock
+  Ride keeper -> rides: Ride
+flow Bring it back every 9s
+  Lock -> Ride keeper: RideEnded
+  Ride keeper -> rides: Ride
+  Ride keeper -> Billing: RideEnded
+  Billing -> Card company: Payment
+  Billing -> payments: Payment
+flow Something is broken every 13s
+  Ride screen -> Workshop list: Report
+  Workshop list -> repairs: Repair

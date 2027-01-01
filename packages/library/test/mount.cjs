@@ -98,6 +98,23 @@ const crumbs = r => [...r.querySelectorAll('#crumbs button')].map(b => b.textCon
   m.destroy(); ok(!$('#a').childNodes.length && !$('#b').childNodes.length, 'both places are cleared');
   const quiet = mount($('#a'), { text: text('chat'), documents, place: { flow: 'Send a message' } }); w.tick(1); ok(!p.inside($('#a')).querySelector('[data-open]'), 'nobody listening, so nothing offers to open'); quiet.destroy();
 }
+{ // the data model
+  const p = world(), { w, $ } = p, T = 'system Mine\nentity A\n  b: B\n  n: int\nentity B\n  c: C?\nentity C\nserver One\n  process Two\n  process Three\nflow F every 2s\n  Two -> Three: A\n', m = mount($('#a'), { text: T, before: T.replace('  n: int\n', '') }), r = p.inside($('#a')); w.tick(3);
+  const cards = () => [...r.querySelectorAll('#layers .card')].map(e => e.dataset.type), card = n => [...r.querySelectorAll('.card')].find(e => e.dataset.type === n), on = s => [...r.querySelectorAll(s + '.on')].length, button = r.querySelector('#data');
+  m.update({ place: { at: 'One' } }); w.tick(30); button.click(); w.tick(30);
+  ok(m.state.data && cards().join() === 'A,B,C' && !parts(r).length && r.querySelectorAll('#layers .rel').length === 2 && crumbs(r) === 'Mine/Data model' && button.getAttribute('aria-pressed') === 'true', 'a button opens the data model', [cards(), crumbs(r)]);
+  const key_ = [...r.querySelectorAll('#key [data-k]')].filter(x => !x.hidden).map(x => x.dataset.k).join(), said = [...r.querySelectorAll('#panel .row small')].map(x => x.textContent);
+  ok(r.querySelector('#play').hidden && key_ === 'one,maybe,many' && said[0] === 'b: B' && said[1] === 'c: C or none. Named by A', 'nothing moves in it, and the key and the panel say what the lines mean', [key_, said]);
+  tap(w, card('A')); ok(m.state.type === 'A' && m.state.data && r.querySelector('#panel h2').textContent === 'A' && on('.rel') === 1 && on('.card') === 2, 'picking an entity shows it, with what it names');
+  m.update({ text: T + '# more\n' }); w.tick(3); ok(m.state.data && m.state.type === 'A' && on('.card') === 2, 'a change in the text leaves the reader there');
+  m.light(['C', 'Two'], '#c05'); ok([...r.querySelectorAll('.lit')].map(e => e.parentElement.dataset.type).join() === 'C', 'an entity lights up in it, a part doesn\'t');
+  r.querySelector('#changes').click(); w.tick(3); ok(m.state.data && m.state.comparing && r.querySelectorAll('.field.added').length === 1, 'What changed stays in it'); r.querySelector('#changes').click(); w.tick(3);
+  key(w, r.querySelector('#stage'), 'Escape'); key(w, r.querySelector('#stage'), 'Escape'); w.tick(30); ok(!m.state.data && !r.querySelector('.card') && parts(r).length, 'Escape leads out of it again', m.state);
+  m.update({ place: { at: 'One' } }); w.tick(30); button.click(); w.tick(30); button.click(); w.tick(30); ok(!m.state.data && m.state.at === 'One' && parts(r).includes('Two'), 'and the button to where the reader was');
+  m.update({ place: { data: true, type: 'B' } }); w.tick(30); ok(m.state.data && m.state.type === 'B' && m.state.at === null, 'the host can lead there'); r.querySelector('#crumbs button').click(); w.tick(30); ok(!m.state.data && m.state.at === null, 'and the name of the system leads to the top');
+  m.update({ place: { data: true } }); m.update({ text: 'system Mine\nserver One\n' }); ok(!m.state.data && button.hidden, 'without entities there is none');
+  m.update({ text: 'system Mine\nentity A\n  n: int\n' }); ok(m.state.data && cards().join() === 'A', 'a system that is only its entities so far opens on them'); m.destroy();
+}
 { // the edges
   const p = world(), { w, $ } = p; let said = ''; try { mount(null, { text: '' }); } catch (e) { said = e.message; } ok(/needs an element/.test(said), 'no element, a plain message');
   const m = mount($('#a'), { text: '' }), r = p.inside($('#a')); w.tick(3); ok(crumbs(r) === 'Untitled', 'an empty text draws an empty ground');

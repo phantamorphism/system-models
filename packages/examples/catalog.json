@@ -6,6 +6,7 @@
   { "id": "payments", "form": "external" },
   { "id": "provider", "form": "worker" },
   { "id": "greenhouse", "form": "sensor" },
+  { "id": "bikes", "form": "phone" },
   { "id": "finance" },
   { "id": "cloudflare" },
   { "id": "aws" },
