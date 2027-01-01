@@ -1,5 +1,5 @@
 system Parcel lockers on Cell
-about The same lockers as an app for Cell. Cell has no queue and no topic, so an object keeps the letters that have to go out. What the design asked for and doesn't get here is listed under How it does Parcel lockers.
+about The same lockers as an app for Cell. What the design asked for and doesn't get here is listed under How it does Parcel lockers.
 use Cell, Locker words
 does Parcel lockers                # the design this carries out. A document of its own
 
@@ -14,34 +14,39 @@ cellapp Locker app
   cellobject Wall
     step Put it behind a door
       does: Take it in             # several parts can do one
-    step See what is due
-      repeat: safe
     cellstorage Records
-      does: Doors, Letters to send # and one part can do several
-      table doors
-      table letters
-    cellalarm Send again
-      does: Letters to send
+      does: Doors
+  cellqueue Letter queue
+    does: Letters to send
   cellworker Postman
     does: Write to the customer
     repeat: safe
+  celltopic Collected
+    does: Parcels collected
+    planned: second version
+  cellqueue To count
+    does: Parcels collected        # and several parts can do one: only a queue can follow a topic
+    planned: second version
   cellworker Weekly count
     does: Count the week
+    repeat: safe
     planned: second version
 
 flow Hand in every 7s
   Courier -> Take it in: new DropOff
   Take it in -> Put it behind a door: DropOff
-  Put it behind a door <- doors: Locker
-  Put it behind a door -> doors: Parcel
-  Put it behind a door -> letters: Tell
-flow Tell them every 8s
-  Send again -> See what is due: Tell
-  See what is due <- letters: Tell
-  See what is due -> Postman: Tell
+  Put it behind a door <- Records: Locker
+  Put it behind a door -> Records: Parcel
+  Put it behind a door -> Letter queue: Tell by send
+flow Tell them when Letter queue gets Tell
+  Letter queue -> Postman: Tell
   Postman -> Customer: Parcel
 flow Take out every 9s
   Customer -> Hand it out: new OpenDoor
   Hand it out -> Put it behind a door: OpenDoor
-  Put it behind a door <- doors: Parcel
+  Put it behind a door <- Records: Parcel
   Put it behind a door -> Hand it out: Parcel
+  Hand it out -> Collected: Collected
+flow Add it up when Collected gets Collected
+  Collected -> To count: Collected
+  To count -> Weekly count: Collected
