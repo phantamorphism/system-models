@@ -34,6 +34,8 @@ export interface SystemPart {
   note: string | null;
   /** Not built yet, and when it will be if the text says so. */
   planned?: string | true;
+  /** Goes away, and when. */
+  until?: string;
   line: number;
   status?: Status;
 }
@@ -50,6 +52,7 @@ export interface SystemFlow {
   name: string;
   label?: string;
   planned?: string | true;
+  until?: string;
   every?: number;
   when?: { node: string; type: string; nth: number; after?: number };
 }
@@ -58,6 +61,8 @@ export interface SystemModel {
   name: string;
   kind: 'system' | 'library';
   about: string;
+  /** The steps of its plan, in order. */
+  steps: string[];
   roots: string[];
   nodes: Map<string, SystemPart>;
   types: Map<string, SystemType>;
@@ -88,6 +93,8 @@ export interface SystemChange {
   node?: string;
   type?: string;
   flow?: string;
+  /** About the steps of the plan. */
+  plan?: boolean;
   /** A document that it carries a copy of. */
   doc?: string;
   link?: { from: string; to: string };

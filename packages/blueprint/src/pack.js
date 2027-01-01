@@ -26,7 +26,7 @@ export function systemPack(documents) {
     for (const p of problems) out.push({ severity: 'error', code: 'system-model', path: at[p.line - 1] ?? '', message: p.message, ...about(at[p.line - 1]) });
     for (const n of notices) out.push({ severity: 'warning', code: 'worth-a-look', path: n.at ?? '', message: n.message, ...(n.at ? about(n.at.split('/')[0]) : {}) });
     for (const e of graph.edges) for (const end of [e.from, e.to]) { const n = graph.nodes.find(x => x.id === end); if (n && !isPart(n)) out.push({ severity: 'error', code: 'not-a-part', path: e.id, message: `${n.label} is a ${n.kind}, and lines go between parts. What a line carries stands in its prop "type"`, nodeId: n.id }); }
-    for (const n of graph.nodes) if (DEFS.includes(n.kind) && n.kind !== 'document' && n.label !== wordOf(n)) out.push({ severity: 'error', code: 'type-name', path: n.id, message: `${wordOf(n)} can't be shown as ${n.label}, because whatever uses it names it ${wordOf(n)}. The command rename changes it everywhere`, nodeId: n.id });
+    for (const n of graph.nodes) if (DEFS.includes(n.kind) && !['document', 'plan'].includes(n.kind) && n.label !== wordOf(n)) out.push({ severity: 'error', code: 'type-name', path: n.id, message: `${wordOf(n)} can't be shown as ${n.label}, because whatever uses it names it ${wordOf(n)}. The command rename changes it everywhere`, nodeId: n.id });
     return out;
   }
 

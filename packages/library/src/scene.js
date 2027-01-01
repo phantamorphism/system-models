@@ -48,9 +48,9 @@ function flowOut(units, pairs, gap, along, fold = false) {
   return res;
 }
 
-// view = { at: name of the thing we are inside, or null, flow: name, or null }
-SV.scene = function (m, view, showGone = true) {
-  const node = n => m.nodes.get(n), S = { view, items: new Map(), slabs: [], roads: [], repOf: new Map(), model: m };
+// view = { at: name of the thing we are inside, or null, flow: name, or null }. step = the point of the plan to show, see plan.js
+SV.scene = function (m, view, showGone = true, step = null) {
+  const node = n => m.nodes.get(n), S = { view, step, items: new Map(), slabs: [], roads: [], repOf: new Map(), model: m };
   const kidsOf = n => (n === null ? m.roots : node(n).children).filter(k => showGone || node(k).status !== 'removed');
   const fl = view.flow && m.flows.find(f => f.name === view.flow);
   let links = m.links.filter(l => showGone || l.status !== 'removed'), ties = m.ties.filter(l => showGone || l.status !== 'removed');
@@ -141,8 +141,8 @@ SV.scene = function (m, view, showGone = true) {
     const a = l.type ? rep(l.from) : door(l.from), b = l.type ? rep(l.to) : door(l.to); if (!a || !b || a === b) continue;
     const key = [a, b].sort().join('|'); let r = roads.get(key);
     if (!r) roads.set(key, r = { id: roads.size, a, b, lanes: [] });
-    const fwd = a === r.a, hue = l.type ? m.types.get(l.type).hue : 'k', later = SV.plannedLine(m, l); let lane = r.lanes.find(x => x.fwd === fwd && x.hue === hue && x.kind === l.kind && x.planned === later && x.gone === (l.status === 'removed') && (l.type || x.fresh === (l.status === 'added')) && !!x.dead === !!l.dead);
-    if (!lane) r.lanes.push(lane = { road: r, fwd, hue, kind: l.kind, dead: l.dead, planned: later, links: [], types: [], gone: l.status === 'removed', fresh: !l.type && l.status === 'added' });
+    const fwd = a === r.a, hue = l.type ? m.types.get(l.type).hue : 'k', away = SV.awayLine(m, l, step), later = away === 'planned', gone = l.status === 'removed' || away === 'past'; let lane = r.lanes.find(x => x.fwd === fwd && x.hue === hue && x.kind === l.kind && x.planned === later && x.gone === gone && (l.type || x.fresh === (l.status === 'added')) && !!x.dead === !!l.dead);
+    if (!lane) r.lanes.push(lane = { road: r, fwd, hue, kind: l.kind, dead: l.dead, planned: later, links: [], types: [], gone, fresh: !l.type && l.status === 'added' });
     lane.links.push(l); if (l.type && !lane.types.includes(l.type)) lane.types.push(l.type); S.laneOf.set(l, lane);
   }
   S.roads = [...roads.values()];
@@ -172,19 +172,21 @@ SV.actorPips = (m, name) => { const ins = new Set(), outs = new Set(); for (cons
 SV.formOf = (m, name, held) => { const n = m.nodes.get(name); if (n.holds) return n.kind === 'sample' ? SV.form('plinth') + (i => i.published ? SV.card(i, 50, [0, 0, 12]) : SV.carve(i, 64, 12, false, [0, 0, 12]))(m.icons.get(n.holds)) : SV.exhibit(m, n.holds); const own = n.shape || m.shapes.get(n.kind), body = SV.bodyOf(m, own), plate = (own && own.tag && !(body && body.parts.some(p => p.k === 'icon')) ? SV.plate(own.tag) : '') + (n.nat && n.nat.copies > 1 ? SV.times(n.nat.copies) : ''), pips = n.act === 'actor' ? SV.actorPips(m, name) : ''; const only = body && body.like && body.parts.every(p => p.k === 'icon'), art = b => SV.drawShape({ parts: body.parts.filter(p => (p.at[1] < -9) === b) }); // just an icon: it stands on, or behind, the body its kind already has
   if (only) return art(true) + SV.form(n.act, { pips, held }) + art(false) + plate;
   if (body) return SV.drawShape(body, pips) + (held || '') + plate; return SV.form(own ? n.act : n.kind, { asks: (n.methods || []).length, pips, held }) + plate; };
+// How what isn't there at this point of the plan is drawn: not yet, only just, and gone by then, as an outline like anything that was taken away.
+const off = (S, n) => ({ planned: ' planned', past: ' removed past' })[SV.away(S.model, n, S.step)] || '';
 // Static parts as markup; what moves is added between them by depth.
 SV.drawGround = S => {
   let s = '';
   const levels = [...new Set([0, ...S.slabs.map(r => r.z + r.t)])].sort((a, b) => a - b);
   for (const z of levels) {
     for (const r of S.slabs.filter(r => r.z + r.t === z).sort((a, b) => a.x + a.y - b.x - b.y)) {
-      const q = 13, st = (r.node.status || '') + (SV.planned(S.model, r.name) ? ' planned' : ''), fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
+      const q = 13, st = (r.node.status || '') + off(S, r.name), fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
       s += SV.iso.poly([[r.x + q, r.y - q, r.z], [r.x + r.w + q, r.y - q, r.z], [r.x + r.w + q, r.y + r.h - q, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x, r.y + r.h, r.z]], 'shadow')
         + `<g class="slab ${st}" data-slab="${esc(r.name)}">` + SV.iso.poly([[r.x, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'sl') + SV.iso.poly([[r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y, r.z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z]], 'sr')
         + SV.iso.poly([[r.x, r.y, z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'st' + (r.up ? ' up' : ''))
         + SV.iso.onL(r.x, r.y + r.h, z, `<text class="floor" x="12" y="${(r.t / 2 + fs * .36).toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(SV.label(S.model, r.name))}</text>`) + '</g>';
     }
-    for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed' && !SV.planned(S.model, i.name)) { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
+    for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed' && !SV.away(S.model, i.name, S.step)) { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
     for (const r of S.roads) {
       if (r.lanes.some(l => !l.gone)) for (const c of r.runs) if (c.z === z) s += `<path class="road${r.lanes.every(l => l.planned) ? ' planned' : ''}" data-road="${r.id}" stroke-width="${r.lanes.length * 8 + 9}" d="${d(c.pts)}"/>`;
       r.lanes.forEach((l, i) => {
@@ -201,7 +203,7 @@ SV.drawGround = S => {
 const wide = SV.wide = (t, sz) => [...t].reduce((s, c) => s + (/[mwMW]/.test(c) ? .89 : /[A-Z]/.test(c) ? .68 : /[iljtfr.,:' ]/.test(c) ? .33 : .58), 0) * sz;
 SV.drawItem = (S, i, held) => {
   const [x, y] = SV.P(i.cx, i.cy, i.z);
-  return `<g class="item ${i.node.status || ''}${i.ext ? ' ext' : ''}${i.node.outside ? ' out' : ''}${SV.planned(S.model, i.name) ? ' planned' : ''}" data-node="${esc(i.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hit" points="0,-100 60,-66 60,14 0,48 -60,14 -60,-66" fill="transparent"/><g class="hop">${SV.formOf(S.model, i.name, held)}</g></g>`;
+  return `<g class="item ${i.node.status || ''}${i.ext ? ' ext' : ''}${i.node.outside ? ' out' : ''}${off(S, i.name)}" data-node="${esc(i.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hit" points="0,-100 60,-66 60,14 0,48 -60,14 -60,-66" fill="transparent"/><g class="hop">${SV.formOf(S.model, i.name, held)}</g></g>`;
 };
 // How much changed inside each thing, so a change deep down shows at every level above it.
 SV.countChanges = S => {
@@ -224,7 +226,7 @@ SV.drawLabels = (S, cam, focus = {}) => {
     const lap = ([a, b]) => { const B = [a - wd / 2, b, wd, h]; let s = 0; for (const [q, c] of [...placed.map(p => [p, 3]), ...bodies.filter((_, j) => at[j] !== i).map(p => [p, 1])]) { const w = Math.min(B[0] + wd, q[0] + q[2]) - Math.max(B[0], q[0]), v = Math.min(B[1] + h, q[1] + q[3]) - Math.max(B[1], q[1]); if (w > 0 && v > 0) s += w * v * c; } return s; };
     const spot = cxs.map((c, j) => [c, lap(c) + j * 8]).sort((p, q) => p[1] - q[1])[0][0]; placed.push([spot[0] - wd / 2, spot[1], wd, h]);
     const nCh = i.changes || 0;
-    out.push(`<g class="name ${i.node.status || ''}${i.ext ? ' ext' : ''}${SV.planned(m, i.name) ? ' planned' : ''}${S.slabs.some(r => r.node.status === 'added' && r.node.children.includes(i.name)) ? ' onnew' : ''}" data-node="${esc(i.name)}" transform="translate(${spot[0].toFixed(1)} ${spot[1].toFixed(1)})">${rows.map((r, j) => `<text text-anchor="middle" y="${(sz * .95 + j * sz * 1.15).toFixed(1)}" font-size="${sz.toFixed(1)}">${esc(r)}</text>`).join('')}</g>`);
+    out.push(`<g class="name ${i.node.status || ''}${i.ext ? ' ext' : ''}${off(S, i.name)}${S.slabs.some(r => r.node.status === 'added' && r.node.children.includes(i.name)) ? ' onnew' : ''}" data-node="${esc(i.name)}" transform="translate(${spot[0].toFixed(1)} ${spot[1].toFixed(1)})">${rows.map((r, j) => `<text text-anchor="middle" y="${(sz * .95 + j * sz * 1.15).toFixed(1)}" font-size="${sz.toFixed(1)}">${esc(r)}</text>`).join('')}</g>`);
     if (nCh) { const t = nCh === 1 ? '1 change' : nCh + ' changes', w = t.length * 7.2 + 16, bx = X(x) - w / 2, by = Y(y - 104) - 10; placed.push([bx, by, w, 22]); out.push(`<g class="badge" data-node="${esc(i.name)}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><rect width="${w}" height="22" rx="11"/><text x="${w / 2}" y="15.500" text-anchor="middle" font-size="13">${t}</text></g>`); }
   }
   const chips = [];

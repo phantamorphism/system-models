@@ -1,0 +1,62 @@
+system Bakery orders
+about A bakery moves its orders from a paper book to a web shop and a screen in the kitchen, one step at a time. Choose a step to see what is there after it.
+steps: Web shop, Kitchen screen, No more paper
+
+entity Order as ticket
+  id: id
+  cakes: text
+  ready: time
+entity Bake as page
+  order: Order
+  done: yes | no
+message PlaceOrder
+  order: Order
+event CakeReady
+  order: Order
+
+person Customer
+person Baker
+counter Shop counter
+  note: Takes orders by phone and over the counter
+desk Back office
+  until: No more paper
+  person Night copying
+    note: Copies the book onto a list for the bakers, once a day
+    until: Kitchen screen
+  files Order book
+    state: orders, in pencil
+laptop Customer's screen
+  planned: Web shop
+  tab Cake shop
+server Shop server
+  planned: Web shop
+  process Orders
+  database Order records
+  process Ready messages
+    planned: Kitchen screen
+board Kitchen screen
+  planned: Kitchen screen
+  note: Shows what to bake next
+
+flow Order in person every 6s
+  Customer -> Shop counter: PlaceOrder
+  Shop counter -> Order book: Order
+  Shop counter -> Orders: PlaceOrder
+flow Copy the book every 9s
+  until: Kitchen screen
+  Night copying <- Order book: Order
+  Night copying -> Baker: Bake
+flow Order online every 5s
+  Cake shop -> Orders: PlaceOrder
+flow Keep it when Orders gets PlaceOrder
+  Orders -> Order records: Order
+  Orders -> Kitchen screen: Bake
+  Kitchen screen -> Baker: Bake
+flow Print it for the book every 11s
+  planned: Web shop
+  until: No more paper
+  Order records -> Order book: Order
+flow Cake is ready every 8s
+  Baker -> Kitchen screen: CakeReady
+  Kitchen screen -> Ready messages: CakeReady
+  Ready messages -> Customer: CakeReady

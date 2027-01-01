@@ -14,13 +14,13 @@ saved.own = saved.own || [];
 const docs = () => [...documents.map(s => ({ before: s.text, ...s, ...saved.sys[s.id] })), ...saved.own.map(o => ({ id: o, form: 'block', mine: true, text: '', before: '', ...saved.sys[o] }))];
 const find = name => docs().find(d => nameOf(d.text).name === name);
 
-let sys, text, before, view;
+let sys, text, before, view, listed = '';
 const model = () => view.model;
 const read = more => { view.update({ text, before, documents: docs(), ...more }); view.fit(); };
 function open(id) {
   sys = docs().find(s => s.id === id) || docs()[0]; $('gone').textContent = 'Remove document'; saved.cur = sys.id; save();
   text = sys.text; before = sys.before; $('text').value = text;
-  if (view) read({ comparing: false, place: {} });
+  if (view) read({ comparing: false, step: view.state.step === 0 ? 0 : null, place: {} }); // another document has other steps, and today is in all of them
   else {
     view = mount($('view'), { text, before, documents: docs(), panel: $('details'), controls: false, keys: false, scroll: 'drawing', theme: theme(), onOpen: other });
     view.update({ onChange: chrome }); chrome();
@@ -38,7 +38,9 @@ new MutationObserver(() => view.update({ theme: theme() })).observe(document.doc
 function chrome() {
   const s = view.state, m = model(), e = s.problems, own_ = before !== text;
   $('changes').hidden = !s.differs; $('changes').setAttribute('aria-pressed', s.comparing); $('base').hidden = !own_; $('gone').hidden = !sys.mine;
-  $('built').hidden = !s.planned || s.data; $('built').setAttribute('aria-pressed', s.onlyBuilt); $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play'; $('play').hidden = s.data;
+  const steps = s.steps.map((t, i) => `<option value="${i}">${esc(i && i <= m.steps.length ? `${i}. ${t}` : t)}</option>`).join(''); if (steps !== listed) { listed = steps; $('step').innerHTML = `<option value="">The whole plan</option>${steps}`; }
+  $('step').hidden = !s.steps.length || s.data; $('step').value = s.step ?? ''; $('rest').hidden = !s.rest || s.data; $('rest').setAttribute('aria-pressed', s.hideRest);
+  $('built').hidden = !s.planned || !!s.steps.length || s.data; $('built').setAttribute('aria-pressed', s.onlyBuilt); $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play'; $('play').hidden = s.data;
   $('describe').textContent = e.length ? `Describe, ${e.length} to fix` : 'Describe'; $('says').innerHTML = e.length ? e.slice(0, 6).map(x => `<div><b>Line ${x.line}:</b> ${esc(x.message)}</div>`).join('') : `${m.kind === 'library' ? m.shapes.size + ' shapes, ' + (m.looks.size + m.icons.size) + ' icons' : m.nodes.size + ' things, ' + m.links.length + ' links'}, ${m.types.size} types. Edits stay in this browser.`;
   const own = pictures(m); $('own').hidden = !own.length; $('own').innerHTML = own.map(o => `<figure>${o.svg}<figcaption>${esc(o.name)}</figcaption></figure>`).join('');
 }
@@ -59,6 +61,8 @@ document.addEventListener('click', e => {
 });
 $('play').onclick = () => view.update({ playing: !view.state.playing });
 $('built').onclick = () => view.update({ onlyBuilt: !view.state.onlyBuilt });
+$('step').onchange = () => view.update({ step: $('step').value === '' ? null : +$('step').value });
+$('rest').onclick = () => view.update({ hideRest: !view.state.hideRest });
 $('changes').onclick = () => view.update({ comparing: !view.state.comparing, place: { data: view.state.data } });
 $('describe').onclick = $('shut').onclick = () => { const h = $('edit').hidden = !$('edit').hidden; $('describe').setAttribute('aria-pressed', !h); view.fit(); };
 $('copy').onclick = () => navigator.clipboard.writeText(text).then(() => { $('says').textContent = 'Copied.'; }, () => { $('text').select(); $('says').textContent = 'Selected. Press copy on your keyboard.'; });
@@ -101,7 +105,7 @@ $('text').onkeydown = e => { if (e.key === 'Escape') $('describe').focus(); e.st
 document.addEventListener('keydown', e => { // the target may be inside the drawing, which only its path shows
   const on = e.composedPath()[0], within = s => on.closest && on.closest(s); if (within('textarea')) return;
   if (e.key === 'Escape') { if (!$('tabs').hidden) menu(false); else view.up(); }
-  if (e.key === ' ' && !within('button')) { e.preventDefault(); $('play').click(); }
+  if (e.key === ' ' && !within('button,select')) { e.preventDefault(); $('play').click(); }
 });
 
 open(saved.cur);

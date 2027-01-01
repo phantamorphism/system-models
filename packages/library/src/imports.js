@@ -24,7 +24,7 @@ SV.unpack = text => {
 SV.COMMENT = /(^|\s)#(?![0-9a-f]{6}(\s|$)).*$/i;
 // A line without its comment. In a line of words, such as a note, "#12" and "#design" are words too, and only "# " starts a
 // comment. `typed`: the line stands in a type or a contract, where what looks like a note is a field.
-SV.bare = (raw, typed) => raw.replace(/^\s*about\s+[^\s:]/.test(raw) || !typed && /^\s*(note|about|called|planned|state|limit)\s*:/.test(raw) ? /(^|\s)#(\s.*)?$/ : SV.COMMENT, '');
+SV.bare = (raw, typed) => raw.replace(/^\s*about\s+[^\s:]/.test(raw) || !typed && /^\s*(note|about|called|planned|until|steps|state|limit)\s*:/.test(raw) ? /(^|\s)#(\s.*)?$/ : SV.COMMENT, '');
 SV.sameText = (a, b) => { const flat = s => s.split('\n').map(l => SV.bare(l).trimEnd()).filter(Boolean).join('\n'); return flat(a) === flat(b); };
 // Puts the carried documents on the shelf, in front of any other of their name, and says what is wrong inside them.
 SV.carry = (m, carried, ctx, err) => {
@@ -98,7 +98,7 @@ SV.mount = (m, at, sub, line) => {
     let k = 0;
     for (const [key, p] of pieces) {
       if (!p.idx.length) continue;
-      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [], ...(f.planned && { planned: f.planned }) }; k++;
+      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [], ...(f.planned && { planned: f.planned }), ...(f.until && { until: f.until }) }; k++;
       if (key === 'base') { if (f.every) g.every = f.every; else { if (away.has(f.when.node)) continue; g.when = { ...f.when, node: id(f.when.node) }; } } else g.when = p.when;
       for (const i of p.idx) {
         const s = f.steps[i], links = s.links.map(l => {

@@ -1,6 +1,7 @@
 // Everything but the live view: reading, comparing, layout, drawing as text, and the simulation. Needs no browser.
 import { SV } from './sv.js';
 import './model.js';
+import './plan.js';
 import './forms.js';
 import './icons.js';
 import './nature.js';

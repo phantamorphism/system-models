@@ -43,6 +43,10 @@ if (require.main === module) {
       }
       const seen = new Set();
       const dive = () => { for (const name of $$('#panel [data-enter]').map(b => b.dataset.enter)) { if (seen.has(name)) continue; seen.add(name); by('#panel [data-enter]', 'enter', name).click(); check('enter ' + name); dive(); $$('#crumbs button').slice(-2)[0].click(); check('leave ' + name); } };
+      if (!$('header #step').hidden) for (const o of [...$('header #step').options].map(o => o.value).reverse()) { // the steps of its plan
+        $('header #step').value = o; $('header #step').dispatchEvent(new w.Event('change')); check(id + ' step ' + o);
+        if (o && !$('#rest').hidden) { const all = $$('#layers [data-node]').length; $('#rest').click(); check('hide the rest'); if ($$('#layers [data-node]').length >= all) { console.log('nothing was left out at', id, o); process.exit(1); } $('#rest').click(); check('show it again'); }
+      }
       if (!$('#data').hidden) {
         $('#data').click(); check(id + ' data model'); const all = $$('.card').map(e => e.dataset.type); if (!all.length) { console.log('no cards in', id); process.exit(1); }
         for (const t of all) { tap($$('.card').find(e => e.dataset.type === t)); check('entity ' + t); } home();
