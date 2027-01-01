@@ -62,8 +62,32 @@ SV.foresee = m => {
     if (l.kind !== 'read' && a.retries && b.fails && !a.dead) say(`If ${L(l.to)} keeps failing, ${L(l.from)} has nowhere to put the ${l.type}`, l.from);
     if (l.kind !== 'read' && !a.keeps && !a.retries && a.delivers === 'at most once' && b.fails) say(`When ${L(l.to)} fails, the ${l.type} from ${L(l.from)} is lost`, l.to);
   }
+  // What arrives where it can't stay, and nothing goes on from there. What isn't built yet may still be half a thought.
+  const goes = (l, act) => m.flows.some(f => f.when && f.when.node === l.to && f.when.type === l.type || f.steps.some((s, i) => s.links.includes(l) && f.steps.some(q => q.pred === i)))
+    || m.links.some(o => o !== l && !o.dead && o.from === l.to && (['queue', 'topic'].includes(act) ? o.type === l.type : o.kind !== 'read' && (!o.flows.length || o.flows.some(f => l.flows.includes(f)))));
+  for (const l of m.links) {
+    const t = m.nodes.get(l.to); if (l.kind === 'read' || l.dead || !l.named || t.doc || t.outside || !['queue', 'topic', 'step', 'route'].includes(t.act) || SV.plannedLine(m, l) || goes(l, t.act)) continue;
+    say(t.act === 'queue' ? `Nothing takes ${l.type} out of ${L(l.to)}` : t.act === 'topic' ? `Nobody listens for ${l.type} at ${L(l.to)}` : `${l.type} arrives at ${L(l.to)}, and nothing happens with it there`, l.to);
+  }
+  SV.looseFields(m, say);
   // Reading back, in one flow, what was written a moment ago, from something that lags.
   for (const f of m.flows) f.steps.forEach((s, i) => { if (s.kind !== 'read') return; for (const l of s.links) if (nat(l.from).lag && f.steps.slice(0, i).some(q => q.kind !== 'read' && ent(q.type) && ent(q.type) === ent(l.type) && q.land !== s.land && m.nodes.get(q.land).act !== 'step' && !SV.isCode(m.nodes.get(q.land)))) say(`${L(s.land)} can read an old ${l.type} from ${L(l.from)} right after it was written`, l.from); });
+};
+// Fields that name a type that isn't there, and lines between tables that no field stands behind. Types that only code hands
+// round are left alone: what is read from code names a lot that isn't worth describing. So are words every language has.
+const KNOWN = new Set('Date Map Set Record Array Promise String Number Boolean Object Uint8Array ArrayBuffer Blob File Error'.split(' '));
+SV.looseFields = (m, say) => {
+  const code = l => SV.isCode(m.nodes.get(l.from)) || SV.isCode(m.nodes.get(l.to)), carried = new Map(); for (const l of m.links) carried.set(l.type, (carried.get(l.type) ?? true) && code(l));
+  const words = f => (f.type.match(/[A-Za-z_]\w*/g) || []), inCode = new Set([...carried].filter(([, c]) => c).map(([t]) => t));
+  for (const t of m.types.values()) if (!t.origin && !inCode.has(t.name)) for (const f of t.fields) {
+    if (f.type.includes('|') && !words(f).some(w => m.types.has(w))) continue; // a list of values
+    for (const w of words(f)) if (/^[A-Z]\w*[a-z]/.test(w) && !KNOWN.has(w) && !m.types.has(w) && !m.contracts.has(w)) say(`${t.name}.${f.name} names ${w}, and no type here has that name`, null);
+  }
+  const flat = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''), held = n => { const k = flat(SV.label(m, n)); return [...m.types.values()].find(t => t.sort === 'entity' && [flat(t.name), flat(t.name) + 's', flat(t.name) + 'es', flat(t.name).replace(/y$/, 'ies')].includes(k)); };
+  for (const l of m.links) { // such a line says that the rows of one table name those of another
+    const table = n => m.nodes.get(n).act === 'table'; if (l.flows.length || l.dead || l.kind !== 'message' || !table(l.from) || !table(l.to)) continue;
+    const e = held(l.from); if (e && m.types.get(l.type)?.sort === 'entity' && !e.fields.some(f => words(f).includes(l.type))) say(`A line goes from ${SV.label(m, l.from)} to ${SV.label(m, l.to)}, and ${e.name} has no field that names ${/^[AEIOU]/.test(l.type) ? 'an' : 'a'} ${l.type}`, l.from);
+  }
 };
 // In words, for the panel and for what a change does.
 SV.natureWords = (m, n) => {

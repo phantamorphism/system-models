@@ -187,7 +187,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What finds a flow or a part busy waits. When more than a few wait for a flow, it runs several times at once. So nothing is lost for being too much, and a pile that keeps growing is there to see.
   - `works` and `fails` on a part you can step into hold for whatever crosses into it.
   - Old data read from something that lags is followed onwards, into whatever stores it and whoever reads that.
-  - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, and reads that can see old data right after a write.
+  - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, reads that can see old data right after a write, something that arrives at a queue, topic, route or step and goes nowhere from there, a field that names a type that isn't there, and a line between two tables with no field behind it.
   - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand.
 

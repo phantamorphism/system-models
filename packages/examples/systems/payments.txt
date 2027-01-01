@@ -6,7 +6,7 @@ use Finance
 
 entity Order as ticket
   id: id
-  items: Item[]
+  items: text[]
   total: Money
   status: open | paid | shipped
 entity Entry as page
