@@ -11,13 +11,14 @@ SV.parse = function (text, ctx = {}) {
   const stack = []; // open blocks: { indent, what, obj }
   const later = [], { own, carried } = SV.unpack(text); if (carried.length) ctx = SV.carry(m, carried, ctx, err);
   own.split('\n').forEach((raw, i) => {
-    const n = i + 1, body = raw.replace(SV.COMMENT, ''), line = body.trim();
+    const n = i + 1, body = raw.replace(SV.COMMENT, ''); let line = body.trim();
     if (!line) return;
     const indent = body.match(/^\s*/)[0].replace(/\t/g, '  ').length;
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
-    const top = stack[stack.length - 1];
+    const top = stack[stack.length - 1]; line = SV.bare(raw, top && (top.what === 'type' || top.what === 'contract')).trim();
     let r;
     if (top && top.what === 'type') {
+      if ((r = line.match(/^about\s+([^\s:].*)$/))) { top.obj.about = r[1]; return; } // a field has a colon after its name, so one called about is still a field
       if ((r = line.match(/^([\w?]+)\s*:\s*(.+)$/))) top.obj.fields.push({ name: r[1], type: r[2] });
       else err(n, 'a field looks like "name: Type"');
       return;
@@ -99,6 +100,7 @@ SV.parse = function (text, ctx = {}) {
       const key = [from, s.kind, to, s.type].join('|');
       let l = m.links.find(x => x.key === key);
       if (!l) { m.links.push(l = { key, from, to, kind: s.kind, type: s.type, flows: [] }); const e = SV.checkPorts(m, l), t = m.nodes.get(to); if (e) err(n, e); else if (s.kind !== 'read' && t.takes && !t.takes.includes(s.type)) err(n, `${SV.label(m, to)} doesn't take ${s.type}`); else { const no = SV.reaches(m, l); if (no) err(n, no); } }
+      if (to === (s.kind === 'read' ? p : right)) l.named = true; // the text names this very part, not one around it
       if (f.name && !l.flows.includes(f.name)) l.flows.push(f.name);
       s.links.push(l);
     }
@@ -147,7 +149,7 @@ SV.parse = function (text, ctx = {}) {
     return null;
   };
   for (const t of m.types.values()) { t.entity = carries(t); if (t.sort !== 'entity') t.hue = t.entity ? m.types.get(t.entity).hue : -1; }
-  SV.foresee(m); if (m.kind === 'system') SV.carryOut(m, ctx, err);
+  SV.foresee(m); SV.misread(m); if (m.kind === 'system') SV.carryOut(m, ctx, err);
   if (m.kind === 'library') { // a library is shown as two shelves
     const shelf = (name, kind, list) => { if (!list.length) return; m.nodes.set(name, { name, kind: 'shelf', parent: null, children: list.map(x => name + '/' + x.name), state: [], is: null, note: null, line: 1 }); m.roots.push(name); for (const x of list) m.nodes.set(name + '/' + x.name, { name: name + '/' + x.name, label: x.name, kind: kind || x.name, holds: kind ? x.name : null, parent: name, children: [], state: [], is: null, note: null, line: x.line }); };
     shelf('Shapes', null, [...m.shapes.values()].filter(x => (x.parts.length || x.like) && !x.origin)); shelf('Icons', 'sample', m.shapes.size && [...m.shapes.values()].some(x => !x.origin) ? [] : [...m.icons.values()].filter(x => !x.origin)); shelf('Types', 'exhibit', [...m.types.values()]);
@@ -171,6 +173,22 @@ SV.says = n => JSON.stringify([n.exposes, n.takes, n.gives, n.methods || [], n.w
 
 SV.reword = (was, now) => { const W = new Map(was), N = new Map(now), low = s => s[0].toLowerCase() + s.slice(1); return [...new Set([...N.keys(), ...W.keys()])].filter(k => W.get(k) !== N.get(k)).map(k => N.has(k) ? `${low(k)} ${N.get(k)}${W.has(k) ? `, before ${W.get(k)}` : ', which it didn\'t say before'}` : k === 'Dead letters' ? `no longer has dead letters go to ${W.get(k)}` : k === 'Same thing twice' ? 'getting the same thing twice may do harm' : `no longer ${low(k)} ${W.get(k)}`); };
 
+// What sets a flow off and what it does, in words. `L`: how to call a part.
+SV.flowWords = (f, L) => {
+  const w = f.when;
+  return { start: w ? `when ${L(w.node)} gets ${w.type}${w.nth > 1 ? `, 1 in ${w.nth}` : ''}${w.after ? `, after ${w.after} s` : ''}` : `every ${f.every} s`,
+    steps: f.steps.map(s => `${s.kind === 'read' ? `${L(s.init[0])} reads ${s.type} from ${L(s.links[0].from)}` : `${s.init.map(L).join(' or ')} ${s.kind === 'stream' ? 'streams' : 'sends'} ${s.fresh ? 'a new ' : ''}${s.type} to ${L(s.land)}`}${s.by ? ` by ${s.by}` : ''}${s.marks.length ? `, marked ${s.marks.join(', ')}` : ''}`) };
+};
+SV.flowDiff = (a, o, m, f) => {
+  // Compared by name, and told as people read it, so that a part that is only called something else doesn't change every flow.
+  const both = (x, g) => { const key = SV.flowWords(g, n => n), say = SV.flowWords(g, n => SV.label(x, n)); return { key, start: say.start, say: new Map(key.steps.map((k, i) => [k, say.steps[i]])) }; };
+  const was = both(a, o), now = both(m, f), out = [], without = (x, y) => { const left = [...y.key.steps]; return x.key.steps.filter(s => { const i = left.indexOf(s); if (i >= 0) left.splice(i, 1); return i < 0; }).map(s => x.say.get(s)); };
+  if (was.key.start !== now.key.start) out.push(`starts ${now.start}, before ${was.start}`);
+  const plus = without(now, was), less = without(was, now), few = list => list.length > 4 ? `${list.slice(0, 3).join('; ')}; and ${list.length - 3} more` : list.join('; ');
+  if (plus.length) out.push(`now ${few(plus)}`); if (less.length) out.push(`no longer ${few(less)}`); if (!plus.length && !less.length && was.key.steps.join() !== now.key.steps.join()) out.push('the same steps in another order');
+  return out;
+};
+
 // What a change did. The result is the new model with the old, removed pieces kept as ghosts.
 SV.diff = function (before, after, docsBefore, docsAfter) {
   const a = SV.parse(before, { docs: docsBefore }), m = SV.parse(after, { docs: docsAfter }), out = [];
@@ -184,10 +202,10 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   for (const n of m.nodes.values()) {
     const o = a.nodes.get(n.name);
     if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}${SV.planned(m, n.name) ? ', not built yet' : ''}` }); }
-    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || (o.planned || '') !== (n.planned || '') || doing(o) !== doing(n) || SV.says(o) !== SV.says(n)) {
+    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || (o.planned || '') !== (n.planned || '') || doing(o) !== doing(n) || (o.note || '') !== (n.note || '') || SV.says(o) !== SV.says(n)) {
       const M = x => (x.methods || []).map(q => `${q.name}: ${q.sig}`), asks = M(n).filter(q => !M(o).includes(q)), drops = M(o).filter(q => !M(n).includes(q));
       const add = n.state.filter(s => !o.state.includes(s)), del = o.state.filter(s => !n.state.includes(s));
-      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [plans(o, n), doing(o) !== doing(n) && (doing(n) ? `now does ${doing(n)}${doing(o) ? `, before ${doing(o)}` : ''}` : `no longer does ${doing(o)}`), o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
+      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [plans(o, n), doing(o) !== doing(n) && (doing(n) ? `now does ${doing(n)}${doing(o) ? `, before ${doing(o)}` : ''}` : `no longer does ${doing(o)}`), o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`), (o.note || '') !== (n.note || '') && (n.note ? `${o.note ? 'its note now says' : 'noted'}: ${n.note.length > 120 ? n.note.slice(0, 119) + '…' : n.note}` : 'its note is gone')].filter(Boolean).join('; ') || 'changed' });
     }
   }
   for (const o of a.nodes.values()) if (!m.nodes.has(o.name)) {
@@ -210,10 +228,11 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     if (t.status === 'removed') continue; const o = a.types.get(t.name), show = f => `${f.name}: ${f.type}`;
     if (!o) { t.status = 'added'; out.push({ s: 'added', type: t.name, text: t.name, sub: `new ${t.sort}${by(t)}` }); continue; }
     const add = t.fields.filter(f => !o.fields.some(g => show(g) === show(f))), del = o.fields.filter(f => !t.fields.some(g => show(g) === show(f)));
-    if (add.length || del.length) {
+    const means = (o.about || '') !== (t.about || '') && (t.about ? `now means: ${t.about}` : 'no longer says what it means');
+    if (add.length || del.length || means) {
       t.status = 'changed'; t.added = add.map(f => f.name); t.removed = del;
       const n = new Set(m.links.filter(l => l.type === t.name || m.types.get(l.type).entity === t.name).flatMap(l => [l.from, l.to]).concat([...m.nodes.values()].filter(x => [...(x.takes || []), ...(x.gives || [])].some(q => q.replace(/[\[\]?]/g, '') === t.name)).map(x => x.name))).size;
-      out.push({ s: 'changed', type: t.name, text: t.name, sub: [...add.map(f => '+ ' + show(f)), ...del.map(f => '− ' + show(f))].join(', ') + by(t) + (m.kind === 'library' ? '' : `. Reaches ${n} parts`) });
+      out.push({ s: 'changed', type: t.name, text: t.name, sub: [...add.map(f => '+ ' + show(f)), ...del.map(f => '− ' + show(f)), means].filter(Boolean).join(', ') + by(t) + (m.kind === 'library' ? '' : `. Reaches ${n} parts`) });
     }
   }
   for (const [k, s] of a.shapes) if (!m.shapes.has(k)) m.shapes.set(k, s); // removed things keep their shape
@@ -223,7 +242,7 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     out.push({ s: 'changed', def: name, at: user ? user.name : null, text: name, sub: (word === 'contract' ? (() => { const S = y => y.rules.map(r => `${r.name}: ${r.sig || r.types.join(', ')}`), plus = S(x).filter(r => !S(o).includes(r)), less = S(o).filter(r => !S(x).includes(r)); return [plus.length && `now has ${plus.join(', ')}`, less.length && `no longer has ${less.join(', ')}`].filter(Boolean).join('; ') || 'the contract reads differently'; })() : word === 'shape' && JSON.stringify(o.nature) !== JSON.stringify(x.nature) ? 'it behaves differently' : `the ${word} is drawn differently`) + by(x) });
   }
   if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w + (s === 'added' && f.planned ? ', not built yet' : '') });
-  if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name), p = o && !f.doc && plans(o, f); if (p) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p }); }
+  if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name); if (!o || f.doc) continue; const p = [plans(o, f), (f.label || f.name) !== (o.label || o.name) && `was called ${o.label || o.name}`, ...SV.flowDiff(a, o, m, f)].filter(Boolean); if (p.length) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p.join('; ') }); }
   for (const d of m.carried.values()) { const o = a.carried.get(d.name); if (!o || !SV.sameText(o.text, d.text)) out.push({ s: o ? 'changed' : 'added', doc: d.name, text: d.name, sub: o ? 'the copy in here reads differently' : 'a copy of it is in here now' }); }
   for (const d of a.carried.values()) if (!m.carried.has(d.name)) out.push({ s: 'removed', doc: d.name, text: d.name, sub: 'the copy of it is no longer in here' });
   m.changes = out;

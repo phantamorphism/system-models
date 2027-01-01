@@ -4,7 +4,9 @@
 import { SV } from '../../library/src/core.js';
 import { check as checkText } from '../../library/src/parse.js';
 import { shelf } from '../../library/src/documents.js';
-import { SHELF, carriedNode, fromText, isPart, toText } from './graph.js';
+import { read, write } from '../../artifact/src/lines.js';
+import { rename } from '../../artifact/src/names.js';
+import { DEFS, SHELF, carriedNode, fromText, isPart, toText } from './graph.js';
 import { layerOf, partKind, vocabulary } from './vocabulary.js';
 
 const OWN = 'vocab.own.json', cut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
@@ -15,12 +17,16 @@ export function systemPack(documents) {
   /** a graph with what a description also needs to know: the libraries it uses and the kinds of its own */
   const full = ({ graph, vocab }) => ({ ...graph, uses: (graph.vocabulary || []).map(v => libraries.get(v)).filter(Boolean), kinds: Object.fromEntries(Object.entries(vocab.kinds).filter(([k]) => vocab.origin.kinds[k] === OWN)) });
 
+  /** what a type, contract, look or icon is called where it is used */
+  const wordOf = n => n.id.replace(/^(contract|look|icon)\./, '');
+
   function check(input) {
     const graph = full(input), { text, at } = toText(graph, { ids: true }), { problems, notices } = checkText(text, { documents }), by = new Set(graph.nodes.map(n => n.id)), out = [];
     const about = id => by.has(id) ? { nodeId: id } : (e => e ? { nodeId: e.from } : {})(graph.edges.find(e => e.id === id));
     for (const p of problems) out.push({ severity: 'error', code: 'system-model', path: at[p.line - 1] ?? '', message: p.message, ...about(at[p.line - 1]) });
     for (const n of notices) out.push({ severity: 'warning', code: 'worth-a-look', path: n.at ?? '', message: n.message, ...(n.at ? about(n.at.split('/')[0]) : {}) });
     for (const e of graph.edges) for (const end of [e.from, e.to]) { const n = graph.nodes.find(x => x.id === end); if (n && !isPart(n)) out.push({ severity: 'error', code: 'not-a-part', path: e.id, message: `${n.label} is a ${n.kind}, and lines go between parts. What a line carries stands in its prop "type"`, nodeId: n.id }); }
+    for (const n of graph.nodes) if (DEFS.includes(n.kind) && n.kind !== 'document' && n.label !== wordOf(n)) out.push({ severity: 'error', code: 'type-name', path: n.id, message: `${wordOf(n)} can't be shown as ${n.label}, because whatever uses it names it ${wordOf(n)}. The command rename changes it everywhere`, nodeId: n.id });
     return out;
   }
 
@@ -52,7 +58,7 @@ export function systemPack(documents) {
     return out;
   }
 
-  const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'read old data', stale: 'took in old data' };
+  const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'read old data', stale: 'took in old data', skipped: 'left out, because too much was waiting for the drawing to keep' };
   const string = { type: 'string' };
   return {
     name: '@system-models/base', description: 'Systems of parts that send each other typed things.', layers, check, simulate,
@@ -65,7 +71,7 @@ export function systemPack(documents) {
       } },
       run: { args: '[seconds]', description: 'acts it out and says what each part went through: what failed, was lost, came twice or waited', run(input, [seconds = '120']) {
         const r = run(input, Math.max(5, Math.min(600, +seconds || 120))); if (!r) return 'It has problems, so it can\'t be acted out. Ask for issues.';
-        const lines = [...r.m.nodes.values()].filter(n => r.sim.got[n.name] || r.sim.tale[n.name]).map(n => `${SV.label(r.m, n.name)}: took in ${r.sim.got[n.name] || 0}${Object.entries(r.sim.tale[n.name] || {}).map(([k, v]) => `, ${v} ${TALE[k] ?? k}`).join('')}`);
+        const left = r.sim.left(), lines = [...r.m.nodes.values()].filter(n => r.sim.got[n.name] || r.sim.tale[n.name]).map(n => `${SV.label(r.m, n.name)}: took in ${r.sim.got[n.name] || 0}${Object.entries(r.sim.tale[n.name] || {}).map(([k, v]) => `, ${v} ${TALE[k] ?? k}`).join('')}${left[n.name] ? `, ${left[n.name]} still waiting when the time was up` : ''}`);
         return [`After ${Math.round(r.sim.t)} seconds of the drawing. The odds are the drawing's own, not a forecast.`, ...lines].join('\n');
       } },
     },
@@ -95,6 +101,21 @@ export function systemPack(documents) {
           const graph = { ...input.graph, nodes: [...shelf, ...(old ? nodes.map(n => n === old ? put : n) : [...nodes, put])].filter(n => !same.has(n.id)) }, back = toText({ ...full({ ...input, graph }), kinds: left }).text, { problems } = checkText(back, { documents });
           if (problems.length) throw new Error(`it doesn't fit, so nothing was changed:\n${problems.slice(0, 12).map(p => `- ${p.message}`).join('\n')}`);
           const r = fromText(back, { documents, had: graph }); return { graph: { ...graph, ...r.graph, vocabulary: input.graph.vocabulary }, kinds: { ...left, ...r.kinds } };
+        },
+      },
+      rename: {
+        description: 'Give a type, a contract, a look or a kind of part another name everywhere it is used. A part or a flow is renamed with edit, by its label.',
+        input: { type: 'object', required: ['from', 'to'], properties: { from: { ...string, minLength: 1 }, to: { ...string, minLength: 1, maxLength: 80 }, what: { ...string, enum: ['type', 'contract', 'look', 'kind'], description: 'Only needed when the name means more than one of these' } } },
+        run(input, { from, to, what }) {
+          const { root, items } = read(toText(full(input)).text), all = what ? [what] : ['type', 'contract', 'look', 'kind'], tried = all.map(w => [w, rename(items, from, to, w)]), good = tried.filter(([, r]) => !r.why), taken = tried.find(([, r]) => r.why === 'taken');
+          if (good.length > 1) throw new Error(`${from} is the name of more than one thing. Say which in "what": ${good.map(g => g[0]).join(' or ')}`);
+          if (!good.length) throw new Error(taken ? `there is already a ${taken[0]} called ${to}` : `no type, contract, look or kind described here is called ${from}`);
+          const [[sort, r]] = good; r.texts.forEach((text, node) => { node.text = text; }); const text = write(root), { problems } = checkText(text, { documents });
+          if (problems.length) throw new Error(`${to} can't be its name, so nothing was changed: ${problems[0].message}`);
+          // The graph as it would be had it always been called that, so that everything keeps its id. A type goes by its name, so its own id is the new name.
+          const { graph } = input, is = n => sort === 'type' ? n.id === from && ['entity', 'message', 'event'].includes(n.kind) : DEFS.includes(n.kind) && n.label === from && (sort === 'contract' ? n.kind === 'contract' : ['look', 'icon'].includes(n.kind));
+          const had = { ...graph, nodes: graph.nodes.map(n => sort === 'kind' ? n.kind === from ? { ...n, kind: to } : n : is(n) ? { ...n, id: n.id.slice(0, n.id.length - from.length) + to, label: to } : n), edges: graph.edges.map(e => sort === 'type' && e.props?.type === from ? { ...e, props: { ...e.props, type: to } } : e) };
+          const next = fromText(text, { documents, had }); return { graph: { ...graph, ...next.graph, vocabulary: graph.vocabulary }, kinds: next.kinds };
         },
       },
       kind: {

@@ -9,7 +9,7 @@ import { partKind } from './vocabulary.js';
 /** The nodes that aren't parts. They live in one node of their own, so that they don't stand between the parts. */
 export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document'], SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
-const LINES = { message: '->', stream: '~>', read: '<-' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
+const LINES = { message: '->', stream: '~>', read: '<-', reference: '->' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
 /** `planned` in the graph: "yes", or when it will be built */
 const later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
 const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -33,7 +33,8 @@ export function toText(graph, { ids = false } = {}) {
   // Names. Two bits of code may share one, if they stand in different modules.
   const same = new Map(); for (const n of parts) { if (!same.has(n.label)) same.set(n.label, []); same.get(n.label).push(n); }
   const code = n => SV.CODE.includes(n.kind), twins = all => all.length > 1 && all.every(code) && new Set(all.map(n => n.parent)).size === all.length;
-  const named = n => { const all = same.get(n.label); return plain(n.label) && (all.length === 1 || twins(all)) && !(by.has(n.label) && n.label !== n.id && isPart(by.get(n.label))) ? n.label : n.id; }; // a type may have the same name, and only another part's id is in the way
+  const fits = n => plain(n.label) && (same.get(n.label).length === 1 || twins(same.get(n.label)));
+  const named = n => { const o = n.label !== n.id && by.get(n.label); return fits(n) && !(o && isPart(o) && !fits(o)) ? n.label : n.id; }; // only the id of another part is in the way, and only where that part is written by it
   const name = n => ids ? n.id : named(n), ref = id => { const n = by.get(id); return !ids && twins(same.get(n.label) || []) && named(n) === n.label ? `${named(by.get(n.parent))}/${n.label}` : name(n); };
   const end = (id, inner) => ref(id) + (inner ? '/' + inner : '');
 
@@ -45,6 +46,7 @@ export function toText(graph, { ids = false } = {}) {
     for (const n of all) {
       const p = n.props || {}, word = n.kind === 'contract' || n.kind === 'look' || n.kind === 'icon' ? n.id.replace(/^(contract|look|icon)\./, '') : n.id;
       put(0, `${n.kind} ${word}${p.look ? ` as ${p.look}` : ''}`, n.id);
+      if (n.summary && sort.includes('entity')) put(1, `about ${oneLine(n.summary).replace(/^:+\s*/, '')}`, n.id);
       for (const f of p.fields || []) put(1, `${f.name}: ${f.type}`, n.id); for (const r of p.rules || []) put(1, `${r.name}: ${r.sig}`, n.id); for (const l of (p.marks || '').split('\n')) if (l.trim()) put(1, l, n.id);
     }
   }
@@ -104,10 +106,10 @@ export function fromText(text, { documents = [], had = null } = {}) {
   const taken = new Set(['root', SHELF]), was = new Map((had?.nodes || []).map(n => [n.id, n])), extra = n => Object.fromEntries(['description', 'status', 'owner', 'tags', 'evidence', 'confidence', 'ref', 'action'].filter(k => n?.[k] !== undefined).map(k => [k, n[k]]));
   const state = (n, planned) => { const { status, ...more } = extra(n), now = planned ? 'planned' : status === 'planned' ? undefined : status; return now === undefined ? more : { ...more, status: now }; };
   const free = base => { let id = base; for (let i = 2; taken.has(id); i++) id = `${base}-${i}`; taken.add(id); return id; };
-  const def = (id, label, kind, props) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...extra(was.get(id)), ...(was.get(id)?.summary ? { summary: was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
+  const def = (id, label, kind, props, about) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...extra(was.get(id)), ...(about ?? was.get(id)?.summary ? { summary: about ?? was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
 
   // Types, contracts, looks and icons, and the kinds that it defines itself.
-  for (const t of m.types.values()) if (!t.origin) def(t.name, t.name, t.sort, { look: t.look || undefined, fields: t.fields.length ? t.fields.map(f => ({ name: f.name, type: f.type })) : undefined });
+  for (const t of m.types.values()) if (!t.origin) def(t.name, t.name, t.sort, { look: t.look || undefined, fields: t.fields.length ? t.fields.map(f => ({ name: f.name, type: f.type })) : undefined }, t.about);
   for (const c of m.contracts.values()) if (!c.origin && !c.inCode) def(`contract.${c.name}`, c.name, 'contract', { rules: c.rules.length ? c.rules.map(r => ({ name: r.name, sig: r.sig })) : undefined });
   for (const x of root.kids) {
     const r = said(x.text).match(/^(look|icon|shape|use)\s+(.+)$/); if (!r) continue;
@@ -126,12 +128,14 @@ export function fromText(text, { documents = [], had = null } = {}) {
   const ids = new Map(), hadParts = (had?.nodes || []).filter(isPart), mine = [...m.nodes.values()].filter(n => !n.doc), pool = new Map();
   for (const n of hadParts) { if (!pool.has(n.label)) pool.set(n.label, []); pool.get(n.label).push(n); }
   const claim = (n, test) => { if (ids.has(n.name)) return; const all = pool.get(n.label || n.name) || [], i = all.findIndex(o => !taken.has(o.id) && test(o)); if (i < 0) return; ids.set(n.name, all[i].id); taken.add(all[i].id); };
-  for (const n of mine) if (was.has(n.name) && isPart(was.get(n.name)) && !taken.has(n.name)) { ids.set(n.name, n.name); taken.add(n.name); }
+  const byId = test => { for (const n of mine) { const o = was.get(n.name); if (o && !ids.has(n.name) && isPart(o) && !taken.has(n.name) && test(n, o)) { ids.set(n.name, n.name); taken.add(n.name); } } };
+  byId((n, o) => (n.label || n.name) === o.label); // "events" may be the id of Events and the name of another
   for (const n of mine) claim(n, o => o.kind === n.kind && (o.parent || null) === (n.parent ? ids.get(n.parent) ?? '?' : null));
   for (const n of mine) claim(n, o => o.kind === n.kind); for (const n of mine) claim(n, () => true);
+  byId(() => true);
   for (const n of mine) if (!ids.has(n.name)) ids.set(n.name, free(slug(n.label || n.name)));
   /** what a name in the text leads to: a part here, and what in it, when a whole system stands there */
-  const find = name => { const f = SV.find(m, name); if (f.error) return null; let x = m.nodes.get(f.id); while (x.doc) x = m.nodes.get(x.parent); return { id: ids.get(x.name), inner: f.id === x.name ? undefined : f.id.slice(x.name.length + 1) }; };
+  const find = name => { const f = SV.find(m, name); if (f.error) return null; let x = m.nodes.get(f.id); while (x.doc) x = m.nodes.get(x.parent); return { id: ids.get(x.name), name: f.id, inner: f.id === x.name ? undefined : f.id.slice(x.name.length + 1) }; };
   for (const n of mine) {
     const q = n.nature || {}, id = ids.get(n.name), dead = q.dead && find(q.dead), props = {
       from: n.from, does: n.does?.map(q => q.name).join(', '), outside: n.outside || undefined, is: n.is && !n.given ? [n.is, ...(n.also || [])].join(', ') : undefined, state: n.state.length ? n.state.join(', ') : undefined,
@@ -145,20 +149,21 @@ export function fromText(text, { documents = [], had = null } = {}) {
 
   // Lines, each once however many flows run along it, and the flows.
   const keyOf = e => [e.from, e.kind, e.to, e.props?.type, e.props?.fromPart, e.props?.toPart].join('|'), hadEdges = new Map((had?.edges || []).map(e => [keyOf(e), e])), all = new Map(); let count = 0;
-  const edge = e => { const k = keyOf(e); if (!all.has(k)) { const o = hadEdges.get(k); let id = o?.id; while (!id) { const x = `line-${++count}`; if (!taken.has(x) && ![...hadEdges.values()].some(y => y.id === x)) id = x; } taken.add(id); all.set(k, id); edges.push({ id, ...e, ...(o?.label ? { label: o.label } : {}) }); } return all.get(k); };
+  const edge = e => { const k = keyOf(e); if (!all.has(k)) { const o = hadEdges.get(k) || e.kind === 'reference' && hadEdges.get(keyOf({ ...e, kind: 'message' })); let id = o?.id; while (!id) { const x = `line-${++count}`; if (!taken.has(x) && ![...hadEdges.values()].some(y => y.id === x)) id = x; } taken.add(id); all.set(k, id); edges.push({ id, ...e, ...(o?.label ? { label: o.label } : {}) }); } return all.get(k); };
   for (const n of mine) for (const u of n.uses || []) { const t = find(u.name); if (t) edge({ from: ids.get(n.name), to: t.id, kind: 'uses' }); }
-  const line = (s, props = {}) => {
+  const table = id => m.nodes.get(mine.find(n => ids.get(n.name) === id)?.name)?.act === 'table', moved = m.links.filter(l => l.flows.length).map(l => l.key);
+  const line = (s, props = {}, alone = false) => {
     const r = s.match(/^(.+?)\s+(~>|->|<-)\s+(.+?)\s*:\s*(.+)$/); if (!r) return []; const marks = []; let type, by, fresh;
     for (const w of r[4].split(/\s+/)) if (w[0] === '+') marks.push(w.slice(1)); else if (w === 'new') fresh = true; else if (type && w === 'by') by = ''; else if (by === '') by = w; else type = w;
     const right = find(r[3]), back = r[2] === '<-', kind = back ? 'read' : r[2] === '~>' ? 'stream' : 'message';
     return right ? r[1].split(/\s+or\s+/).map(find).filter(Boolean).map((left, i) => {
       const [a, b] = back ? [right, left] : [left, right], p = { ...(i ? { or: true } : { ...(fresh && { new: true }), ...(by && { by }), ...(marks.length && { marks: marks.join(' ') }) }), ...props };
-      return { ref: edge({ from: a.id, to: b.id, kind, props: { type, ...(a.inner && { fromPart: a.inner }), ...(b.inner && { toPart: b.inner }) } }), ...(Object.keys(p).length ? { props: p } : {}) };
+      return { ref: edge({ from: a.id, to: b.id, kind: alone && kind === 'message' && table(a.id) && table(b.id) && !moved.some(k => k === [a.name, kind, b.name, type].join('|')) ? 'reference' : kind, props: { type, ...(a.inner && { fromPart: a.inner }), ...(b.inner && { toPart: b.inner }) } }), ...(Object.keys(p).length ? { props: p } : {}) };
     }) : [];
   };
   const hadFlows = new Map((had?.flows || []).map(f => [f.name, f])), flowIds = new Set();
   for (const x of root.kids) {
-    const s = said(x.text); let r = s.match(/^link\s+(.+)$/); if (r && / (~>|->|<-) /.test(s)) { line(r[1]); continue; }
+    const s = said(x.text); let r = s.match(/^link\s+(.+)$/); if (r && / (~>|->|<-) /.test(s)) { line(r[1], {}, true); continue; }
     if (!(r = s.match(/^flow\s+(.+?)\s+(every|when)\s/))) continue;
     const f = m.flows.find(f => !f.doc && f.name === r[1]); if (!f) continue;
     const label = f.label || f.name, o = hadFlows.get(label) || (had?.flows || []).find(y => y.id === f.name); let id = o?.id ?? slug(label); for (let i = 2; flowIds.has(id); i++) id = `${slug(label)}-${i}`; flowIds.add(id);

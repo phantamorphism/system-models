@@ -26,7 +26,17 @@ for (const [name, text] of systems) {
   ok(back === text && !compare(text, back).changes.length && at('Record').id !== 'Record' && graph.nodes.some(n => n.id === 'Record' && n.kind === 'message'), 'a part with the name of a message, and one with the name of an entity, come back as themselves', back);
   // What was stored before this was mended has the same ids, and was written out with `called`. Both are read into it.
   const old = text.replace('service Record\n', 'service record\n  called: Record\n').replace('-> Record: Record', '-> record: Record'); for (const t of [old, back, toText(graph, { ids: true }).text]) if (sorted(whole(fromText(t, { had: graph }))) !== sorted(graph)) ok(false, 'and keep their ids', t);
-  ok(toText({ ...graph, nodes: graph.nodes.map(n => n.id === at('Look').id ? { ...n, label: 'reader' } : n) }).text.includes('database look\n    called: reader'), 'a part that is called what another part goes by still goes by its id');
+  const close = { ...graph, nodes: graph.nodes.map(n => n.id === at('Look').id ? { ...n, label: 'reader' } : n) }, said = toText(close).text; ok(said.includes('  database reader\n') && sorted(whole(fromText(said, { had: close }))) === sorted(close), 'names that differ only in a capital stay apart, and keep their ids', said);
+  const odd = { ...close, nodes: close.nodes.map(n => n.label === 'Reader' ? { ...n, label: 'A, B' } : n) }; ok(toText(odd).text.includes('database look\n    called: reader'), 'a part that is called what another part goes by still goes by its id');
+  const topic = whole(fromText('system A\nentity X\nserver L\n  topic Events\nserver S\nflow G every 2s\n  S -> Events: X\n')), next = 'system A\n\nentity X\n\nserver L\nserver Store\n  table events\nserver S\n  step Events\n\nflow G every 2s\n  Events -> events: X\n', moved = whole(fromText(next, { had: topic })), id = label => moved.nodes.find(n => n.label === label).id;
+  ok(id('Events') === 'events' && id('events') === 'events-2' && toText(moved).text === next, 'and a new one doesn\'t take the id of the one it is nearly called like', moved.nodes);
+}
+
+// A line between two tables that nothing runs along is a reference, and not something that is sent.
+{
+  const text = 'system T\n\nentity A\n  b: B\nentity B\n\ntable as\ntable bs\nserver S\n\nlink as -> bs: B\nlink S -> as: A\n', graph = whole(fromText(text)), kinds = g => g.edges.map(e => `${e.id} ${e.kind}`).join(); ok(toText(graph).text === text && kinds(graph) === 'line-1 reference,line-2 message', 'a line between tables is a reference', [toText(graph).text, graph.edges]);
+  const old = { ...graph, edges: graph.edges.map(e => ({ ...e, kind: 'message' })) }; ok(toText(old).text === text && kinds(whole(fromText(text, { had: old }))) === kinds(graph), 'and one that was stored as a message is still read, and keeps its id when it becomes one');
+  ok(kinds(whole(fromText(text.replace('link as -> bs: B\n', '') + '\nflow F every 2s\n  as -> bs: B\n'))).includes('message') && !kinds(whole(fromText(text.replace('link as -> bs: B\n', '') + '\nflow F every 2s\n  as -> bs: B\n'))).includes('reference'), 'what a flow sends from one to another is a message');
 }
 
 // What isn't built yet stays that way.
@@ -44,6 +54,12 @@ for (const [name, text] of systems) {
   ok(flow.label.every(p => flow.props[p.prop]) && flow.stepProps[flow.alternative].type === 'boolean', 'and what starts a flow can be said');
 }
 
+// What a type means is its summary.
+{
+  const text = 'system Means\n\nentity Photo\n  about One picture\n  id: id\nmessage Send\n\nserver S\n', graph = whole(fromText(text)); ok(toText(graph).text === text && graph.nodes.find(n => n.id === 'Photo').summary === 'One picture', 'what a type means comes back', toText(graph).text);
+  ok(whole(fromText(text.replace('  about One picture\n', ''), { had: graph })).nodes.find(n => n.id === 'Photo').summary === 'One picture', 'and stays when a description leaves it out');
+}
+
 // A document that travels with a system is one node, with its text as it is.
 {
   const text = 'system Shop\nuse Cloudflare, Shared types\n\nserver S\n  hopper H\nserver T\nserver P\n  from: Design\n\nflow Go every 2s\n  S -> T: Place\n\nwith library Shared types\n  entity Order as page   # one thing\n    id: id\n\n  message Place\n    order: Order\n  shape hopper\n    tag: HOP\n    box 30 30 30\n\nwith system Design\n  server Deep\n    process Inner\n', r = fromText(text, { documents: all }), graph = whole(r);
@@ -59,6 +75,11 @@ for (const [name, text] of systems) {
   ok(/\nLetters to send: by Records, Send again\. Lost: keeps what nobody has taken for 1 day; .*\. Different: tries again 3 times\. Here it tries again 6 times\n/.test(said) && /\nUndelivered: nothing does it\n/.test(said), 'and the query says what was lost', said);
 }
 
+// What people write about a part may name an issue.
+{
+  const text = 'system Notes\n\nserver S\n  note: Waits for #12 and then goes\n', graph = whole(fromText(text)); ok(graph.nodes.find(n => n.label === 'S').summary === 'Waits for #12 and then goes' && toText(graph).text === text, 'a note with a number after # comes back whole', toText(graph).text);
+}
+
 // A run of a flow goes through everything it sets off, along lines that are there.
 const pack = systemPack(all), run = id => {
   const r = fromText(documents.find(d => d.id === id).text, { documents: all }), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), graph = { ...r.graph, vocabulary: r.uses.map(layerOf) };
@@ -69,6 +90,10 @@ const pack = systemPack(all), run = id => {
   const shop = input(fromText('system B\n\nentity Order\n  id: id\nmessage Place\n  order: Order\n\nserver S\nserver T\n\nflow G every 2s\n  S -> T: Place\n')), lib = 'library Shared types\nentity Order\n  id: id\nmessage Place\n  order: Order\nshape hopper\n  box 9 9 9\n';
   const one = bring.run(shop, { text: lib }), next = input(one, one.kinds, one.graph), ids = g => g.nodes.map(n => n.id).join(); ok(ids(one.graph) === 'types,document.shared-types,s,t' && one.graph.edges[0].id === shop.graph.edges[0].id && !pack.check(next).length, 'a library that is brought in takes the place of the same types here', [ids(one.graph), pack.check(next)]);
   const two = bring.run(next, { text: lib.replace('hopper', 'hod').replace('  id: id', '  id: id\n  n: int') }); ok(ids(two.graph) === ids(one.graph) && Object.keys(two.kinds).join() === 'hod' && /n: int/.test(two.graph.nodes[1].props.text), 'and a newer one the place of the copy', [ids(two.graph), Object.keys(two.kinds)]);
+  const { rename } = pack.commands, named = rename.run(next, { from: 'Order', to: 'Sale' }); ok(ids(named.graph) === ids(one.graph) && /entity Sale/.test(named.graph.nodes[1].props.text), 'a new name for a type in the copy goes into the copy');
+  const far = rename.run(shop, { from: 'Place', to: 'Buy' }); ok(ids(far.graph) === 'types,Order,Buy,s,t' && far.graph.edges[0].props.type === 'Buy' && far.graph.edges[0].id === shop.graph.edges[0].id && !pack.check(input(far, far.kinds, far.graph)).length, 'a type gets another name wherever it is used, and the rest keeps its ids', far.graph);
+  const no = given => { try { rename.run(shop, given); return ''; } catch (e) { return e.message; } }; ok(/already a type called Order/.test(no({ from: 'Place', to: 'Order' })) && /is called Nothing/.test(no({ from: 'Nothing', to: 'X' })) && /can't be its name/.test(no({ from: 'Place', to: 'two words' })), 'unless the name is taken or can\'t be one', [no({ from: 'Place', to: 'Order' }), no({ from: 'Place', to: 'two words' })]);
+  ok(pack.check({ ...shop, graph: { ...shop.graph, nodes: shop.graph.nodes.map(n => n.id === 'Order' ? { ...n, label: 'Sale' } : n) } }).some(i => i.severity === 'error' && i.nodeId === 'Order' && /rename/.test(i.message)), 'a type that is only shown as something else is a mistake');
   let why = ''; try { bring.run(shop, { text: lib.replace('  id: id', '  n: int') }); } catch (e) { why = e.message; } ok(/Order already comes from Shared types/.test(why), 'types that say something else are not thrown away', why);
 }
 const orders = run('orders'), [walk] = pack.simulate(orders), first = orders.graph.flows.find(f => `run.${f.id}` === walk.id);

@@ -42,8 +42,8 @@ In a flow, `->` sends, `~>` streams and `<-` reads. `A or B -> C: Photo` is eith
 ### As a graph
 
 - **Parts** are nodes of kinds such as server, worker, process, queue, topic, database, table, bucket, files, actor, person, route, step, camera, model, external, browser, phone, cloud, cluster, pod, container, clock, and code: module, interface, class, function. A library brings more: put `@system-models/aws` into the vocabulary and use `sqs`, `lambda` and so on. The query `kinds` lists them.
-- **Types** are nodes of the kind entity (a noun, it owns a color wherever it travels), message (asked of someone) or event (something that happened), with their fields in `props.fields`. Their id is their name, such as `MakeThumb`. They stand in the node `types`, and so do contracts (`contract.SQS`), looks and icons. Make that node (kind `shelf`) if it isn't there.
-- **Lines** are edges: `message`, `stream` or `read`, with `props.type`, the id of the type they carry. A read goes from what is read to who reads it. `uses` joins code to code in the same running thing.
+- **Types** are nodes of the kind entity (a noun, it owns a color wherever it travels), message (asked of someone) or event (something that happened), with their fields in `props.fields`. Their id is their name, such as `MakeThumb`. They stand in the node `types`, and so do contracts (`contract.SQS`), looks and icons. Make that node (kind `shelf`) if it isn't there. Another name for one of these goes through `artifact_systemmodel_rename`, never through its label.
+- **Lines** are edges: `message`, `stream` or `read`, with `props.type`, the id of the type they carry. A read goes from what is read to who reads it. `reference` joins two tables whose rows name each other's, and nothing moves along it. `uses` joins code to code in the same running thing.
 - **Flows** need `props`: { "every": 9 } for a clock, or { "when": "thumbnail-jobs", "gets": "MakeThumb", "nth": 2, "after": 3 }. Their steps are lines, in order. A step runs once whoever starts it was last reached in the flow. Step props: `or`, `new`, `marks`, `by`.
 - **What a part is like** stands in its props: `state` (what it holds), `delivers`, `keeps`, `retries`, `works` (at a time), `lag`, `failsOneIn`, `deadLetters`, `repeat`, `copies`, `calledBy`, `limits`, `is` (the contract it keeps). It is acted out, and what follows from it is reported: things that can arrive twice where that isn't safe, failures with nowhere to go, reads that see old data. A part that isn't built yet has the status `planned`, and in the prop `planned` when it will be.
 - A kind of your own: `artifact_systemmodel_kind` with the lines of its shape. Solids: `box W D H`, `roof W D H`, `cylinder R H`, `glass R H`, `cone BOTTOM TOP H`, `prism SIDES R H`, `ball R`, each with an optional `at X Y Z`, on a plot of 80 by 80 and 100 high. A solid without `at` stands on the last one. `right rect 8 10 10 20 ink` draws on the last solid's left, right or top face. `like: queue` makes it behave and look like one, `tag: SQS` names it. Any line about what a part is like can stand there too.
@@ -53,7 +53,7 @@ In a flow, `->` sends, `~>` streams and `<-` reads. `A or B -> C: Photo` is eith
 
 ### A good system model
 
-- Name parts after what they are in this system, and types after what they mean. One noun, one type.
+- Name parts after what they are in this system, and types after what they mean. One noun, one type. What a type means, where its name doesn't say it all, goes into its `summary`.
 - Put into the graph what somebody would ask about. Three to seven parts on one level.
 - Every line belongs to a flow. A flow starts on a clock or when something arrives.
 - After a change ask for `issues`. What is worth a look is often a real gap in the design.

@@ -7,6 +7,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
     about One line on what it is for.
 
     entity Photo as picture        # a noun. It owns a colour, wherever it travels
+      about One picture, as it was uploaded      # what it means, for whoever reads. No colon, so it isn't a field
       id: id
       owner: User                  # a field may be another type
     message UploadPhoto            # asked of someone. Takes the colour of the entity it carries
@@ -33,6 +34,8 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
       Camera or Network stream ~> Frame source: Frame      # either one
     flow Make thumbnails when Thumbnail jobs gets MakeThumb, 1 in 5   # starts on an arrival
 
+- `#` starts a comment, up to the end of the line. In a line of words, such as `note:` or `about`, only `#` with a space after it does, so `note: Waits for #12` keeps all of its text.
+- Under a type every line with a colon is a field. Worth a look says so when one reads like a note or a plan.
 - A line in a flow runs once whoever starts it was last reached in that flow.
 - `planned` under a part or a flow says that it isn't built yet, and `planned: second version` says when it will be. What is inside such a part isn't built either, nor any line to it. It is drawn faintly. **Only what is built** acts the system out without it, so it shows how far the system gets today. What changed says what has been built since.
 
@@ -184,11 +187,12 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
         Shop -> Orders: PlaceOrder by SendMessage    # which operation. Checked against the contract
       flow Expire when Seat map gets Hold, after 10s # an alarm or a delay
 
+  - What finds a flow or a part busy waits. When more than a few wait for a flow, it runs several times at once. So nothing is lost for being too much, and a pile that keeps growing is there to see.
   - `works` and `fails` on a part you can step into hold for whatever crosses into it.
   - Old data read from something that lags is followed onwards, into whatever stores it and whoever reads that.
-  - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, and reads that can see old data right after a write.
+  - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, reads that can see old data right after a write, something that arrives at a queue, topic, route or step and goes nowhere from there, a field that names a type that isn't there, and a line between two tables with no field behind it.
   - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
-- A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand.
+- A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand. A flow that starts in another way or has other steps is named with them, and so is a note that reads differently.
 
 Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
 Tests: `npm ci`, then `npm test`. In `packages/library/test`, `parse.cjs` reads without a browser, `types.cjs` checks the types and `mount.cjs` mounts models in a simulated page. In `packages/examples/test`, `docs.cjs` checks documents that refer to each other, `code.cjs` code and the platform libraries, `modules.cjs` the built modules. In `packages/viewer/test`, `walk.cjs` presses everything in the viewer, `shapes.cjs` defines new shapes, `pages.cjs` moves between documents, `icons.cjs` reads SVG and adds icons. `tools/test/read-code.cjs` checks the TypeScript reader. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

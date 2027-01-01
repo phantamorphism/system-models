@@ -1,5 +1,8 @@
 // Runs the flows. It knows nothing of levels: the same Photo 12 is on its way whichever level you look at.
 // It also acts out what parts are like: things fail, are tried again, turn up twice, wait in line or are read too early.
+// Nothing goes missing because there is much of it. What finds a flow busy waits, and when more than a few wait the flow runs
+// several times at once. HOLD only keeps a page that is open for days from filling up, and what it leaves out is told.
+const CALM = 6, AT_ONCE = 6, LINE = 8, HOLD = 500;
 import { SV } from './sv.js';
 SV.Sim = class {
   constructor(m, { built = false } = {}) { // built: without what is only planned. Whatever waits for that then never happens
@@ -10,7 +13,8 @@ SV.Sim = class {
   later(d, fn) { const e = { at: this.t + d, fn }; let i = this.q.length; while (i && this.q[i - 1].at > e.at) i--; this.q.splice(i, 0, e); }
   tick(f) { if (f.steps.length) this.start(f, {}); this.later(f.every, () => this.tick(f)); }
   start(f, ents, old) { const run = { f, ents, old: new Set(old || []), n: f.runs++, open: 1 }; f.busy++; f.steps.forEach((s, i) => { if (s.pred === null) this.send(run, i); }); this.close(run); }
-  close(run) { if (--run.open) return; const f = run.f; f.busy--; if (f.when && f.busy < 1 && f.wait.length) this.start(f, ...f.wait.shift()); }
+  close(run) { if (--run.open) return; const f = run.f; f.busy--; if (f.when) this.next(f); }
+  next(f) { while (f.wait.length && f.busy < (f.wait.length > CALM ? AT_ONCE : 1)) this.start(f, ...f.wait.shift()); }
   // Who holds a trait for what arrives here: this part, or something around it that the line crosses into.
   host(to, from, trait) { const out = SV.up(this.m, from); return SV.up(this.m, to).find(n => !out.includes(n) && this.nat(n)[trait]) || to; }
   nat(n) { return this.m.nodes.get(n).nat || {}; }
@@ -48,7 +52,7 @@ SV.Sim = class {
     const most = n.works * (n.copies || 1), line = this.line[to] = this.line[to] || []; this.busy[to] = this.busy[to] || 0;
     const work = () => { this.busy[to]++; this.later(1.1, () => { this.busy[to]--; const next = line.shift(); this.hit(to, null); if (next) next.work(); }); this.take(run, i, link, x, 1); };
     if (this.busy[to] < most) return work();
-    if (line.length < 8) { line.push({ work, hue: this.hue(link) }); this.hit(to, null); this.tell(to, 'waited'); } else this.close(run);
+    if (line.length < HOLD) { line.push({ work, hue: this.hue(link) }); this.hit(to, null); this.tell(to, 'waited'); } else { this.tell(to, 'skipped'); this.close(run); }
   }
   take(run, i, link, x, go) { // or drops it, and what happens then depends on who sent it
     const to = this.host(link.to, link.from, 'fails'), n = this.nat(to), from = this.nat(link.from), stubborn = from.keeps && from.retries === undefined; if (go === 1) this.came[to] = (this.came[to] || 0) + 1;
@@ -77,7 +81,7 @@ SV.Sim = class {
     for (const f of this.flows) if (f !== run.f && f.when && f.steps.length && f.when.node === link.to && f.when.type === link.type && !x.fired.has(f)) {
       x.fired.add(f); if (f.seen++ % f.when.nth) continue; const ents = { ...run.ents };
       if (f.when.after) this.later(f.when.after, () => { this.hit(link.to, -1, 'Wakes'); this.start(f, ents, run.old); });
-      else if (f.busy) { if (f.wait.length < 6) f.wait.push([ents, run.old]); } else { f.busy++; this.later(kind === 'queue' ? 1.4 : .35, () => { f.busy--; this.start(f, ents, run.old); }); }
+      else if (f.busy) { if (f.wait.length < HOLD) { f.wait.push([ents, run.old]); this.next(f); } else this.tell(link.to, 'skipped'); } else { f.busy++; this.later(kind === 'queue' ? 1.4 : .35, () => { f.busy--; this.start(f, ents, run.old); this.next(f); }); }
     }
   }
   step(dt) {
@@ -88,5 +92,6 @@ SV.Sim = class {
     }
   }
   held(name) { return (this.waiting[name] || []).map(w => w.hue); }
-  queued(name) { return (this.line[name] || []).map(w => w.hue); }
+  queued(name) { return (this.line[name] || []).slice(0, LINE).map(w => w.hue); }
+  left() { const out = {}; for (const f of this.flows) if (f.when && f.wait.length) out[f.when.node] = (out[f.when.node] || 0) + f.wait.length; for (const n in this.line) if (this.line[n].length) out[n] = (out[n] || 0) + this.line[n].length; return out; } // what still waits for its turn, by where it waits
 };
