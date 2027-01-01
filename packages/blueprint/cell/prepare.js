@@ -1,6 +1,7 @@
 // Builds what app.json in packages/blueprint runs, so that Cell can open that folder. Again after every update, of
 // Blueprint too.
-//   BLUEPRINT=<path> npm run cell:blueprint        from the top of the repository. ARTIFACTS=<path> for a checkout of yours
+//   npm run cell:blueprint                         from the top of the repository. BLUEPRINT=<path> and ARTIFACTS=<path> for
+//                                                  checkouts of yours
 //   npm run cell:blueprint -- --documents          then also copies the documents of "npm run blueprint" into the app.
 //                                                  --state <folder> if they are somewhere else, --replace to put aside
 //                                                  what the app has

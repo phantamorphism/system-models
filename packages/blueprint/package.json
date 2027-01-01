@@ -5,6 +5,9 @@
   "license": "SEE LICENSE IN README.md",
   "description": "System models as an extension of Blueprint: its graph is the document, and this brings the kinds, the checks, the simulation and the 3D view.",
   "type": "module",
+  "follows": {
+    "blueprint": "github:phantamorphism/blueprint#v0.5.0"
+  },
   "scripts": {
     "build": "node build.js",
     "test": "node test/graph.js",
