@@ -44,7 +44,7 @@ export function merge(base, mine, theirs, win = false) {
   keep(o.length); return out.join('\n');
 }
 
-/** What is not kept of a text when this is what is stored: the lines with a comment, those that are written in another way, and whether the order is another. */
+/** What is not kept of a text when this is what is stored: the lines with a comment, those that aren't there in these words, and whether the order is another. */
 export function lost(text, stored) {
   const has = new Map(), flat = s => s.trim().replace(/\s+/g, ' '), comments = [], otherwise = []; let last = -1, moved = false;
   stored.split('\n').forEach((l, i) => { const k = flat(l); if (k) has.set(k, [...(has.get(k) ?? []), i]); });
@@ -59,7 +59,7 @@ export function lost(text, stored) {
 const lines = (list, most = 5) => `line${list.length === 1 ? '' : 's'} ${list.slice(0, most).join(', ')}${list.length > most ? ` and ${list.length - most} more` : ''}`;
 /** The same in words, or '' when nothing is lost. */
 export function told({ comments, otherwise, moved }) {
-  const all = [comments.length && `${comments.length === 1 ? 'a comment is' : `${comments.length} comments are`} left out (${lines(comments)})`, otherwise.length && `${lines(otherwise)} ${otherwise.length === 1 ? 'is' : 'are'} written in another way`, moved && 'the lines stand in another order'].filter(Boolean);
+  const all = [comments.length && `${comments.length === 1 ? 'a comment is' : `${comments.length} comments are`} left out (${lines(comments)})`, otherwise.length && `${lines(otherwise)} ${otherwise.length === 1 ? 'is' : 'are'} not kept or stand${otherwise.length === 1 ? 's' : ''} in other words`, moved && 'the lines stand in another order'].filter(Boolean);
   return all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0] ?? '';
 }
 

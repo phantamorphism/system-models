@@ -1,6 +1,7 @@
 // Reading and checking, for a server, a worker or a test. Nothing here needs a browser.
 import { SV } from './sv.js';
 import './model.js';
+import './plan.js';
 import './forms.js';
 import './icons.js';
 import './nature.js';

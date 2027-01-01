@@ -26,6 +26,7 @@ const all = documents.map(d => d.text), stored = text => { const r = fromText(te
 { // what isn't kept
   const text = '# At the top\nsystem S\n\nserver B # fast\n  note: Waits for #12\ndatabase  D\nentity X\n  id: id\n\nflow F every 3s\n  B -> D: X\n', says = told(lost(text, stored(text)));
   ok(says === '2 comments are left out (lines 1, 4) and the lines stand in another order', 'comments and another order are told, and a note that only looks like one isn\'t', [says, stored(text)]);
+  const few = 'system S\n\nserver A\n  state: one\n  state: two\n\nflow F every 2s\n'; ok(told(lost(few, stored(few))) === 'lines 4, 7 are not kept or stand in other words', 'and so is a line that says nothing yet, or something twice', [told(lost(few, stored(few))), stored(few)]);
   for (const d of documents.filter(d => d.kind === 'system')) { const s = stored(d.text); if (stored(s) !== s || told(lost(s, s))) ok(false, `${d.name}: what is stored comes back the same`); const l = lost(d.text, s), n = d.text.split('\n').filter(x => x.trim()).length; if (l.comments.length + l.otherwise.length > n / 2) ok(false, `${d.name}: most of it is kept as it was`, l); }
   ok(true, 'what is stored comes back the same, for every example');
 }
@@ -81,6 +82,7 @@ const S = 'system S\n\nentity X\n\nserver A\nserver B\ndatabase D\n\nflow F ever
 }
 { // taking away
   const text = S.replace('entity X\n', 'entity X\n  about One thing\n'), p = open(text); p.type(S); await p.pause(); ok(p.stored() === S, 'a line that says what a type means can be taken out', p.stored());
+  const q = open('system S\n\ncontract C\n  Get: X\n\nentity X\n\nserver A\n'); q.here.graph.nodes.find(n => n.id === 'contract.C').summary = 'Hidden'; q.show(); q.type(q.area.value + '  note: Here\n'); await q.pause(); ok(q.here.graph.nodes.find(n => n.id === 'contract.C').summary === 'Hidden' && /note: Here/.test(q.stored()), 'and what the text can\'t show stays', q.here.graph.nodes);
 }
 { // comparing, and only reading
   const p = open(S); p.type(S + 'What?\n'); await p.pause(); p.before = JSON.parse(JSON.stringify(p.here)); p.editable = false; p.show(); ok(p.area.readOnly && p.area.value === S && !p.says(), 'while versions are compared it shows what came of it'); p.before = null; p.editable = true; p.show(); ok(p.area.value.endsWith('What?\n') && /Line 11/.test(p.says()), 'and then what was typed is back');

@@ -12,8 +12,8 @@ const names = (m, type) => { const all = type.split('|').map(s => s.trim()), man
 const rowsOf = t => [...t.fields.map(x => ({ ...x, status: t.status === 'changed' && (t.added || []).includes(x.name) ? 'added' : null })), ...(t.status === 'changed' ? t.removed || [] : []).map(x => ({ ...x, status: 'removed' }))];
 // A field doesn't say how many share what it names, so its own end is any number. Where the other entity names this one
 // back, that is for its own line to say, and the end stays unmarked.
-SV.relations = (m, showGone = true) => {
-  const all = SV.entities(m, showGone).flatMap(t => rowsOf(t).flatMap((x, row) => names(m, x.type).map(n => ({ from: t.name, to: n.to, field: x.name, row, far: n.far, status: t.status === 'added' || t.status === 'removed' ? t.status : x.status })))).filter(r => showGone || m.types.get(r.to).status !== 'removed');
+SV.relations = (m, showGone = true, step = null) => {
+  const all = SV.entities(m, showGone).flatMap(t => rowsOf(t).flatMap((x, row) => names(m, x.type).map(n => ({ from: t.name, to: n.to, field: x.name, row, far: n.far, planned: !!(SV.awayType(m, t.name, step, x) || SV.awayType(m, n.to, step)), status: t.status === 'added' || t.status === 'removed' ? t.status : x.status })))).filter(r => showGone || m.types.get(r.to).status !== 'removed');
   const back = new Set(all.filter(r => r.status !== 'removed').map(r => r.from + '|' + r.to));
   return all.map(r => ({ ...r, near: r.from !== r.to && back.has(r.to + '|' + r.from) ? null : 'many' }));
 };
@@ -104,12 +104,12 @@ function route(cols, lines) {
 }
 
 // A level as SV.scene gives one, so that whatever draws and moves that can draw and move this. It has no parts and no roads.
-SV.dataScene = (m, showGone = true) => {
-  const S = { view: { at: null, flow: null, data: true }, model: m, items: new Map(), slabs: [], roads: [], laneOf: new Map(), repOf: new Map(), cards: [], lines: [] };
+SV.dataScene = (m, showGone = true, step = null) => { // step: a point of the plan, see plan.js
+  const S = { step, view: { at: null, flow: null, data: true }, model: m, items: new Map(), slabs: [], roads: [], laneOf: new Map(), repOf: new Map(), cards: [], lines: [] };
   const size = t => Math.max(SV.wide(t.name, 18) + 74, ...rowsOf(t).map(x => SV.wide(x.name, 15) + Math.min(x.type.length, 24) * 7.25 + 47));
   const all = SV.entities(m, showGone), w = Math.ceil(Math.min(W[1], Math.max(W[0], ...all.map(size))));
   S.cards = all.map(t => { const rows = rowsOf(t), head = HEAD + (t.origin ? SUB : 0); return { name: t.name, type: t, rows, w, head, h: head + rows.length * ROW + FOOT, x: 0, y: 0 }; });
-  S.lines = SV.relations(m, showGone);
+  S.lines = SV.relations(m, showGone, step);
   if (S.cards.length) route(columns(S.cards, S.lines, w), S.lines);
   const xs = [...S.cards.flatMap(c => [c.x, c.x + c.w]), ...S.lines.flatMap(l => l.pts.map(p => p[0]))], ys = [...S.cards.flatMap(c => [c.y, c.y + c.h]), ...S.lines.flatMap(l => l.pts.map(p => p[1]))];
   S.box = xs.length ? [Math.min(...xs) - 16, Math.min(...ys) - 16, Math.max(...xs) - Math.min(...xs) + 32, Math.max(...ys) - Math.min(...ys) + 32] : [0, 0, 300, 200];
@@ -126,14 +126,14 @@ const cut = (type, room) => { // as many of its values as fit, and the whole of 
   if (all.length > 1) for (const v of all) { const next = s + (s ? ' | ' : '') + v; if (next.length + 4 > room) break; s = next; } return s ? s + ' | …' : type.slice(0, Math.max(1, room - 1)) + '…';
 };
 const fit = (t, size, room) => { if (SV.wide(t, size) <= room) return t; while (t.length > 1 && SV.wide(t + '…', size) > room) t = t.slice(0, -1); return t + '…'; };
-const drawLine = (S, l, i) => { const [a, b] = [l.pts[0], l.pts.at(-1)]; return `<g class="rel p${S.model.types.get(l.to).hue}${l.status === 'removed' ? ' gone' : ''}" data-rel="${i}"><path d="${bend(l.pts)}"/>${l.near ? `<g transform="translate(${f(a[0])} ${f(a[1])})">${MARKS[l.near](l.out)}</g>` : ''}<g transform="translate(${f(b[0])} ${f(b[1])})">${MARKS[l.far](l.in)}</g></g>`; };
+const drawLine = (S, l, i) => { const [a, b] = [l.pts[0], l.pts.at(-1)]; return `<g class="rel p${S.model.types.get(l.to).hue}${l.status === 'removed' ? ' gone' : ''}${l.planned ? ' planned' : ''}" data-rel="${i}"><path d="${bend(l.pts)}"/>${l.near ? `<g transform="translate(${f(a[0])} ${f(a[1])})">${MARKS[l.near](l.out)}</g>` : ''}<g transform="translate(${f(b[0])} ${f(b[1])})">${MARKS[l.far](l.in)}</g></g>`; };
 const drawCard = (S, c) => {
   const t = c.type, links = new Set(S.lines.filter(l => l.from === c.name).map(l => l.row));
-  return `<g class="card${t.status === 'added' || t.status === 'removed' ? ' ' + t.status : ''}" data-type="${esc(c.name)}" transform="translate(${f(c.x)} ${f(c.y)})"><rect class="sheet" width="${c.w}" height="${c.h}" rx="10"/><rect class="h${t.hue}" y="10" width="5" height="${c.h - 20}"/>`
+  return `<g class="card${t.status === 'added' || t.status === 'removed' ? ' ' + t.status : ''}${SV.awayType(S.model, c.name, S.step) ? ' planned' : ''}" data-type="${esc(c.name)}" transform="translate(${f(c.x)} ${f(c.y)})"><rect class="sheet" width="${c.w}" height="${c.h}" rx="10"/><rect class="h${t.hue}" y="10" width="5" height="${c.h - 20}"/>`
     + `<g transform="translate(${c.w - 29} 33) scale(.62)">${SV.glyph(S.model, c.name, 1)}</g><text class="title" x="18" y="28">${esc(fit(c.name, 17, c.w - 74))}</text>${t.origin ? `<text class="from" x="18" y="${28 + SUB}">${esc(fit('from ' + t.origin, 12.5, c.w - 74))}</text>` : ''}`
     + c.rows.map((x, i) => {
-      const y = c.head + i * ROW, name = fit(x.name, 14, c.w * .55), type = cut(x.type, Math.floor((c.w - 46 - SV.wide(name, 15)) / 7.25));
-      return `<g class="field${x.status ? ' ' + x.status : ''}${links.has(i) ? ' ref' : ''}">${type !== x.type || name !== x.name ? `<title>${esc(`${x.name}: ${x.type}`)}</title>` : ''}${x.status === 'added' ? `<rect class="new" x="10" y="${y + 1}" width="${c.w - 18}" height="${ROW - 2}" rx="5"/>` : ''}<text x="18" y="${y + 17}">${esc(name)}</text><text class="is" x="${c.w - 14}" y="${y + 17}" text-anchor="end">${esc(type)}</text></g>`;
+      const later = x.planned && SV.awayType(S.model, null, S.step, x), y = c.head + i * ROW, name = fit(x.name, 14, c.w * .55), type = cut(x.type, Math.floor((c.w - 46 - SV.wide(name, 15)) / 7.25));
+      return `<g class="field${x.status ? ' ' + x.status : ''}${links.has(i) ? ' ref' : ''}${later ? ' planned' : ''}">${type !== x.type || name !== x.name || later ? `<title>${esc(`${x.name}: ${x.type}${later ? `. Not built yet${x.planned === true ? '' : `: ${x.planned}`}` : ''}`)}</title>` : ''}${x.status === 'added' ? `<rect class="new" x="10" y="${y + 1}" width="${c.w - 18}" height="${ROW - 2}" rx="5"/>` : ''}<text x="18" y="${y + 17}">${esc(name)}</text><text class="is" x="${c.w - 14}" y="${y + 17}" text-anchor="end">${esc(type)}</text></g>`;
     }).join('') + '</g>';
 };
 SV.drawData = S => `<g>${S.lines.map((l, i) => drawLine(S, l, i)).join('')}</g><g>${S.cards.map(c => drawCard(S, c)).join('')}</g>`;
