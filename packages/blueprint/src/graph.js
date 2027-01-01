@@ -10,11 +10,13 @@ import { partKind } from './vocabulary.js';
 export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document'], SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
 const LINES = { message: '->', stream: '~>', read: '<-' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
-/** A part that isn't built yet has the status "planned", and in `planned` when it will be, if it says so. A graph from before that has "yes" there, and so has a flow, which has no status. */
-const notYet = n => n.props?.planned || (n.status === 'planned' ? 'yes' : ''), later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
+/** `planned` in the graph: "yes", or when it will be built */
+const later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
 const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
 /** What a part may be called in a description. Anything else goes by its id there, with what people read beside it. */
 const plain = s => !!s && s === oneLine(s) && !/(^|\s)#|->|~>|<-|:|,|\sor\s|\s(every|when|gets)\s/.test(s);
+/** A part that isn't built yet has the status "planned", and in `planned` when it will be, if it says so. A graph from before that has "yes" there, and so has a flow, which has no status. */
+const notYet = n => n.props?.planned || (n.status === 'planned' ? 'yes' : '');
 
 // ---------------------------------------------------------------- graph to description
 
