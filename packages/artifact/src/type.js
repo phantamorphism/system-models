@@ -1,8 +1,8 @@
 // The document type: what a system model is made of here, what can be done to it, what an agent reads and hears, and
 // what the viewer gets. artifacts knows nothing of it. `kit` is what "artifacts/type" exports, handed in so that this
 // can be tested without that package. `assets` is made by build.js.
-import { check as checkText } from 'system-models/parse';
-import { block, read, rows, said, tidy, write, endOf } from './lines.js';
+import { check as checkText, compare, nameOf } from 'system-models/parse';
+import { block, read, rows, said, tidy, write, endOf, unitOf } from './lines.js';
 import { replace } from './edits.js';
 import { rename } from './names.js';
 import { match, settle, shape, treeOf } from './shape.js';
@@ -35,6 +35,15 @@ export const typeWith = ({ command, defineType, EditError, escape, only }, { scr
   };
   // What `read` puts under a text that has problems. Not part of the description, so it is dropped where it comes back.
   const remarks = text => { const { problems } = look(text); return problems.length ? [`${some(problems.length, 'line')} to fix. These remarks are not in the document:`, ...told(text, problems).slice(0, SHOW), ...(problems.length > SHOW ? [`and ${problems.length - SHOW} more`] : [])].map(l => `#! ${l}\n`).join('') : ''; };
+  /** A text with a copy of another document in it, in the place of the copy that it had or at its end: { text, had }. */
+  const carrying = (text, other) => {
+    const { root, items } = read(text), step = unitOf(root), { kind, name } = nameOf(other), lines = other.trimEnd().split('\n'), first = lines.findIndex(l => said(l) === `${kind} ${name}`);
+    const inside = lines.filter((_, i) => i !== first).map(l => l.trim() ? step + l : ''), put = [`with ${lines[first]}`, ...inside].join('\n'), old = root.kids.find(x => /^with\s/.test(x.text) && said(x.text).replace(/\s+/g, ' ') === `with ${kind} ${name}`);
+    if (!old) return { text: `${text.trimEnd()}\n\n${put}\n`, had: null };
+    const next = root.kids[root.kids.indexOf(old) + 1], all = text.split('\n'), to = next ? next.line - 1 : all.length; let end = to; while (end > old.line && !all[end - 1].trim()) end--;
+    const was = all.slice(old.line - 1, end), base = (items.find(x => x.parent === old && x.real) || { at: '' }).at;
+    return { text: [...all.slice(0, old.line - 1), put, ...all.slice(end)].join('\n'), had: [was[0].replace(/^with\s+/, ''), ...was.slice(1).map(l => l.startsWith(base) ? l.slice(base.length) : l.trimStart())].join('\n') + '\n' };
+  };
   const plain = text => tidy(text).replace(/(^|\n)(#! .*(\n|$))+$/, '$1');
 
   const string = { type: 'string' };
@@ -92,6 +101,19 @@ export const typeWith = ({ command, defineType, EditError, escape, only }, { scr
           return become(edit, text, was);
         },
       }),
+      bring: command({
+        description: 'Put a copy of another system model in this one, so that this one can use its types (`use NAME`) or stand it in a part (`from: NAME`), or bring the copy that is here up to date. Send the whole text of the other, as artifact_read gives it. The copy is stored in this document: whoever can read this one can read all of it, and it doesn\'t follow the other by itself. The reply says what is different from the copy before.',
+        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'The whole description of the other one, from its first line on' } } },
+        run(edit, { text }) {
+          const other = plain(text), was = textOf(edit.doc), { kind, name } = nameOf(other); if (!/^(system|library)[ \t]+\S/m.test(other)) throw new EditError('bad_input', 'the text needs the line that names it, such as "library Shared types"');
+          if (name === nameOf(was).name) throw new EditError('bad_input', `this document is called ${name} too. One of the two needs another name first`);
+          const { text: next, had } = carrying(was, other), changes = had === null ? [] : compare(had, other, { documents: platforms }).changes.filter((c, _, all) => !c.node || !all.some(t => t.type && t.text === c.text)); // in a library a type stands on a shelf too
+          if (next === was) return [`The copy of ${name} in here is already the same.`];
+          const said_ = become(edit, next, was);
+          return [had === null ? `A copy of ${name} is in here now.` : `The copy of ${name} in here is up to date now.`, few(changes.map(c => `${c.text}: ${c.sub}`), 'What is different in it:'),
+            had === null && !new RegExp(`^(use\\b.*|\\s+from:\\s*)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(,|#|$)`, 'm').test(was) && (kind === 'library' ? `Write "use ${name}" at the left edge to use what it holds, and take out what this document described itself.` : `Write "from: ${name}" under a part to stand it there.`), ...said_].filter(Boolean);
+        },
+      }),
       rename: command({
         description: 'Give something in a system model another name everywhere it is named: a part, a type, a contract, a kind of part, a look, a flow or the system itself. Sentences and comments stay as they are, and the reply says which lines of them hold the old name.',
         input: { type: 'object', required: ['from', 'to'], properties: {
@@ -111,7 +133,7 @@ export const typeWith = ({ command, defineType, EditError, escape, only }, { scr
           r.texts.forEach((text, node) => { edit.set(ids[items.indexOf(node)], 'text', text); node.text = text; });
           const text = write(root), [a, b] = [look(was), look(text)];
           if (b.problems.length > a.problems.length) { const had = new Set(a.problems.map(p => p.message)); refuse('bad_input', `${JSON.stringify(to)} can't be the name of this ${r.called}: ${told(text, b.problems.filter(p => !had.has(p.message)))[0] ?? 'it can\'t be read any more'}`); }
-          return [`${from} is now ${to}, in ${some(r.texts.size, 'line')}.`, ...compared(was, text),
+          return [`${from} is now ${to}, in ${some(r.texts.size, 'line')}.`, r.copy && `That is in the copy of ${r.copy} in here. ${r.copy} itself still says ${from}.`, ...compared(was, text),
             few(r.words.map(x => `line ${x.line}: ${cut(x.text, 90)}`), `${from} is still in words here. Change them if they mean this ${r.called}:`)].filter(Boolean);
         },
       }),

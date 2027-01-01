@@ -24,6 +24,7 @@ const base = {
     shelf: { label: 'Types', color: '#475569', icon: SHEET, container: true },
     entity: { label: 'Entity', color: '#1d4ed8', icon: SHEET, props: fields, display: shown }, message: { label: 'Message', color: '#6d28d9', icon: SHEET, props: fields, display: shown }, event: { label: 'Event', color: '#be185d', icon: SHEET, props: fields, display: shown },
     contract: { label: 'Contract', color: '#334155', icon: SHEET, props: { rules: rows(['name', 'sig']) }, display: { list: { prop: 'rules', columns: ['name', 'sig'] } } },
+    document: { label: 'Document it carries', color: '#475569', icon: SHEET, props: { sort: { type: 'enum', values: ['library', 'system'], label: 'is a' }, used: yes('its types are used here'), text: { ...text('what it says'), required: true } } },
     look: { label: 'Look', color: '#64748b', icon: SHEET, props: { marks: { ...text('marks'), required: true } } }, icon: { label: 'Icon', color: '#64748b', icon: SHEET, props: { marks: { ...text('marks'), required: true } } },
   },
   edgeKinds: { message: line('sends', '#2563eb', { line: 'solid', width: 2 }), stream: line('streams', '#0891b2', { line: 'solid', width: 4 }), read: line('reads', '#15803d', { line: 'dotted', width: 2 }), uses: { label: 'uses', color: '#475569', display: { style: { line: 'dashed', arrow: 'open' } } } },

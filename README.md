@@ -31,6 +31,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Data model**, at the bottom of the drawing, shows the entities as an ERD: their fields, and which of them belong to which, one or many. Bike hire among the examples starts from one.
 
+**Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
+
 ![The data model of a bike hire system: nine entities with their fields and the lines between them](pictures/data-model.png)
 
 ## Put it in a page

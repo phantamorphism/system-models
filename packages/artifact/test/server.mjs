@@ -35,6 +35,8 @@ export async function run({ client, base, dir }) {
   r = await good(b, 'artifact_systemmodel_edit', edit('shop-floor', 'database Orders\n', 'database Orders\n  copies: 2\n')); ok(/One/.test(r.note), 'another agent works beside it, and hears of the change', r);
   r = await tool(a, 'artifact_systemmodel_edit', edit('shop-floor', '  copies: 2\n', '  copies: 3\n')); ok(!r.ok && r.code === 'not_read', 'a line that an agent hasn\'t read is not changed', r);
   r = await good(b, 'artifact_systemmodel_rename', { artifact: 'shop-floor', from: 'Orders', to: 'Order book' }); ok(/in 2 lines/.test(r.text) && (await text('shop-floor')).includes('Till -> Order book: Order'), 'a new name reaches every place', r);
+  const words = 'library Shop words\nentity Receipt as page\n  order: id\n'; r = await good(b, 'artifact_systemmodel_bring', { artifact: 'shop-floor', text: words }); ok(/A copy of Shop words is in here now/.test(r.text) && (await text('shop-floor')).endsWith('\nwith library Shop words\n  entity Receipt as page\n    order: id\n'), 'a copy of another document goes in', r);
+  await good(b, 'artifact_systemmodel_edit', edit('shop-floor', (await text('shop-floor')).slice((await text('shop-floor')).indexOf('\nwith library')), ''));
   r = await tool(b, 'artifact_edit', { artifact: 'shop-floor', old_string: 'Till', new_string: 'Desk' }); ok(!r.ok && /artifact_systemmodel_edit/.test(r.text), 'the general text tool says which one to use', r);
   r = await good(b, 'artifact_grep', { artifact: 'shop-floor', pattern: 'day total' }); ok(r.text.includes('    state: open orders, day total'), 'a search finds lines', r);
 

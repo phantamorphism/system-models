@@ -30,6 +30,20 @@ for (const d of documents.filter(d => d.changed)) ok(seen(api.compare(d.before, 
   const i = api.parse('system A\nprocess H\n  interface Store\n    planned: id -> X\n    planned\n').nodes.get('Store'); ok(i.methods.length === 1 && i.methods[0].name === 'planned' && i.planned === true, 'an interface can still have a method of that name');
   const host = 'system B\nserver Z\n  from: A\n', inner = api.parse(host, { documents: [text] }); ok(inner.nodes.get('Z/T').planned && inner.flows.some(f => f.planned), 'it stays planned where the system stands in another');
 }
+{ // a document that travels with another
+  const lib = 'library Shared types   # for two systems\n\nentity Order as page   # the thing\n  id: id\nmessage Place\n  order: Order\n', rest = 'use Shared types\nserver S\nserver T\nflow Go every 2s\n  S -> T: Place\n', into = t => t.trimEnd().split('\n').map((l, i) => !l ? l : i ? '  ' + l : 'with ' + l).join('\n') + '\n';
+  const alone = api.parse('system A\n' + rest, { documents: [lib] }), both = api.parse('system A\n' + into(lib) + rest), what = m => JSON.stringify([m.errors, m.notices, [...m.types.values()].map(t => ({ ...t, line: 0 })), m.links, [...m.deps]]);
+  ok(what(alone) === what(both) && !both.errors.length && both.types.get('Order').origin === 'Shared types' && both.types.get('Order').line === 4 && !alone.carried.size, 'a library that travels with a document is used like one beside it', [what(alone), what(both)]);
+  const msgs = (t, documents) => { const m = api.parse(t, { documents }); return [...m.errors.map(e => `${e.line}: ${e.msg}`), ...m.notices.map(n => n.msg)].join('|'); };
+  ok(msgs('system A\n' + into(lib).replace('id: id', 'id id') + rest) === '5: a field looks like "name: Type"', 'a line in it that can\'t be read is pointed out where it stands', msgs('system A\n' + into(lib).replace('id: id', 'id id') + rest));
+  ok(msgs('system A\n' + into(lib) + rest, [lib.replace(/#.*/g, '') + '\n']) === '' && msgs('system A\n' + into(lib) + rest, [lib + 'message More\n']) === "The copy of Shared types in here isn't the same as Shared types itself", 'a copy that fell behind is worth a look, where the other is at hand');
+  ok(msgs('system A\n' + into(lib) + 'server S\n') === 'Shared types travels with this document, and nothing here uses it' && /twice/.test(msgs('system A\n' + into(lib) + into(lib) + rest)) && /this document itself/.test(msgs('library Shared types\n' + into(lib))), 'so is one that nothing uses, and two of one name or its own name are mistakes');
+  const inner = 'system Kitchen\nuse Shared types\n# a note\noutside server Door\nserver Oven\nflow Bake every 3s\n  Door -> Oven: Place\n', host = 'system A\nuse Shared types\nserver S\nserver K\n  from: Kitchen\nflow Go every 2s\n  S -> K/Oven: Place\n', m = api.parse(host + into(inner) + into(lib));
+  ok(!m.errors.length && m.nodes.has('K/Oven') && [...m.deps.keys()].sort().join() === 'Kitchen,Shared types', 'a system can travel too, stand in a part, and use the library beside it', m.errors);
+  ok(!api.parse(host + into(inner + into(lib)).replace('use Shared types\nserver', 'server') + into(lib)).errors.length, 'and carry its own'); const d = api.compare(host + into(inner) + into(lib), host + into(inner.replace('server Oven', 'server Oven\n  state: bread')) + into(lib.replace('id: id', 'id: id\n  n: int'))).changes.map(c => `${c.s} ${c.text}: ${c.sub}`);
+  ok(d.includes('changed Oven: now holds bread') && d.some(x => /^changed Order: \+ n: int, from Shared types/.test(x)) && d.includes('changed Kitchen: the copy in here reads differently'), 'What changed says what is different in the copy', d);
+  ok(api.parse('system A\nwith Anna\nserver S\n  with system B\n').nodes.size === 3, 'the word means this at the left edge only, in front of "library" or "system"');
+}
 ok(api.nameOf('library Things # mine\n').name === 'Things' && api.isTaken('server') && api.isTaken('flow') && !api.isTaken('gateway'), 'names and words');
 ok(api.parse('').name === 'Untitled' && !api.parse('').errors.length, 'an empty text is an empty system');
 

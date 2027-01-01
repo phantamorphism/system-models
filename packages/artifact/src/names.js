@@ -3,9 +3,11 @@
 import { said } from './lines.js';
 
 const NATURE = /^(called by|written by|calls)\s*:\s*/, WORD = /[A-Za-z_]\w*/g;
-/** Every name in a line as { from, to, name, sort, own }. `own`: this is where it is described. Numbers its places in the line. */
+/** Every name in a line as { from, to, name, sort, own }. `own`: this is where it is described. Numbers its places in the line. Takes the lines in their order. */
 export function names(node) {
   const line = said(node.text), out = []; let up = node.parent; while (up && !up.what) up = up.parent;
+  node.carrier = up && up.what === 'with' ? up : up ? up.carrier : null; // the line of the document that travels here and holds this one
+  if (up === node.carrier) up = null; // what stands right inside that line is at the left edge of its own document
   node.home = up;
   const add = (sort, name, from, own) => { if (name) out.push({ sort, name, from, to: from + name.length, own: !!own }); };
   const each = (sort, from, by = /,/) => { let at = from; for (const piece of line.slice(from).split(by)) { const lead = piece.match(/^\s*/)[0].length; add(sort, piece.trim(), at + lead); at += piece.length + 1; } };
@@ -38,10 +40,13 @@ export function names(node) {
     if (/^exposes\s*:/.test(line)) { each('child', value()); return out; }
     if (/^(takes|gives)\s*:/.test(line)) { types(value()); return out; }
     if (/^is\s*:/.test(line)) { each('contract', value()); return out; }
-    if (/^(state|note|from|delivers|keeps|retries|works|lag|limit|repeat|fails|copies|planned)\s*:/.test(line)) return out;
+    if (/^from\s*:/.test(line)) { add('system', line.slice(value()), value()); return out; }
+    if (/^(state|note|delivers|keeps|retries|works|lag|limit|repeat|fails|copies|planned)\s*:/.test(line)) return out;
   } else {
     if ((r = line.match(/^((system|library)\s+)(\S.*)$/))) { add('system', r[3], r[1].length, true); return out; }
-    if (/^(use|about)\s/.test(line)) return out;
+    if ((r = line.match(/^(with\s+(system|library)\s+)(\S.*)$/))) { node.what = 'with'; add('system', r[3], r[1].length, true); return out; }
+    if (/^use\s/.test(line)) { each('system', 3); return out; }
+    if (/^about\s/.test(line)) return out;
     if ((r = line.match(/^((?:entity|message|event)\s+)(\w+)(?:(\s+as\s+)(\w+))?$/))) { node.what = 'type'; add('type', r[2], r[1].length, true); if (r[4]) add('look', r[4], r[1].length + r[2].length + r[3].length); return out; }
     if ((r = line.match(/^((shape|look|icon)\s+)(\S+)$/))) { node.what = r[2] === 'shape' ? 'shape' : 'look'; add(r[2] === 'shape' ? 'kind' : 'look', r[3], r[1].length, true); return out; }
     if ((r = line.match(/^(contract\s+)(\w+)$/))) { node.what = 'contract'; add('contract', r[2], r[1].length, true); return out; }
@@ -57,6 +62,24 @@ export function names(node) {
 }
 
 const SORTS = { part: 'part', type: 'type', kind: 'kind of part', look: 'look or icon', contract: 'contract', flow: 'flow', system: 'document' };
+/** Which document of a text describes what a line names: the one it stands in, or one that it uses. */
+function scopes(all) {
+  const own = new Map(), docs = new Map(), uses = new Map(), parts = new Map(), of = (m, k) => { if (!m.has(k)) m.set(k, new Map()); return m.get(k); };
+  for (const n of all) {
+    const { carrier, home, what } = n.node;
+    if (n.sort === 'system') { if (!n.own) { of(uses, carrier).set(n.name, true); if (home) of(parts, carrier).set(home.name, n.name); } else if (what === 'with') of(docs, carrier).set(n.name, n.node); }
+    else if (n.own) of(own, carrier).set(`${n.sort} ${n.name}`, true);
+  }
+  const named = (from, name) => { for (let c = from; ; c = c.carrier) { const d = of(docs, c).get(name); if (d) return d; if (!c) return null; } };
+  const reach = (from, seen = new Set()) => { if (!seen.has(from)) { seen.add(from); for (const name of of(uses, from).keys()) { const d = named(from, name); if (d) reach(d, seen); } } return seen; };
+  const known = new Map(), reached = from => { if (!known.has(from)) known.set(from, [...reach(from)]); return known.get(from); };
+  return {
+    where: (from, sort, name) => reached(from).find(d => of(own, d).has(`${sort} ${name}`)),
+    sees: (from, to) => reached(from).includes(to) || reached(to).includes(from),
+    stands: (from, part, doc) => { const name = of(parts, from).get(part); return !!name && named(from, name) === doc; },
+  };
+}
+
 /**
  * Gives something another name wherever it is named. `items` are the lines of read(). Returns { texts: Map of node to its
  * new text, sort, words: lines that name it in a sentence or a comment }, or { why }.
@@ -64,19 +87,27 @@ const SORTS = { part: 'part', type: 'type', kind: 'kind of part', look: 'look or
 export function rename(items, from, to, what) {
   const all = items.flatMap(node => names(node).map(n => ({ ...n, node })));
   const cut = from.lastIndexOf('/'), inside = cut > 0 ? from.slice(0, cut) : null, last = from.slice(cut + 1);
+  const at = scopes(all);
   // Two functions may share a name, and then the module's stands in front.
   let found = all.filter(n => n.own && n.name === from), path = false;
   if (!found.length && inside) { found = all.filter(n => n.own && n.sort === 'part' && n.name === last && n.node.home && n.node.home.name === inside); path = found.length > 0; }
   if (what) found = found.filter(n => n.sort === what);
+  if (found.some(n => !n.node.carrier)) found = found.filter(n => !n.node.carrier); // the document itself goes before those that travel with it
   if (!found.length) return { why: 'none', named: all.some(n => n.name === from) };
   const sorts = [...new Set(found.map(n => n.sort))]; if (sorts.length > 1) return { why: 'sorts', sorts };
   if (found.length > 1) return { why: 'many', lines: found.map(n => n.node) };
-  const [it] = found, name = it.name, { sort } = it, twins = sort === 'part' && all.filter(n => n.own && n.sort === 'part' && n.name === name).length > 1, home = it.node.home;
-  if (all.some(n => n.sort === sort && n.name === to && (n.own || sort === 'kind') && !(twins || path))) return { why: 'taken', sort };
+  const [it] = found, name = it.name, { sort } = it, place = it.node.carrier, near = all.filter(n => n.node.carrier === place), twins = sort === 'part' && near.filter(n => n.own && n.sort === 'part' && n.name === name).length > 1, home = it.node.home;
+  if ((sort === 'system' ? all : near).some(n => n.sort === sort && n.name === to && (n.own || sort === 'kind') && !(twins || path)) || sort !== 'part' && sort !== 'flow' && all.some(n => n.sort === sort && n.name === to && n.own && at.sees(n.node.carrier, place))) return { why: 'taken', sort };
 
   const texts = new Map(), swap = (n, a, b, now) => { if (!texts.has(n.node)) texts.set(n.node, []); texts.get(n.node).push([n.from + a, n.from + b, now]); };
   for (const n of all) {
     if (n.own) { if (n === it) swap(n, 0, name.length, to); continue; }
+    if (sort === 'part' && n.node.carrier !== place) { // a line that leads into a system standing in a part: "Payment provider/Payment record"
+      const cut = n.sort === 'part' && place ? n.name.indexOf('/') : -1, rest = n.name.slice(cut + 1), lead = home ? `${home.name}/${name}` : name;
+      if (cut < 0 || !at.stands(n.node.carrier, n.name.slice(0, cut), place)) continue;
+      const k = rest === lead ? lead.length - name.length : rest === name || rest.startsWith(name + '/') ? 0 : -1; if (k >= 0 && !(twins && k === 0)) swap(n, cut + 1 + k, cut + 1 + k + name.length, to);
+      continue;
+    }
     if (sort === 'part') {
       if (n.sort === 'child') { if (n.name === name && n.node.home === home) swap(n, 0, name.length, to); continue; }
       if (n.sort === 'contract') { if (it.node.kind === 'interface' && n.name === name) swap(n, 0, name.length, to); continue; }
@@ -84,10 +115,10 @@ export function rename(items, from, to, what) {
       if (n.name === name) { if (!twins) swap(n, 0, name.length, to); }
       else if (home && n.name === `${home.name}/${name}`) swap(n, n.name.length - name.length, n.name.length, to);
       else if (!twins && n.name.startsWith(name + '/')) swap(n, 0, name.length, to); // something inside it
-    } else if (n.sort === sort && n.name === name) swap(n, 0, name.length, to);
+    } else if (n.sort === sort && n.name === name && (sort === 'system' || at.where(n.node.carrier, sort, name) === place)) swap(n, 0, name.length, to);
   }
   for (const [node, list] of texts) { let s = node.text; for (const [a, b, now] of list.sort((x, y) => y[0] - x[0])) s = s.slice(0, a) + now + s.slice(b); texts.set(node, s); }
   const loose = new RegExp(`(^|[^\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'u');
   const words = items.filter(x => { const now = texts.get(x) ?? x.text, own = said(now); return loose.test(now.slice(own.length)) || !own && loose.test(now) || /^(about\s|note\s*:|state\s*:)/.test(own) && loose.test(own); });
-  return { texts, sort, called: SORTS[sort], words };
+  return { texts, sort, called: SORTS[sort], words, copy: place && sort !== 'system' ? said(place.text).replace(/^with\s+\w+\s+/, '') : null };
 }

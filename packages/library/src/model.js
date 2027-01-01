@@ -5,13 +5,13 @@ SV.HUES = 7;
 SV.RESERVED = ['system', 'about', 'entity', 'message', 'event', 'contract', 'shape', 'look', 'flow', 'state', 'is', 'note', 'library', 'use', 'from', 'outside', 'uses', 'exposes', 'takes', 'gives', 'like', 'tag', 'module', 'interface', 'class', 'function', 'icon', 'delivers', 'keeps', 'retries', 'works', 'lag', 'limit', 'calls', 'fails', 'repeat', 'copies'];
 SV.parse = function (text, ctx = {}) {
   ctx = { docs: ctx.docs || null, trail: ctx.trail || [] };
-  const m = { name: SV.docName(text).name, kind: SV.docName(text).kind, about: '', deps: new Map(), clashes: [], ties: [], notices: [], twins: new Map(), types: new Map(), contracts: new Map(), shapes: new Map(), looks: new Map(), icons: new Map(), nodes: new Map(), roots: [], flows: [], links: [], errors: [] };
+  const m = { name: SV.docName(text).name, kind: SV.docName(text).kind, about: '', deps: new Map(), carried: new Map(), packed: new Set(), clashes: [], ties: [], notices: [], twins: new Map(), types: new Map(), contracts: new Map(), shapes: new Map(), looks: new Map(), icons: new Map(), nodes: new Map(), roots: [], flows: [], links: [], errors: [] };
   const err = (n, msg) => m.errors.push({ line: n, msg });
   const list = s => (s || '').split(',').map(x => x.trim()).filter(Boolean);
   const stack = []; // open blocks: { indent, what, obj }
-  const later = [];
-  text.split('\n').forEach((raw, i) => {
-    const n = i + 1, body = raw.replace(/(^|\s)#(?![0-9a-f]{6}(\s|$)).*$/i, ''), line = body.trim();
+  const later = [], { own, carried } = SV.unpack(text); if (carried.length) ctx = SV.carry(m, carried, ctx, err);
+  own.split('\n').forEach((raw, i) => {
+    const n = i + 1, body = raw.replace(SV.COMMENT, ''), line = body.trim();
     if (!line) return;
     const indent = body.match(/^\s*/)[0].replace(/\t/g, '  ').length;
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
@@ -152,6 +152,7 @@ SV.parse = function (text, ctx = {}) {
     for (const x of m.nodes.values()) x.act = SV.actsAs(m, x.kind);
     SV.natures(m);
   }
+  for (const d of m.carried.values()) if (!m.deps.has(d.name)) m.notices.push({ msg: `${d.name} travels with this document, and nothing here uses it`, at: null, tie: null });
   m.errors.sort((a, b) => a.line - b.line);
   return m;
 };
@@ -220,6 +221,8 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   }
   if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w + (s === 'added' && f.planned ? ', not built yet' : '') });
   if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name), p = o && !f.doc && plans(o, f); if (p) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p }); }
+  for (const d of m.carried.values()) { const o = a.carried.get(d.name); if (!o || !SV.sameText(o.text, d.text)) out.push({ s: o ? 'changed' : 'added', doc: d.name, text: d.name, sub: o ? 'the copy in here reads differently' : 'a copy of it is in here now' }); }
+  for (const d of a.carried.values()) if (!m.carried.has(d.name)) out.push({ s: 'removed', doc: d.name, text: d.name, sub: 'the copy of it is no longer in here' });
   m.changes = out;
   m.errors = m.errors.concat(a.errors.map(e => ({ line: e.line, msg: `before: ${e.msg}` })));
   return m;

@@ -63,6 +63,8 @@ export interface SystemModel {
   flows: SystemFlow[];
   /** Every document it is built on, directly or not. */
   deps: Map<string, 'system' | 'library'>;
+  /** The documents that it carries a copy of, each with its text. */
+  carried: Map<string, { name: string; kind: 'system' | 'library'; text: string; line: number }>;
   shapes: Map<string, { name: string }>;
   icons: Map<string, { name: string }>;
   looks: Map<string, { name: string }>;
@@ -77,6 +79,8 @@ export interface SystemChange {
   node?: string;
   type?: string;
   flow?: string;
+  /** A document that it carries a copy of. */
+  doc?: string;
   link?: { from: string; to: string };
 }
 /** The new model, with what was removed kept in it and marked. */

@@ -29,13 +29,16 @@ export class ArtifactIndex extends documents.ArtifactIndex {}
 
 ## What an agent does
 
-It reads the description as plain text, exactly as it was written, and changes it with three tools:
+It reads the description as plain text, exactly as it was written, and changes it with four tools:
 
 | Tool | |
 |---|---|
 | `artifact_systemmodel_write` | the whole text: a new system, or a new start |
 | `artifact_systemmodel_edit` | `{ edits: [{ old, new }] }` replaces exact text, as in a file. All or none |
+| `artifact_systemmodel_bring` | `{ text }` puts a copy of another system model in this one, or brings that copy up to date, and says what is different |
 | `artifact_systemmodel_rename` | `{ from, to }` changes a name everywhere it is used: a part, a type, a contract, a kind, a look, a flow or the system |
+
+**Two models, one set of types:** the shared types are a model of their own, a `library`. Each model that uses them carries a copy, and `artifact_systemmodel_bring` refreshes it.
 
 The guide that agents get is `src/guide.md`, then `FORMAT.md`, then the words of the platform libraries. `build.js` puts it together.
 
@@ -55,7 +58,7 @@ One node for each line, inside the node of the line it is indented under. So his
 
 - **The same line changed on both sides of a merge** is a conflict, also when different words changed. In artifacts a node that holds others can't have text, only attributes, and those aren't blended.
 - **A search** shows a line with everything inside it, so a word deep in a block comes back more than once.
-- **`from:`** finds nothing here yet: a description can `use` the libraries that come with it, but not name another document.
+- **Another document** is only found when this one carries a copy of it, see `with` in `FORMAT.md`. A type of artifacts is handed one document and never looks into another, so nobody reads through a model what they couldn't open. Whoever brings a copy in has to be able to read the original, and everybody who reads the model can read the copy.
 
 ## Files
 

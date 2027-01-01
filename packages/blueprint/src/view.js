@@ -19,10 +19,11 @@ blueprint.view({
     const find = id => now.graph.nodes.find(n => n.id === id) ?? now.before?.graph.nodes.find(n => n.id === id);
     /** the drawing knows parts and types. What is inside the shelf of types is shown at the top */
     const placeOf = ({ focus, selected }) => { const s = selected && find(selected), f = focus !== 'root' && find(focus); return s && isPart(s) ? { node: s.id, ...(f && isPart(f) && { at: f.id }) } : s && ['entity', 'message', 'event'].includes(s.kind) ? { type: s.id } : f && isPart(f) ? { at: f.id } : {}; };
+    const typed = t => find(t) ? t : now.graph.nodes.find(n => n.kind === 'document' && n.label === model?.model.types.get(t)?.origin)?.id; // one from a document that travels here
     const outer = name => name && (find(name) ? name : name.split('/')[0]); // inside a system that stands in a part, that part is what the graph knows
     model = mount(element, {
       text: textOf(first), before: first.before && textOf(first.before), comparing: !!first.before, documents: PLATFORMS, theme: first.theme, scroll: 'drawing', controls: 'play', place: placeOf(first.place),
-      onChange(s) { if (!quiet) api.moved({ focus: outer(s.at) ?? 'root', selected: outer(s.node) ?? s.type ?? null }); },
+      onChange(s) { if (!quiet) api.moved({ focus: outer(s.at) ?? 'root', selected: outer(s.node) ?? (s.type && typed(s.type)) ?? null }); },
     });
     quiet = false;
     const light = ({ ids, color }) => model.light(model.state.data ? ids : ids.flatMap(id => { const n = find(id), e = now.graph.edges.find(x => x.id === id); return n ? isPart(n) ? [id] : now.graph.edges.filter(x => x.props?.type === id).flatMap(x => [x.from, x.to]) : e ? [e.from, e.to] : []; }), color);
@@ -52,7 +53,7 @@ const CSS = drawing.replace(/:root,:host\{/, 'svg{').replace(/@media\(prefers-co
 const drawn = new Map();
 blueprint.look((kind, vocab, theme) => {
   const d = vocab.kinds[kind]; if (DEFS.includes(kind) || kind === 'shelf' || !d) return;
-  const own = vocab.origin.kinds[kind] === OWN ? d.traits?.shape || '' : '', key = [theme, kind, d.traits?.library, own].join('|');
+  const own = vocab.origin.kinds[kind] === OWN ? d.traits?.shape || d.traits?.drawn || '' : '', key = [theme, kind, d.traits?.library, own].join('|');
   if (!drawn.has(key)) {
     const text = `system Kinds\n${d.traits?.library ? `use ${d.traits.library}\n` : ''}${own ? `shape ${kind}\n${own.split('\n').map(l => `  ${l}`).join('\n')}\n` : ''}${SV.CODE.includes(kind) ? 'process Host\n  ' : ''}${kind} It\n`;
     const m = SV.parse(text, { docs: shelf(PLATFORMS, 'text', text) });

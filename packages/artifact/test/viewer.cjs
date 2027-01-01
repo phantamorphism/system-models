@@ -46,6 +46,9 @@ const lit = p => [...p.root.querySelectorAll('.lit')].map(e => e.parentElement.d
     ok(after('        state: visible photos', '        state: visible photos, cursor') !== '' && !lit(p).includes('Photo grid'), 'a part that is out of sight lights up what holds it', lit(p));
     ok(/Photo files/.test(after('  Thumbnailer <- Photo files: Photo\n', '  Thumbnailer <- Photo files: Photo # once\n')) && lit(p).split(',').length === 2, 'a step lights up both its ends', lit(p));
     ok(after('event PhotoReady\n', 'event PhotoReady # soon\n').includes('Photo events'), 'a type lights up whoever sends or gets it', lit(p));
+    const q = open('system A\nserver S\nserver T\nserver U\n  from: Inner\nflow Go every 2s\n  S -> T: Place\nuse Shared\nwith library Shared\n  message Place\n  message Other\nwith system Inner\n  server X\n'); q.tick(5); const then = (a, b) => { q.others(a, b); return lit(q); };
+    const three = [then('  message Place\n', '  message Place\n    n: int\n'), then('  message Other\n', '  message Other\n    n: int\n'), then('  server X\n', '  server X\n    state: y\n')]; ok(three.join('|') === 'S,T||[U]', 'a line in a document that travels here lights up whoever uses it', three);
+    q.root.querySelector('#panel [data-type="Place"]').click(); ok(q.picked.ids.join() === q.doc.id('message Place'), 'and its types are selected there', q.picked);
     ok(after('# Then what exists.', '# What exists.') === '', 'a comment lights up nothing', lit(p));
   }
   { // what can't be read

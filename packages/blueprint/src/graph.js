@@ -7,7 +7,7 @@ import { read, said } from '../../artifact/src/lines.js';
 import { partKind } from './vocabulary.js';
 
 /** The nodes that aren't parts. They live in one node of their own, so that they don't stand between the parts. */
-export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon'], SHELF = 'types';
+export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document'], SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
 const LINES = { message: '->', stream: '~>', read: '<-' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
 /** `planned` in the graph: "yes", or when it will be built */
@@ -37,7 +37,7 @@ export function toText(graph, { ids = false } = {}) {
 
   put(0, `system ${said(oneLine(graph.project.name)).replace(/ #/g, ' ') || 'Untitled'}`);
   if (graph.project.summary) put(0, `about ${oneLine(graph.project.summary)}`);
-  const uses = graph.uses || []; if (uses.length) put(0, `use ${uses.join(', ')}`);
+  const travels = graph.nodes.filter(n => n.kind === 'document' && n.props?.text), uses = [...graph.uses || [], ...travels.filter(n => n.props.used).map(n => n.label)]; if (uses.length) put(0, `use ${uses.join(', ')}`);
   for (const sort of [['entity', 'message', 'event'], ['contract'], ['look'], ['icon']]) {
     const all = graph.nodes.filter(n => sort.includes(n.kind)); if (all.length) gap();
     for (const n of all) {
@@ -82,8 +82,11 @@ export function toText(graph, { ids = false } = {}) {
       put(1, write(es, s), e.id);
     }
   }
+  for (const n of travels) { gap(); put(0, `with ${n.props.sort || 'library'} ${oneLine(n.label)}`, n.id); for (const l of n.props.text.split('\n')) if (l.trim()) put(1, l.trimEnd(), n.id); else gap(); }
   return { text: out.join('\n').trimEnd() + '\n', at };
 }
+/** A document that travels with a system, as a node: what it is called, and the rest of its text. */
+export const carriedNode = (text, used) => { const { kind, name } = SV.docName(text), lines = text.replace(/\r\n?/g, '\n').split('\n'), i = lines.findIndex(l => said(l) === `${kind} ${name}`); return { id: `document.${slug(name)}`, label: name, kind: 'document', props: { sort: kind, text: [...lines.slice(0, i), ...lines.slice(i + 1)].join('\n').replace(/^(\s*\n)+|\s+$/g, ''), ...(used && { used: true }) } }; };
 
 // ---------------------------------------------------------------- description to graph
 
@@ -105,7 +108,13 @@ export function fromText(text, { documents = [], had = null } = {}) {
   for (const c of m.contracts.values()) if (!c.origin && !c.inCode) def(`contract.${c.name}`, c.name, 'contract', { rules: c.rules.length ? c.rules.map(r => ({ name: r.name, sig: r.sig })) : undefined });
   for (const x of root.kids) {
     const r = said(x.text).match(/^(look|icon|shape|use)\s+(.+)$/); if (!r) continue;
-    if (r[1] === 'use') uses.push(...list(r[2])); else if (r[1] === 'shape') kinds[r[2]] = partKind(m.shapes.get(r[2])?.tag || r[2], { shape: rest(x) }); else def(`${r[1]}.${r[2]}`, r[2], r[1], { marks: rest(x) });
+    if (r[1] === 'use') uses.push(...list(r[2]).filter(n => !m.carried.has(n))); else if (r[1] === 'shape') kinds[r[2]] = partKind(m.shapes.get(r[2])?.tag || r[2], { shape: rest(x) }); else def(`${r[1]}.${r[2]}`, r[2], r[1], { marks: rest(x) });
+  }
+
+  const asked = new Set(root.kids.flatMap(x => list((said(x.text).match(/^use\s+(.+)$/) || [])[1])));
+  for (const d of m.carried.values()) {
+    const n = carriedNode(d.text, asked.has(d.name)), old = (had?.nodes || []).find(o => o.kind === 'document' && o.label === d.name); def(old?.id ?? free(n.id), n.label, n.kind, n.props);
+    for (const x of read(d.text).root.kids) { const r = said(x.text).match(/^shape\s+(\S+)$/), s = r && m.shapes.get(r[1]); if (s && s.origin === d.name) kinds[s.name] = partKind(s.tag || s.name, { carried: d.name, drawn: rest(x) }); } // its text says what they are, and a card on the board has to know too
   }
 
   // Parts. One that had this name keeps its id, first of all where it stands in the same part.

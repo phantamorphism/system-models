@@ -16,8 +16,21 @@ Or create it without content and send the text with `artifact_systemmodel_write`
 - `artifact_read` gives the text exactly as it is. Read it before you change it.
 - `artifact_systemmodel_edit` replaces exact text: `{"edits": [{"old": "…", "new": "…"}]}`. Quote whole lines with their indentation. An empty `old` adds to the end.
 - `artifact_systemmodel_rename` changes a name everywhere it is used. Don't do that with edits.
+- `artifact_systemmodel_bring` puts a copy of another system model in this one, or brings that copy up to date.
 - `artifact_systemmodel_write` replaces the whole text. Use it for a new start, not for a change.
 - Ids belong to lines. You meet them in notes about what others changed and in what somebody has selected. `artifact_read` with `node` shows that line with what is inside it, and `artifact_move` moves it with all of that.
+
+## One set of types for two models
+
+A model can't look into another artifact. It can carry a copy of one:
+
+1. Put what both need in a model of its own that starts with `library Shared types`: types, shapes, looks and contracts, no parts or flows.
+2. Read it with `artifact_read`, and hand the whole text to `artifact_systemmodel_bring` in each model that needs it.
+3. In each, write `use Shared types` at the left edge, and take out what the model described itself.
+
+When the library changes, do step 2 again. The reply says what is different. Change shared types in the library and not in a copy, or the next copy undoes it.
+
+Everybody who can read a model can read all that it carries. So bring in a document only when they may see it, and ask the person when you aren't sure.
 
 ## What the reply tells you
 
