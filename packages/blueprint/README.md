@@ -38,16 +38,16 @@ What is said about Cell in the [README of packages/artifact](../artifact/README.
 |---|---|
 | **3D** | The view of `system-models`, as it is. **What changed** in a draft works too. |
 | **Board** | Blueprint's, with the 3D body of each part on its card, and a field that is only planned drawn lighter on the card of its type. Whoever steps into a part or picks one is at the same place in the other view. |
-| **Text** | The system as a description, to read. |
+| **Text** | The system as a description, to type and paste in. It is saved when one pauses, and what isn't saved, or isn't kept, is said above it. |
 | **Questions** | Blueprint's, such as `outline` and `issues`, and `text` and `run`, which acts the system out and says what failed, was lost or came twice. |
 | **Commands** | Blueprint's `edit`, and `describe`, which takes a whole description, `bring`, which puts in a copy of another document, such as a library of types that several systems use, `rename`, which gives a type another name wherever it is used, and `kind`, which defines a shape. |
 | **Walks** | On the board one can step through each flow, and through a run of it with everything it sets off. |
 
 ## What is lost against `packages/artifact`
 
-- Text can't be typed beside the drawing. An agent changes the graph, or sends a description.
-- Comments, empty lines and the order of lines aren't kept, because what is stored is the graph.
-- A change with a mistake in it is refused as a whole. There is no half-written state.
+- Text is a view of its own, not beside the drawing.
+- Comments, empty lines and the order of lines aren't kept, because what is stored is the graph. Above the text it says so, with the lines. One's own text stays in the field until the document is closed, or until one presses **Show it as it is stored**. Words that should stay go into a `note` or an `about`.
+- A change with a mistake in it is refused as a whole. There is no half-written state: a text with a line that can't be read waits in the field, with that line named, and is gone if the document is closed before it is mended.
 - Parts and flows are renamed by their label, and types, contracts, looks and kinds with `rename`. A type can't be given another label, because everything that uses it goes by its name.
 
 A part can hold another system with `from`: one that is built in, or one that the document carries a copy of, as it is in `packages/artifact`. A copy is a node of the kind `document` with the other's text in it.
@@ -57,6 +57,7 @@ A part can hold another system with `from`: one that is built in, or one that th
 - `src/vocabulary.js`: the kinds, as vocabularies. Each platform library is one, `@system-models/aws` for example.
 - `src/graph.js`: from a description to a graph and back. What reads descriptions can so read a graph: the checks, the simulation and the drawing are the ones of `packages/library`, unchanged.
 - `src/pack.js`: checks, walks, questions and commands. `src/view.js`: the views and the looks of the kinds.
+- `src/editor.js`: the text that people type in. `src/typing.js`: how it goes together, line by line, with what others change meanwhile, and what of it isn't kept. Where two people change the same lines, the one who types is asked.
 - `src/type.js` puts them together. It is handed Blueprint's `blueprintType`, so nothing here imports Blueprint.
 
 `npm test` checks that every example goes into a graph and comes back the same. `npm run blueprint -- --check` does it in a real server, on ports 8814 and 8834, with what an agent does besides. `npm run cell:blueprint -- --check` takes documents into the app for Cell and compares them.

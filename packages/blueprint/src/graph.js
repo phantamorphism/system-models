@@ -10,6 +10,7 @@ import { partKind } from './vocabulary.js';
 export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document', 'plan'];
 export const SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
+const TYPES = ['entity', 'message', 'event'];
 /** Where a lot of them stand that nobody grouped, apart by what they are. They come and go by themselves, so a description doesn't name them. */
 const SORTED = { entity: ['sorted.entities', 'Entities'], message: ['sorted.messages', 'Messages'], event: ['sorted.events', 'Events'], contract: ['sorted.contracts', 'Contracts'], look: ['sorted.looks', 'Looks and icons'], icon: ['sorted.looks', 'Looks and icons'] };
 /** The groups of types that somebody made: a shelf that isn't the one around them all, nor one of those. */
@@ -108,14 +109,14 @@ const rest = (x, deep = 0) => x.kids.map(k => '  '.repeat(deep) + k.text + (k.ki
 
 /**
  * The graph a description describes. `had`: the graph there was, so that what is still there keeps its id, and what a
- * description has no words for. Problems of the description have to be asked for first: this reads what can be read.
+ * description has no words for. `all`: the text has everything that toText said of it, so what it leaves out is gone. Problems of the description have to be asked for first: this reads what can be read.
  */
-export function fromText(text, { documents = [], had = null } = {}) {
+export function fromText(text, { documents = [], had = null, all: whole = false } = {}) {
   const m = SV.parse(text, { docs: shelf(documents, 'text', text) }), { root, items } = read(text), lines = new Map(items.map(x => [x.line, x])), nodes = [], edges = [], flows = [], kinds = {}, uses = [];
   const taken = new Set(['root', SHELF]), was = new Map((had?.nodes || []).map(n => [n.id, n])), extra = n => Object.fromEntries(['description', 'status', 'owner', 'tags', 'evidence', 'confidence', 'ref', 'action'].filter(k => n?.[k] !== undefined).map(k => [k, n[k]]));
   const state = (n, planned) => { const { status, ...more } = extra(n), now = planned ? 'planned' : status === 'planned' ? undefined : status; return now === undefined ? more : { ...more, status: now }; };
   const free = base => { let id = base; for (let i = 2; taken.has(id); i++) id = `${base}-${i}`; taken.add(id); return id; };
-  const def = (id, label, kind, props, about, planned) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...state(was.get(id), planned), ...(about ?? was.get(id)?.summary ? { summary: about ?? was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
+  const def = (id, label, kind, props, about, planned) => { taken.add(id); nodes.push({ id, parent: SHELF, label, kind, ...state(was.get(id), planned), ...(about || !(whole && TYPES.includes(kind)) && was.get(id)?.summary ? { summary: about || was.get(id).summary } : {}), ...(Object.values(props).some(v => v !== undefined) ? { props: Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined)) } : {}) }); };
 
   // Types, contracts, looks and icons, and the kinds that it defines itself.
   for (const t of m.types.values()) if (!t.origin) def(t.name, t.name, t.sort, { look: t.look || undefined, fields: t.fields.length ? t.fields.map(f => ({ name: f.name, type: f.type, ...(f.planned && { planned: soon(f.planned) }) })) : undefined, planned: t.planned === true ? undefined : t.planned }, t.about, t.planned);

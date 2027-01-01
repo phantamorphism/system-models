@@ -7,6 +7,7 @@ import { shelf } from '../../library/src/documents.js';
 import { read, write } from '../../artifact/src/lines.js';
 import { rename } from '../../artifact/src/names.js';
 import { DEFS, SHELF, carriedNode, fromText, isGroup, isPart, toText } from './graph.js';
+import { NAMELESS, STALE, lost, print, told } from './typing.js';
 import { layerOf, partKind, vocabulary } from './vocabulary.js';
 
 const OWN = 'vocab.own.json', cut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
@@ -78,13 +79,16 @@ export function systemPack(documents) {
     commands: {
       describe: {
         description: 'Write the whole system as a description in the text format of System models, or replace it with another. What is still there keeps its identity and history. Best for a new system. For a change to a part of it use edit.',
-        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'It starts with "system <name>". artifact_guide explains it' } } },
-        run(input, { text }) {
+        input: { type: 'object', required: ['text'], properties: { text: { ...string, description: 'It starts with "system <name>". artifact_guide explains it' }, was: { ...string, description: 'Only for the editor in the viewer. Leave it out' } } },
+        inView: true, // Text, where people type. `was` stands for the text they started from, so that nobody writes over what somebody else has just changed
+        run(input, { text, was }) {
+          if (was !== undefined && print(toText(full(input)).text) !== was) throw new Error(`${STALE}, so nothing was written over`);
+          if (!/^(system|library)[ \t]+\S/m.test(text)) throw new Error(NAMELESS);
           if (SV.docName(text).kind === 'library') throw new Error('this is a library. A document here is a system, and starts with "system"');
           const { problems } = checkText(text, { documents }), lines = text.split('\n');
           if (problems.length) throw new Error(`${problems.length === 1 ? 'one line' : `${problems.length} lines`} can't be read, so nothing was changed:\n${problems.slice(0, 12).map(p => `- line ${p.line} ${JSON.stringify(cut((lines[p.line - 1] || '').trim(), 70))}: ${p.message}`).join('\n')}`);
-          const r = fromText(text, { documents, had: input.graph });
-          return { graph: { ...input.graph, ...r.graph, vocabulary: ['@system-models/base', ...r.uses.map(layerOf)] }, kinds: r.kinds };
+          const r = fromText(text, { documents, had: input.graph, all: was !== undefined }), { comments } = lost(text, toText({ ...r.graph, uses: r.uses, kinds: r.kinds }).text);
+          return { graph: { ...input.graph, ...r.graph, vocabulary: ['@system-models/base', ...r.uses.map(layerOf)] }, kinds: r.kinds, ...(comments.length && { remarks: [`What is stored is a graph, and there ${told({ comments, otherwise: [] })}. Words that should stay go into a note or an about.`] }) };
         },
       },
       bring: {
