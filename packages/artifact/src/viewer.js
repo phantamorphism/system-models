@@ -62,6 +62,7 @@ artifact.viewer((element, now) => {
       return [...step[1].split(/\s+or\s+/), step[2]].map(p => m.nodes.has(p) ? p : [...m.nodes.keys()].find(k => k.endsWith('/' + p.split('/').pop()))).filter(Boolean);
     }
     if (/^(entity|message|event)$/.test(word)) return model.state.data ? [name] : m.links.filter(l => l.type === name).flatMap(l => [l.from, l.to]);
+    if (top === 'groups:') { const named = chain.length > 1 ? said(x.text).replace(/^[^:]*:/, '').split(',').map(s => s.trim()) : []; return model.state.data ? named : []; }
     if (word === 'shape') return [...m.nodes.values()].filter(n => n.kind === name).map(n => n.name);
     return [];
   };

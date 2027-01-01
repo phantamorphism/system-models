@@ -7,9 +7,14 @@ import { read, said } from '../../artifact/src/lines.js';
 import { partKind } from './vocabulary.js';
 
 /** The nodes that aren't parts. They live in one node of their own, so that they don't stand between the parts. */
-export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document', 'plan'], SHELF = 'types';
+export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document', 'plan'];
+export const SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
 const TYPES = ['entity', 'message', 'event'];
+/** Where a lot of them stand that nobody grouped, apart by what they are. They come and go by themselves, so a description doesn't name them. */
+const SORTED = { entity: ['sorted.entities', 'Entities'], message: ['sorted.messages', 'Messages'], event: ['sorted.events', 'Events'], contract: ['sorted.contracts', 'Contracts'], look: ['sorted.looks', 'Looks and icons'], icon: ['sorted.looks', 'Looks and icons'] };
+/** The groups of types that somebody made: a shelf that isn't the one around them all, nor one of those. */
+export const isGroup = n => n.kind === 'shelf' && n.id !== SHELF && !Object.values(SORTED).some(([id, label]) => n.id === id && n.label === label);
 const LINES = { message: '->', stream: '~>', read: '<-', reference: '->' }, oneLine = s => String(s ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
 /** `planned` in the graph: "yes", or when it will be built */
 const later = v => v === 'yes' ? 'planned' : `planned: ${oneLine(v)}`, soon = v => v === true ? 'yes' : v;
@@ -43,6 +48,8 @@ export function toText(graph, { ids = false } = {}) {
   if (graph.project.summary) put(0, `about ${oneLine(graph.project.summary)}`);
   const docs = graph.nodes.filter(n => n.kind === 'document'), travels = docs.filter(n => n.props?.text), design = docs.find(n => n.props?.design), uses = [...graph.uses || [], ...travels.filter(n => n.props.used).map(n => n.label)]; if (uses.length) put(0, `use ${uses.join(', ')}`); if (design) put(0, `does ${oneLine(design.label)}`, design.id);
   const plan = graph.nodes.find(n => n.kind === 'plan' && n.props?.steps?.length); if (plan) put(0, `steps: ${plan.props.steps.map(s => oneLine(s.name)).join(', ')}`, plan.id);
+  const groups = graph.nodes.filter(isGroup).map(g => [g, [...graph.nodes.filter(n => n.parent === g.id && ['entity', 'message', 'event'].includes(n.kind)).map(n => n.id), ...list(g.props?.more)]]).filter(([, held]) => held.length);
+  if (groups.length) { gap(); put(0, 'groups:'); for (const [g, held] of groups) put(1, `${oneLine(g.label).replace(/\s*:\s*|(^|\s)#+/g, ' ').trim() || 'Group'}: ${held.join(', ')}`, g.id); }
   for (const sort of [['entity', 'message', 'event'], ['contract'], ['look'], ['icon']]) {
     const all = graph.nodes.filter(n => sort.includes(n.kind)); if (all.length) gap();
     for (const n of all) {
@@ -151,6 +158,16 @@ export function fromText(text, { documents = [], had = null, all: whole = false 
     nodes.push({ id, ...(n.parent ? { parent: ids.get(n.parent) } : {}), label: n.label || n.name, kind: n.kind, ...(n.note ? { summary: n.note } : {}), ...state(was.get(id), n.planned), ...(Object.keys(props).length ? { props } : {}) });
   }
   if (nodes.some(n => n.parent === SHELF)) nodes.unshift({ id: SHELF, label: 'Types and contracts', kind: 'shelf', ...extra(was.get(SHELF)), summary: was.get(SHELF)?.summary ?? 'What moves through the system, and what its parts promise' });
+
+  // Groups of types are shelves in that one. What else stands in a group stays there, and what stands in none is sorted once there is a lot of it.
+  const shelves = [], by = new Map(nodes.map(n => [n.id, n])), shelfFor = (id, label, more) => { taken.add(id); const o = was.get(id); shelves.push({ id, parent: SHELF, label, kind: 'shelf', ...extra(o), ...(o?.summary ? { summary: o.summary } : {}), ...(more?.length ? { props: { more: more.join(', ') } } : {}) }); return id; };
+  for (const name of m.groups) {
+    const held = [...m.types.values()].filter(t => t.placed && t.group === name); if (!held.length) continue;
+    const id = shelfFor((had?.nodes || []).find(o => isGroup(o) && o.label === name)?.id ?? free(`types.${slug(name)}`), name, held.filter(t => t.origin).map(t => t.name)); for (const t of held) if (!t.origin) by.get(t.name).parent = id;
+  }
+  for (const n of nodes) if (['contract', 'look', 'icon', 'document'].includes(n.kind)) { const g = was.get(was.get(n.id)?.parent); if (!g || !isGroup(g)) continue; if (!shelves.some(s => s.id === g.id)) shelfFor(g.id, g.label); n.parent = g.id; }
+  const loose = nodes.filter(n => n.parent === SHELF && SORTED[n.kind]); if (loose.length > SV.CROWD) for (const n of loose) { const [id, label] = SORTED[n.kind]; if (!shelves.some(s => s.id === id)) shelfFor(id, label); n.parent = id; }
+  nodes.splice(1, 0, ...shelves);
 
   // Lines, each once however many flows run along it, and the flows.
   const keyOf = e => [e.from, e.kind, e.to, e.props?.type, e.props?.fromPart, e.props?.toPart].join('|'), hadEdges = new Map((had?.edges || []).map(e => [keyOf(e), e])), all = new Map(); let count = 0;
