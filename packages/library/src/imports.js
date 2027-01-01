@@ -59,7 +59,7 @@ SV.fetchDoc = (m, name, want, ctx) => {
 SV.bringIn = (m, sub, say) => {
   for (const [what, word] of [['types', 'type'], ['shapes', 'shape'], ['looks', 'look'], ['contracts', 'contract'], ['icons', 'icon']]) for (const [name, x] of sub[what]) {
     const origin = x.origin || sub.name, mine = m[what].get(name);
-    if (!mine) { m[what].set(name, { ...x, origin, drawn: x.look && sub.looks ? sub.looks.get(x.look) || x.drawn : x.drawn }); continue; }
+    if (!mine) { m[what].set(name, { ...x, ...(x.placed && { placed: false }), origin, drawn: x.look && sub.looks ? sub.looks.get(x.look) || x.drawn : x.drawn }); continue; }
     if ((mine.origin || m.name) === origin) continue;
     if (what === 'types' && SV.sameType(mine, x)) continue;
     if (what === 'types' || say === 'all') m.clashes.push({ word, name, a: mine.origin || m.name, b: origin });

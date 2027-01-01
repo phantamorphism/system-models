@@ -25,6 +25,8 @@ export interface SystemType {
   about?: string;
   /** Not built yet, and when it will be if the text says so. Its fields have a `planned` of their own. */
   planned?: string | true;
+  /** The group it is in. */
+  group?: string;
   /** The library it came from, if it wasn't described here. */
   origin?: string;
   status?: Status;
@@ -74,6 +76,8 @@ export interface SystemModel {
   about: string;
   /** The steps of its plan, in order. */
   steps: string[];
+  /** The groups that this text puts its types in, in order. */
+  groups: string[];
   roots: string[];
   nodes: Map<string, SystemPart>;
   types: Map<string, SystemType>;
@@ -104,6 +108,8 @@ export interface SystemChange {
   node?: string;
   type?: string;
   flow?: string;
+  /** About a group of types, by its name. */
+  group?: string;
   /** About the steps of the plan. */
   plan?: boolean;
   /** A document that it carries a copy of. */
