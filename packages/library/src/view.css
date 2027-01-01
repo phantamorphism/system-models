@@ -63,7 +63,7 @@ div.row{cursor:default}div.row:not(.live):hover{background:none}
 .shape .plus{margin:0 -6px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--ground)}.shape .minus{color:var(--ui-soft);text-decoration:line-through}
 .mk{width:14px;height:14px;border-radius:4px;background:var(--ink)}.mk.removed{background:none;border:1.5px dashed var(--ui-soft)}.mk.changed{background:linear-gradient(135deg,var(--ink) 50%,transparent 50%);border:1.5px solid var(--ink)}
 .go{width:100%;margin-top:14px}
-.plain,.ops{margin:0;padding:0;list-style:none}.plain li{margin:0 0 4px}.ops li{display:flex;gap:10px;align-items:baseline;margin:0 0 4px;color:var(--ui-soft)}.ops li b{font-weight:400}.ops li small{font:var(--ui-size-small) var(--ui-mono)}.ops .used{color:var(--ui-text)}.ops .used b{font-weight:var(--ui-weight-strong)}#tale{margin-top:8px}
+.plain,.ops{margin:0;padding:0;list-style:none}.plain li{margin:0 0 4px}.ops li{display:flex;gap:10px;align-items:baseline;margin:0 0 4px;color:var(--ui-soft)}.ops li b{font-weight:400}.ops li small{font:var(--ui-size-small) var(--ui-mono)}.ops li.missing b,.ops li.missing small:not(.how){text-decoration:line-through;color:var(--ui-soft)}.ops li .how{margin-inline-start:auto;text-align:end;font-family:var(--ui-font);color:var(--ui-text)}.ops .used{color:var(--ui-text)}.ops .used b{font-weight:var(--ui-weight-strong)}#tale{margin-top:8px}
 @container(max-width:1000px){.both #key{display:var(--key,none)}}@container(max-width:652px){#key{display:var(--key,none)}}
 @container(max-width:760px){#body.both{grid-template:minmax(0,1fr) minmax(0,40%)/minmax(0,1fr)}.both #view{--foot:0px}.both aside{border-inline-start:0;border-top:1px solid var(--ui-line)}}
 /* For a moment, under what the host lights up */

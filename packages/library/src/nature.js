@@ -41,9 +41,20 @@ SV.natures = m => {
   for (const n of m.nodes.values()) {
     if (n.nat) continue; const chain = []; let s = n.shape || m.shapes.get(n.kind); for (let i = 0; s && i < 6; i++) { chain.push(s); s = s.like && m.shapes.get(s.like); }
     const own = n.nature || {}; n.nat = Object.assign({}, ...chain.map(x => x.nature || {}).reverse(), own); n.nat.limits = [...chain.flatMap(x => x.nature && x.nature.limits || []), ...(own.limits || [])];
-    if (!n.is) { const c = chain.find(x => x.is); if (c) { n.is = c.is; n.given = true; } }
+    const c = chain.find(x => x.is); if (c && !n.is) { n.is = c.is; n.given = true; }
+    SV.promise(n, c && c.is === n.is ? c.kept : null, n.kept);
   }
 };
+// Under `is: Host`, for each line of that contract: `sleep: missing`, `files: in part, no folders`, or `kept`, which goes without
+// saying unless its kind says otherwise. `promise` has what isn't simply kept.
+SV.PROMISE = /^(\w+)\s*:\s*(kept|(?:kept )?in part|missing)(?:\s*,\s*(.+))?$/;
+SV.promise = (n, ...lists) => { const all = new Map(); for (const q of lists) for (const k of q || []) if (k.how === 'kept') all.delete(k.name); else all.set(k.name, k); n.promise = all.size ? all : undefined; };
+SV.sameKept = (a, b) => JSON.stringify((a.kept || []).map(k => [k.name, k.how, k.why])) === JSON.stringify((b.kept || []).map(k => [k.name, k.how, k.why]));
+SV.promises = (m, err) => { // each has to be a line of the contract it stands under
+  const look = (kept, all) => { const c = all.map(i => m.contracts.get(i)).filter(Boolean); if (c.length) for (const k of kept || []) if (!c.some(x => x.rules.some(q => q.name === k.name))) err(k.line, `${c.map(x => x.name).join(' or ')} has no "${k.name}". It has ${c.flatMap(x => x.rules.map(q => q.name)).join(', ')}`); };
+  for (const n of m.nodes.values()) if (!n.doc) look(n.kept, [n.is, ...(n.also || [])]); for (const s of m.shapes.values()) if (!s.origin) look(s.kept, [s.is]);
+};
+SV.lacks = n => n.promise ? [...n.promise.values()].filter(k => k.how === 'missing').map(k => k.name) : [];
 // `like: An agent` under a part: it works like that other part. What it doesn't say itself it has from there, and a line to or
 // from it stands for the way through the other. How many there are, what it can reach and where it gives up stay its own.
 const SHARED = ['delivers', 'keeps', 'retries', 'works', 'lag', 'repeat'];
@@ -54,7 +65,7 @@ SV.alike = (m, err) => {
     if (no) { err(n.likeLine, no); n.like = undefined; return; }
     settle(o, [...way, o]); n.like = f.id; m.ties.push({ key: ['like', n.name, f.id].join('|'), kind: 'like', from: n.name, to: f.id, line: n.likeLine });
     for (const k of SHARED) if (!(k in (n.nature || {})) && o.nat[k] !== undefined) n.nat[k] = o.nat[k];
-    if ((!n.is || n.given) && o.is && (!o.given || o.like)) { n.is = o.is; n.also = o.also; n.given = true; }
+    if ((!n.is || n.given) && o.is && (!o.given || o.like)) { n.is = o.is; n.also = o.also; n.given = true; n.promise = o.promise; } else if (n.is && n.is === o.is) SV.promise(n, o.promise && [...o.promise.values()], n.promise && [...n.promise.values()], n.kept);
   };
   for (const n of m.nodes.values()) settle(n, [n]);
 };
@@ -87,6 +98,11 @@ SV.foresee = m => {
     if (/^(at least|about) once$/.test(a.delivers) && (l.kind !== 'read' || a.keeps) && !passes && !SV.up(m, l.to).some(x => nat(x).repeat)) say(`${L(l.to)} can get the same ${l.type} twice, and doesn't say that is safe`, l.to);
     if (l.kind !== 'read' && a.retries && b.fails && !a.dead) say(`If ${L(l.to)} keeps failing, ${L(l.from)} has nowhere to put the ${l.type}`, l.from);
     if (l.kind !== 'read' && !a.keeps && !a.retries && a.delivers === 'at most once' && b.fails) say(`When ${L(l.to)} fails, the ${l.type} from ${L(l.from)} is lost`, l.to);
+  }
+  // An operation that is used, and that whoever should have it lacks.
+  for (const l of m.links) if (l.ops && !SV.plannedLine(m, l)) {
+    const end = l.kind === 'read' ? l.from : l.to, host = SV.up(m, end).find(x => m.nodes.get(x).is && m.contracts.has(m.nodes.get(x).is)), q = host && m.nodes.get(host).promise;
+    for (const op of q ? l.ops : []) if (q.has(op)) say(`${L(l.kind === 'read' ? l.to : l.from)} uses ${op}, and ${L(host)} ${q.get(op).how === 'missing' ? 'doesn\'t have it' : 'has it only in part'}${q.get(op).why ? `: ${q.get(op).why}` : ''}`, host);
   }
   // One for each order, and something comes in that doesn't say which. Who is one for each too knows, and so does whoever had it before in the same flow.
   for (const l of m.links) {
