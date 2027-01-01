@@ -29,7 +29,7 @@ export function toText(graph, { ids = false } = {}) {
   // Names. Two bits of code may share one, if they stand in different modules.
   const same = new Map(); for (const n of parts) { if (!same.has(n.label)) same.set(n.label, []); same.get(n.label).push(n); }
   const code = n => SV.CODE.includes(n.kind), twins = all => all.length > 1 && all.every(code) && new Set(all.map(n => n.parent)).size === all.length;
-  const named = n => { const all = same.get(n.label); return plain(n.label) && (all.length === 1 || twins(all)) && !(by.has(n.label) && n.label !== n.id) ? n.label : n.id; };
+  const named = n => { const all = same.get(n.label); return plain(n.label) && (all.length === 1 || twins(all)) && !(by.has(n.label) && n.label !== n.id && isPart(by.get(n.label))) ? n.label : n.id; }; // a type may have the same name, and only another part's id is in the way
   const name = n => ids ? n.id : named(n), ref = id => { const n = by.get(id); return !ids && twins(same.get(n.label) || []) && named(n) === n.label ? `${named(by.get(n.parent))}/${n.label}` : name(n); };
   const end = (id, inner) => ref(id) + (inner ? '/' + inner : '');
 
