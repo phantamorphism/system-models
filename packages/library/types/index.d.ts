@@ -20,6 +20,8 @@ export interface Place {
   /** The same for everything that reaches this part. */
   to?: string | null;
 }
+/** What is sent, streamed or read, and in code what depends on something or keeps its interface. */
+export type LineKind = 'message' | 'stream' | 'read' | 'uses' | 'keeps';
 export interface MountState {
   at: string | null;
   flow: string | null;
@@ -33,6 +35,8 @@ export interface MountState {
   from: string | null;
   /** The part whose lines are followed back, to what reaches it. */
   to: string | null;
+  /** The kinds of lines that aren't drawn. */
+  hide: LineKind[];
   comparing: boolean;
   playing: boolean;
   /** Whether anything that is acted out is marked as not built yet: a part, a flow, or a type that something carries. */
@@ -62,6 +66,8 @@ export interface MountChanges {
   /** Shows the change rather than the system as it is now. */
   comparing?: boolean;
   playing?: boolean;
+  /** Leaves these kinds of lines out of the drawing, with what moves along them. The parts stay where they are. An empty list draws them all. */
+  hide?: LineKind[];
   /** Leaves what is `planned` out of what is acted out. It is still drawn, faintly. The same as `step: 0`. */
   onlyBuilt?: boolean;
   /** Shows the system as it is at one point of its plan: 0 is today, 1 after the first step, or the name of a step. What isn't there then is drawn faintly, or as an outline once it is gone. `null` shows the whole plan at once. */

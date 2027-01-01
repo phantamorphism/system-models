@@ -35,6 +35,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Follow the lines**, in the panel of a part, lights up everything it reaches, or everything that reaches it, over all levels. It stays lit while you step in and out. A click on a line shows all that runs along it, and a right click picks a part, or a whole floor, without stepping inside.
 
+**Lines** puts away a kind of line, such as everything that is only read. The parts stay where they are, and what is put away isn't followed either.
+
 **Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
 
 **A plan in steps:** write `steps: Web shop, Kitchen screen, No more paper` at the left edge, `planned: Web shop` under what a step brings, and `until: No more paper` under what goes with one. Then choose how far to go, and see the system as it is after each step. **Hide the rest** leaves out what isn't there yet, or any more. Bakery orders among the examples does that.
@@ -71,6 +73,7 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
     model.update({ text: next });   // any of the above, at any time, and `comparing`, `playing`, `place`
     model.update({ onlyBuilt: true });     // acts it out without what the text says is `planned`
     model.update({ step: 'Web shop', hideRest: true });  // as it is after that step, without what isn't there. Also a number: 0 is today. `null` is the whole plan
+    model.update({ hide: ['read'] });       // without the lines that only read
     model.update({ place: { data: true } });  // the data model. `{}` leads back to the top
     model.light(['Note keeper'], '#c05');  // for a moment, such as what somebody else has just changed
     model.state;                    // { at, flow, data, node, type, comparing, playing, planned, onlyBuilt, steps, step, rest, hideRest, differs, problems, notices }

@@ -29,7 +29,10 @@
 #crumbs [aria-current=true]{color:var(--ui-text);font-size:var(--ui-size-title);font-weight:var(--ui-weight-strong)}
 #view.flat #crumbs{right:auto;padding-right:6px;border-radius:var(--ui-round-button);background:color-mix(in srgb,var(--ground) 88%,transparent)}
 #key{position:absolute;left:20px;bottom:calc(18px + var(--foot,0px));display:var(--key,flex);flex-wrap:wrap;gap:4px 16px;max-width:60%;pointer-events:none;color:var(--ui-soft);font:var(--ui-size-small)/var(--ui-leading) var(--ui-font)}
-#key span{display:flex;align-items:center;gap:8px}#key svg{width:34px;height:10px;overflow:visible}
+#key .off{text-decoration:line-through;opacity:.6}#key span{display:flex;align-items:center;gap:8px}#key svg{width:34px;height:10px;overflow:visible}
+/* Which lines are drawn, above its button */
+#choice{position:absolute;right:12px;bottom:calc(56px + var(--foot,0px));z-index:2;max-width:calc(100% - 24px);padding:8px 14px;border-radius:var(--ui-round-card);background:var(--ui-field);color:var(--ui-text);box-shadow:var(--ui-shadow);font:var(--ui-size-text)/var(--ui-leading) var(--ui-font)}
+#choice .ui-check{align-items:center;min-height:var(--ui-size-control)}#choice .ui-check>input{margin:0}#choice svg{flex:none;width:34px;height:10px;overflow:visible}#choice .ui-check small{margin-inline-start:auto;padding-inline-start:18px}
 /* Finding something, over the drawing. Each row has the body, or the mark, that it has in there */
 .ui-dialog#find{position:absolute;inset:54px 0 auto;z-index:2;width:min(520px,calc(100% - 24px));max-height:calc(100% - 66px - var(--foot,0px));margin:0 auto}
 #find .hit{align-items:center;cursor:pointer}.hit>svg{flex:none;width:34px;height:38px}.hit .way{fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}

@@ -48,6 +48,8 @@ if (require.main === module) {
           const hit = $('#find .hit'); if (!hit || hit.querySelector('b').textContent !== name) { console.log('not found in', id, name); process.exit(1); }
           hit.click(); check('find ' + name); home();
         }
+        for (const b of $$('#panel [data-follow]')) { b.click(); check('follow'); } esc(); esc(); home();
+        if (!$('#lines').hidden) { $('#lines').click(); for (const k of $$('#choice input').map(x => x.value)) { const x = $$('#choice input').find(y => y.value === k); x.checked = false; x.dispatchEvent(new w.Event('change', { bubbles: true })); check('without ' + k); } $('#choice [data-all]').click(); $('#lines').click(); check('all lines'); }
       }
       const seen = new Set();
       const dive = () => { for (const name of $$('#panel [data-enter]').map(b => b.dataset.enter)) { if (seen.has(name)) continue; seen.add(name); by('#panel [data-enter]', 'enter', name).click(); check('enter ' + name); dive(); $$('#crumbs button').slice(-2)[0].click(); check('leave ' + name); } };
