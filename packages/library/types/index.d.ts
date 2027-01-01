@@ -76,7 +76,7 @@ export interface MountOptions extends MountChanges {
   panel?: boolean | Element;
   /** Buttons for Pause, What changed and, where something is planned, Only what is built or a list of the steps of the plan, in the drawing. `play` leaves out What changed, for a host that sets `comparing` itself. Default `true`. */
   controls?: boolean | 'play';
-  /** Escape goes up a level and space pauses, while the focus is inside. Default `true`. */
+  /** Keys, while the focus is inside: `/` finds something, the arrows go from part to part, Enter steps inside, Backspace comes out, Escape goes one step back, space pauses, and `+`, `-` and `f` zoom and fit. Default `true`. A host with a page of its own can leave it out and hand keys to `press`. */
   keys?: boolean;
   /** Who gets the mouse wheel and a one-finger drag up or down: the page until someone clicks into the drawing, or always the drawing. Default `page`. */
   scroll?: 'page' | 'drawing';
@@ -88,6 +88,10 @@ export interface MountedModel {
   up(): boolean;
   /** Fits the level into the space there is. */
   fit(): void;
+  /** Opens the box that finds a part, a type or a flow, as the button Find does. */
+  find(): void;
+  /** Hands it a key that was pressed somewhere else on the page. Says whether it did something, so that the host can stop there. */
+  press(event: KeyboardEvent): boolean;
   /** Lights up parts for a moment, by name, such as what somebody else has just changed. In the data model it takes the names of entities. A part that is out of sight lights up whatever holds it. `color` is any CSS colour. */
   light(names: Iterable<string>, color?: string): void;
   /** Takes everything away again. The element is left as it was. */
