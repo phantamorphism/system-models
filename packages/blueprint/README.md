@@ -37,7 +37,7 @@ What is said about Cell in the [README of packages/artifact](../artifact/README.
 | | |
 |---|---|
 | **3D** | The view of `system-models`, as it is. **What changed** in a draft works too. |
-| **Board** | Blueprint's, with the 3D body of each part on its card. Whoever steps into a part or picks one is at the same place in the other view. |
+| **Board** | Blueprint's, with the 3D body of each part on its card, and a field that is only planned drawn lighter on the card of its type. Whoever steps into a part or picks one is at the same place in the other view. |
 | **Text** | The system as a description, to read. |
 | **Questions** | Blueprint's, such as `outline` and `issues`, and `text` and `run`, which acts the system out and says what failed, was lost or came twice. |
 | **Commands** | Blueprint's `edit`, and `describe`, which takes a whole description, `bring`, which puts in a copy of another document, such as a library of types that several systems use, `rename`, which gives a type another name wherever it is used, and `kind`, which defines a shape. |
