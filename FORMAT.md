@@ -184,6 +184,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
         Shop -> Orders: PlaceOrder by SendMessage    # which operation. Checked against the contract
       flow Expire when Seat map gets Hold, after 10s # an alarm or a delay
 
+  - What finds a flow or a part busy waits. When more than a few wait for a flow, it runs several times at once. So nothing is lost for being too much, and a pile that keeps growing is there to see.
   - `works` and `fails` on a part you can step into hold for whatever crosses into it.
   - Old data read from something that lags is followed onwards, into whatever stores it and whoever reads that.
   - Worth a look also points out: things that can arrive twice where that isn't safe, failures with nowhere to go, and reads that can see old data right after a write.
