@@ -12,6 +12,7 @@
   { "id": "gcloud" },
   { "id": "kubernetes" },
   { "id": "databases" },
+  { "id": "cell" },
   { "id": "chat", "form": "actor" },
   { "id": "orders", "form": "queue" },
   { "id": "captions", "form": "camera" },

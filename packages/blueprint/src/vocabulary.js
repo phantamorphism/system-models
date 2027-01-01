@@ -30,7 +30,7 @@ const base = {
   flow: { branches: true, props: { every: number('starts every, in seconds'), when: { type: 'node', label: 'starts when' }, whenPart: text('inside it'), gets: text('gets'), nth: number('one in'), after: number('after, in seconds'), planned: text('not built yet') }, stepProps: { or: yes('instead of the one before'), new: yes('a new one'), marks: text('marked with'), by: text('by the operation') } },
 };
 
-const COLORS = { AWS: '#c2410c', Cloudflare: '#d97706', 'Google Cloud': '#1d4ed8', Kubernetes: '#2563eb', Databases: '#15803d' };
+const COLORS = { AWS: '#c2410c', Cloudflare: '#d97706', 'Google Cloud': '#1d4ed8', Kubernetes: '#2563eb', Databases: '#15803d', Cell: '#0f766e' };
 export const layerOf = name => `@system-models/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 /** The vocabulary, with a layer for each library. `documents` are their texts */
 export function vocabulary(documents) {
