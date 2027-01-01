@@ -74,7 +74,8 @@
 .brace{fill:none;stroke:#17161a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .plate{fill:#17161a;stroke:#fffefc;stroke-width:.7}.plated{fill:#fff;font-weight:700}
 .removed .plate{fill:none;stroke:var(--mute)}.removed .plated{fill:var(--mute)}.removed .brace{opacity:.35}
-.lane.uses.fresh,.lane.keeps.fresh{stroke-width:6}
+.lane.like{stroke-width:2.4;stroke-dasharray:12 5 1.5 5;stroke-linecap:butt}
+.lane.uses.fresh,.lane.like.fresh,.lane.keeps.fresh{stroke-width:6}
 .cf{stroke-width:0}.cf.face{fill:var(--c2)}.cf.ink{fill:var(--ink)}.t.ik{fill:var(--i1);stroke:var(--i1)}.r.ik{fill:var(--i2);stroke:var(--i2)}.l.ik{fill:var(--i2);stroke:var(--i2)}.cl.cf{fill:none!important;stroke-linecap:round;stroke-linejoin:round}.cl.l{stroke:var(--c2)}.cl.t{stroke:var(--c1)}.cl.ink{stroke:var(--ink)}.cl.slot{stroke:var(--slot)}.cl.dark2{stroke:#1c1a20}
 .asis{fill:#fffefc}.ll{fill:none!important;stroke-linecap:round;stroke-linejoin:round;stroke:#fffefc}
 .removed .cf.ink,.removed .pub{opacity:.3}

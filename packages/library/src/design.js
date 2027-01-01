@@ -31,8 +31,8 @@ SV.carryOut = (m, ctx, err) => {
     const who = done(p), around = SV.up(d, p).slice(1).find(x => done(x).length), x = { name: p, by: who, alike: alike.has(p), around: who.length || !around ? null : around, lost: [], other: [] };
     x.how = stands(p) ? 'outside' : who.length ? who.every(later) ? 'later' : 'done' : covered(p) ? 'inside' : n.children.length && reached(p) ? 'partly' : around ? 'around' : SV.planned(d, p) ? 'notyet' : 'missing'; out.set(p, x);
     const { ins, outs } = crossing(d, [p]); x.gets = [...ins.keys()]; x.sends = [...outs.keys()]; if (!who.length || x.how === 'outside') continue;
-    // What it is like. Whatever stands inside those who do it counts too.
-    const all = uniq(who.flatMap(w => [w, ...[...m.nodes.keys()].filter(k => SV.up(m, k).includes(w))])).map(k => m.nodes.get(k)), want = n.nat || {}, have = k => uniq((k === 'each' ? who.flatMap(w => SV.up(m, w)).map(w => m.nodes.get(w)).concat(all) : all).map(a => (a.nat || {})[k]).filter(v => v !== undefined && v !== null));
+    // What it is like. Whatever stands inside those who do it counts too, and inside what they work like.
+    const as = who.flatMap(w => m.nodes.get(w).like || []), all = uniq([...who, ...as].flatMap(w => [w, ...[...m.nodes.keys()].filter(k => SV.up(m, k).includes(w))])).map(k => m.nodes.get(k)), want = n.nat || {}, have = k => uniq((k === 'each' ? who.flatMap(w => SV.up(m, w)).map(w => m.nodes.get(w)).concat(all) : all).map(a => (a.nat || {})[k]).filter(v => v !== undefined && v !== null));
     const say = { delivers: v => `delivers ${v}`, keeps: v => `keeps what nobody has taken for ${v}`, retries: v => `tries again ${v === 1 ? 'once' : `${v} times`}`, works: v => `works on ${v} at a time`, each: v => `is there once for each ${v}` };
     for (const k in say) { const v = want[k], h = have(k); if (v === undefined || v === null || k === 'retries' && !v || h.includes(v)) continue; if (h.length) x.other.push(`${say[k](v)}. Here it ${say[k](h[0])}`); else x.lost.push(say[k](v)); }
     if (want.dead && !have('dead').length) x.lost.push(`what is given up on goes to ${D(want.dead)}`);

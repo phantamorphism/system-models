@@ -57,6 +57,19 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
 
 - Linking to a container enters it through its first child.
 - `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
+- `like: An agent` under a part says that it works like another part, so that what is inside is described once. Its lines then stand for the way through the other: here what the Planner sends the Builder goes through an inbox too.
+
+        worker An agent
+          queue Inbox
+          process Loop
+            is: Agent
+        worker Builder
+          like: An agent
+        flow Plan every 9s
+          Planner -> Builder: Task
+
+  - What it doesn't say itself it has from the other: its contract, and the lines `delivers`, `keeps`, `retries`, `works`, `lag` and `repeat`. How many there are, who can reach it and where its dead letters go stay its own.
+  - A line of dashes and dots joins the two. Only what the text says of each is acted out.
 - `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
 - `new` before a type starts a fresh one. `+ink`, `+box`, `+text` mark a picture as it passes.
 - A plan can have steps, in their order, on one line at the left edge. `planned` and `until` then name them:

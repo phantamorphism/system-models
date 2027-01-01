@@ -35,7 +35,7 @@ export function names(node) {
   if (inside === 'part') {
     if (up.kind === 'interface' && !/^(note|is|uses)\s*:/.test(line) && /^\w+\s*:/.test(line)) { types(value()); return out; }
     if (NATURE.test(line)) { each('kind', value()); return out; }
-    if (/^dead letters\s*:/.test(line)) { add('part', line.slice(value()), value()); return out; }
+    if (/^(dead letters|like)\s*:/.test(line)) { add('part', line.slice(value()), value()); return out; }
     if (/^uses\s*:/.test(line)) { each('part', value()); return out; }
     if (/^exposes\s*:/.test(line)) { each('child', value()); return out; }
     if (/^(takes|gives)\s*:/.test(line)) { types(value()); return out; }

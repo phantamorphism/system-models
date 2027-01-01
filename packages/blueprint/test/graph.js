@@ -61,6 +61,11 @@ for (const [name, text] of systems) {
   const text = 'system Each\n\nentity Order\n\nserver S\n  copies: one for each Order\nserver T\n  copies: 3\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l).props; ok(toText(graph).text === text && p('S').each === 'Order' && p('S').copies === undefined && p('T').copies === 3, 'one for each of a type comes back', [toText(graph).text, graph.nodes]);
 }
 
+// A part that works like another.
+{
+  const text = 'system Like\n\nserver An agent\n  repeat: safe\n  queue Inbox\nserver Builder\n  like: An agent\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l); ok(toText(graph).text === text && p('Builder').props.like === p('An agent').id && !('repeat' in p('Builder').props), 'works like another comes back, and nothing it has from there', [toText(graph).text, graph.nodes]);
+}
+
 // Text that names a type says so, which is what Blueprint answers "what depends on this" from. And flows say what starts them.
 {
   const { kinds, edgeKinds, flow } = systemPack(all).layers[0], named = [kinds.entity.props.fields.item.type, edgeKinds.message.props.type, flow.props.gets, kinds.server.props.takes]; ok(named.every(p => p.names.join() === 'entity,message,event') && kinds.server.props.is.names.join() === 'contract' && !kinds.entity.props.fields.item.name.names, 'what names a type is known to');

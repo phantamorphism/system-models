@@ -44,6 +44,22 @@ SV.natures = m => {
     if (!n.is) { const c = chain.find(x => x.is); if (c) { n.is = c.is; n.given = true; } }
   }
 };
+// `like: An agent` under a part: it works like that other part. What it doesn't say itself it has from there, and a line to or
+// from it stands for the way through the other. How many there are, what it can reach and where it gives up stay its own.
+const SHARED = ['delivers', 'keeps', 'retries', 'works', 'lag', 'repeat'];
+SV.alike = (m, err) => {
+  const done = new Set(), settle = (n, way) => {
+    if (!n.like || n.doc || done.has(n)) return; done.add(n);
+    const f = SV.find(m, n.like), o = m.nodes.get(f.id), no = f.error || (way.includes(o) ? `${n.like} works like ${SV.label(m, n.name)}, so this goes round in a circle` : SV.up(m, n.name).includes(f.id) || SV.up(m, f.id).includes(n.name) ? `one of ${SV.label(m, n.name)} and ${n.like} stands inside the other, so it can't work like it` : null);
+    if (no) { err(n.likeLine, no); n.like = undefined; return; }
+    settle(o, [...way, o]); n.like = f.id; m.ties.push({ key: ['like', n.name, f.id].join('|'), kind: 'like', from: n.name, to: f.id, line: n.likeLine });
+    for (const k of SHARED) if (!(k in (n.nature || {})) && o.nat[k] !== undefined) n.nat[k] = o.nat[k];
+    if ((!n.is || n.given) && o.is && (!o.given || o.like)) { n.is = o.is; n.also = o.also; n.given = true; }
+  };
+  for (const n of m.nodes.values()) settle(n, [n]);
+};
+// Which other part a line goes the way through: what one of its ends works like. Null for most.
+SV.wayThrough = (m, l) => { for (const end of [l.to, l.from]) for (const x of SV.up(m, end)) if (m.nodes.get(x).like) return m.nodes.get(x).like; return null; };
 SV.reaches = (m, l) => { // may whoever starts this line reach the other end? an error, or null
   const a = l.kind === 'read' ? l.to : l.from, b = l.kind === 'read' ? l.from : l.to, up = x => SV.up(m, x).map(y => m.nodes.get(y)), say = n => SV.label(m, n.name), has = (n, want) => up(n).some(x => SV.kindsOf(m, x).some(k => want.includes(k)));
   const target = up(b).find(x => x.nat && x.nat.calledBy), from = up(a).find(x => x.nat && x.nat.calls), inside = target && SV.up(m, a).includes(target.name), within = from && SV.up(m, b).includes(from.name);
@@ -82,7 +98,7 @@ SV.foresee = m => {
   const goes = (l, act) => m.flows.some(f => f.when && f.when.node === l.to && f.when.type === l.type || f.steps.some((s, i) => s.links.includes(l) && f.steps.some(q => q.pred === i)))
     || m.links.some(o => o !== l && !o.dead && o.from === l.to && (['queue', 'topic'].includes(act) ? o.type === l.type : o.kind !== 'read' && (!o.flows.length || o.flows.some(f => l.flows.includes(f)))));
   for (const l of m.links) {
-    const t = m.nodes.get(l.to); if (l.kind === 'read' || l.dead || !l.named || t.doc || t.outside || !['queue', 'topic', 'step', 'route'].includes(t.act) || SV.plannedLine(m, l) || goes(l, t.act)) continue;
+    const t = m.nodes.get(l.to); if (l.kind === 'read' || l.dead || !l.named || t.doc || t.outside || t.like || !['queue', 'topic', 'step', 'route'].includes(t.act) || SV.plannedLine(m, l) || goes(l, t.act)) continue;
     say(t.act === 'queue' ? `Nothing takes ${l.type} out of ${L(l.to)}` : t.act === 'topic' ? `Nobody listens for ${l.type} at ${L(l.to)}` : `${l.type} arrives at ${L(l.to)}, and nothing happens with it there`, l.to);
   }
   SV.looseFields(m, say);
@@ -114,7 +130,7 @@ SV.looseFields = (m, say) => {
 // In words, for the panel and for what a change does.
 SV.natureWords = (m, n) => {
   const q = n.nat || {}, out = [];
-  if (q.copies > 1) out.push(['Copies', String(q.copies)]); if (q.each) out.push(['One for each', q.each]);
+  if (n.like) out.push(['Works like', SV.label(m, n.like)]); if (q.copies > 1) out.push(['Copies', String(q.copies)]); if (q.each) out.push(['One for each', q.each]);
   if (q.delivers) out.push(['Delivers', q.delivers]); if (q.keeps) out.push(['Keeps', q.keeps]); if (q.retries !== undefined) out.push(['Tries again', q.retries ? q.retries + (q.retries === 1 ? ' time' : ' times') : 'never']);
   if (q.dead) out.push(['Dead letters', SV.label(m, q.dead)]); if (q.works) out.push(['Works', q.works + ' at a time']); if (q.lag) out.push(['Reads lag', 'up to ' + q.lag + ' s here']);
   if (q.calledBy) out.push(['Reached from', q.calledBy.map(k => m.shapes.get(k)?.tag || k).join(', ')]); if (q.writtenBy) out.push(['Written by', q.writtenBy.map(k => m.shapes.get(k)?.tag || k).join(', ')]); if (q.calls) out.push(['Can send to', q.calls.map(k => m.shapes.get(k)?.tag || k).join(', ')]);
