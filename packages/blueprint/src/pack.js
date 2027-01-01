@@ -52,7 +52,7 @@ export function systemPack(documents) {
     return out;
   }
 
-  const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'read old data', stale: 'took in old data' };
+  const TALE = { failed: 'failed', recovered: 'worked on another try', dead: 'given up on, sent to dead letters', lost: 'lost', twice: 'came twice', seen: 'came twice and did no harm', waited: 'waited in line', old: 'read old data', stale: 'took in old data', skipped: 'left out, because too much was waiting for the drawing to keep' };
   const string = { type: 'string' };
   return {
     name: '@system-models/base', description: 'Systems of parts that send each other typed things.', layers, check, simulate,
@@ -65,7 +65,7 @@ export function systemPack(documents) {
       } },
       run: { args: '[seconds]', description: 'acts it out and says what each part went through: what failed, was lost, came twice or waited', run(input, [seconds = '120']) {
         const r = run(input, Math.max(5, Math.min(600, +seconds || 120))); if (!r) return 'It has problems, so it can\'t be acted out. Ask for issues.';
-        const lines = [...r.m.nodes.values()].filter(n => r.sim.got[n.name] || r.sim.tale[n.name]).map(n => `${SV.label(r.m, n.name)}: took in ${r.sim.got[n.name] || 0}${Object.entries(r.sim.tale[n.name] || {}).map(([k, v]) => `, ${v} ${TALE[k] ?? k}`).join('')}`);
+        const left = r.sim.left(), lines = [...r.m.nodes.values()].filter(n => r.sim.got[n.name] || r.sim.tale[n.name]).map(n => `${SV.label(r.m, n.name)}: took in ${r.sim.got[n.name] || 0}${Object.entries(r.sim.tale[n.name] || {}).map(([k, v]) => `, ${v} ${TALE[k] ?? k}`).join('')}${left[n.name] ? `, ${left[n.name]} still waiting when the time was up` : ''}`);
         return [`After ${Math.round(r.sim.t)} seconds of the drawing. The odds are the drawing's own, not a forecast.`, ...lines].join('\n');
       } },
     },

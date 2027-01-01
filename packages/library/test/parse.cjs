@@ -18,6 +18,13 @@ for (const d of documents.filter(d => d.changed)) ok(seen(api.compare(d.before, 
   ok(sub(was, now) === "moved from S to T; no longer holds what waits; was a queue; now keeps C; same thing twice does no harm, which it didn't say before; no longer keeps 1 day; no longer tries again 3 times; no longer has dead letters go to Lost", 'a part that moved says what else became of it', sub(was, now));
   const only = was.replace(/  queue Jobs\n(    .*\n)*/, ''), lines = was.match(/  queue Jobs\n(    .*\n)*/)[0]; ok(sub(was, only + lines) === 'moved from S to T' && sub(was, was) === '', 'and nothing else when it only moved', sub(was, only + lines));
 }
+{ // a busy system loses nothing that its description doesn't lose
+  const text = 'system A\nentity X\nserver S\nqueue Jobs\n  keeps: 1 year\nserver W\nserver V\nserver Slow\n  works: 1 at a time\nflow Go every 1s\n  S -> Jobs: X\nflow Long when Jobs gets X\n  Jobs -> W: X\n  W -> V: X\n  V -> W: X\nflow Queue every 0.5s\n  S -> Slow: X\n', sim = new SV.Sim(SV.parse(text)), ran = {}, start = sim.start.bind(sim); sim.start = (f, ...a) => { ran[f.name] = (ran[f.name] || 0) + 1; start(f, ...a); };
+  for (let i = 0; i < 20 * 120; i++) sim.step(1 / 20); const left = sim.left();
+  ok(sim.got.Jobs > 110 && ran.Long + (left.Jobs || 0) >= sim.got.Jobs - 2 && !(left.Jobs > 20), 'what comes while a flow is busy is taken on, several at once when it piles up', [sim.got, ran, left]);
+  ok(left.Slow > 90 && sim.got.Slow + left.Slow > 210 && sim.queued('Slow').length === 8 && !Object.values(sim.tale).some(t => t.skipped || t.lost), 'and who works on one at a time has the rest in line, to the last', [sim.got, left, sim.tale]);
+  for (let i = 0; i < 20 * 600; i++) sim.step(1 / 20); ok(sim.left().Slow > 490 && sim.tale.Slow.skipped > 50, 'what the drawing can\'t keep is told', [sim.left(), sim.tale]);
+}
 { // what isn't built yet
   const text = 'system A\nentity X\nserver S\n  process In\n  queue Jobs\n    dead letters: Lost\n  queue Lost\nserver T\n  planned: second version\n  process P\n  process Q\nserver U\n  process R\n    planned\n\nflow Go every 2s\n  In -> Jobs: X\n  Jobs -> P: X\n  Jobs -> R: X\nflow More when Jobs gets X\n  planned\n  Jobs -> Lost: X\n', m = api.parse(text), line = (a, b) => m.links.find(l => l.from === a && l.to === b);
   ok(!m.errors.length && m.nodes.get('T').planned === 'second version' && m.nodes.get('R').planned === true && m.flows[1].planned === true, 'a part and a flow can be planned, with words or without', m.errors);
