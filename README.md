@@ -25,7 +25,7 @@ Draws a system as small 3D models with typed messages moving between them, from 
 
 ## See it
 
-    npm run build           # needs Node 20.19 or later, and nothing installed
+    npm run build           # needs Node 20.19 or later, and npm ci once, for Palette
 
 Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in one file: the examples, an editor and your own documents. There is no server.
 
@@ -67,7 +67,9 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 - Any number can stand on one page. Each lives in a shadow root and keeps its own state, so styles, ids and keys never meet the page's or each other's. Nothing is hung on the window or the document, and nothing is stored.
 - `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out the buttons (Pause, What changed, and Only what is built where something is planned), and `controls: 'play'` only What changed, for a host with a button of its own. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
 - `scroll: 'page'` lets the mouse wheel and a finger scroll the page until someone clicks into the drawing. `scroll: 'drawing'` always gives them to the drawing.
-- It loads nothing. It uses the fonts Schibsted Grotesk and JetBrains Mono if the page has them, and the reader's own system fonts if not. A page with a content security policy has to allow inline styles.
+- Everything around the drawing is made of [Palette](https://github.com/phantamorphism/palette), which the build puts in from `package.json`. Its styles and tokens stay inside the shadow roots, so a page that has Palette too, in another version or with a look of its own, isn't changed by it and doesn't change it.
+- It loads nothing. It uses the fonts Geist, Geist Serif and Geist Mono around the drawing, and Schibsted Grotesk and JetBrains Mono in it, if the page has them, and the reader's own system fonts if not. A page with a content security policy has to allow inline styles. Browsers: Safari 17.5, Chrome 123, Firefox 125, or later.
+- For a page that lays something over the lower end of the drawing: set `--foot` on the element to its height, and nothing that is read or pressed stands under it.
 
 `packages/library/types/index.d.ts` describes all of it. The build writes three files to `packages/library/dist/`:
 

@@ -15,6 +15,7 @@ const texts = new WeakMap(), textOf = v => { if (!texts.has(v.graph)) texts.set(
 blueprint.view({
   id: '3d', label: '3D',
   mount(element, first, api) {
+    element.style.setProperty('--foot', 'var(--room, 0px)'); // what artifacts lays over the lower end of the page
     let now = first, model = null, quiet = true;
     const find = id => now.graph.nodes.find(n => n.id === id) ?? now.before?.graph.nodes.find(n => n.id === id);
     /** the drawing knows parts and types. What is inside the shelf of types is shown at the top */
@@ -42,7 +43,7 @@ blueprint.view({
   id: 'text', label: 'Text',
   mount(element, first) {
     const pre = document.createElement('pre'); pre.tabIndex = 0; pre.setAttribute('aria-label', 'The system as a description');
-    pre.style.cssText = 'margin:0;height:100%;overflow:auto;padding:18px 22px;font:14px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--ink);background:var(--bg);tab-size:2';
+    pre.style.cssText = 'margin:0;height:100%;overflow:auto;padding:16px 20px calc(16px + var(--room,0px));font:13px/1.6 var(--code,ui-monospace,"SF Mono",Menlo,Consolas,monospace);color:var(--ink);background:var(--bg);tab-size:2';
     const show = now => { pre.textContent = toText(full(now)).text; }; show(first); element.append(pre);
     return { update: show, end() { pre.remove(); } };
   },

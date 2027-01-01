@@ -1,19 +1,19 @@
 // What draws a system model in the browser, inside the frame of artifacts. `artifact` is all it has there, see
 // "artifacts/viewer". The drawing is the library's. Around it there is a strip with what can't be read, and the text.
 // build.js puts the platform libraries in front of this as PLATFORMS.
+import palette from '@phantamorphism/palette/palette.css';
 import { mount, parse } from 'system-models';
 import { block, read, said } from './lines.js';
 import { change, replace } from './edits.js';
 
-const css = `
-.strip{display:flex;align-items:center;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line);flex:none}.strip span{flex:1}
-.strip button{font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:7px;min-height:32px;padding:0 12px;cursor:pointer}.strip button[aria-pressed=true]{background:var(--panel)}
-.strip .wrong{color:var(--bad);border-color:currentColor;text-align:start}.strip [hidden],.halves [hidden]{display:none}
-.halves{flex:1;display:flex;min-height:0}.drawing{flex:1;min-width:0;position:relative}
-.text{flex:0 0 min(40%,560px);display:flex;flex-direction:column;border-inline-end:1px solid var(--line);min-width:0}
-.text textarea{flex:1;resize:none;border:0;outline:0;padding:14px;font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--ink);background:var(--bg);white-space:pre;overflow:auto;tab-size:2}
-.text p{margin:0;padding:8px 14px;font-size:14px;background:var(--panel);display:flex;gap:10px;align-items:center;justify-content:space-between}
-@media(max-width:760px){.halves{flex-direction:column}.text{flex:0 0 45%;border-inline-end:0;border-bottom:1px solid var(--line)}}`;
+// The page is this viewer's own, so Palette stands on all of it. --room is what artifacts lays over the lower end of the page.
+const css = `${palette}
+.strip{display:flex;align-items:center;gap:var(--ui-space-2);min-height:calc(var(--ui-size-control) + 10px);padding:0 12px 6px;border-bottom:1px solid var(--ui-line);flex:none}.strip span{flex:1}.strip [hidden],.halves [hidden]{display:none}
+.halves{flex:1;display:flex;min-height:0}.drawing{flex:1;min-width:0;position:relative;--foot:var(--room,0px)}
+.text{flex:0 0 min(40%,560px);display:flex;flex-direction:column;border-inline-end:1px solid var(--ui-line);min-width:0}
+.text textarea{flex:1;resize:none;border:0;outline:0;padding:14px 16px calc(14px + var(--room,0px));font:var(--ui-size-text)/1.6 var(--ui-mono);color:var(--ui-text);background:var(--ui-page);white-space:pre;overflow:auto;tab-size:2;scrollbar-width:thin;scrollbar-color:var(--ui-line) transparent}
+.text p{margin:0 8px calc(8px + var(--room,0px));justify-content:space-between}
+@media(max-width:760px){.halves{flex-direction:column}.text{flex:0 0 45%;border-inline-end:0;border-bottom:1px solid var(--ui-line)}.text textarea{padding-bottom:14px}.text p{margin-bottom:8px}}`;
 const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
 const textOf = data => data.lines.map(l => l[1]).join('\n') + data.end;
 /** One version of the document: its text, its lines as a tree, and their IDs in the same order. */
@@ -21,11 +21,11 @@ const version = data => { const text = textOf(data); return { text, ...read(text
 
 artifact.viewer((element, now) => {
   let here = version(now.data), past = now.before ? version(now.before) : null; // past is only there while two versions are compared: here is then what came of it
-  const wrong = el('button', { type: 'button', className: 'wrong', hidden: true }), open = el('button', { type: 'button', textContent: 'Text' });
-  const area = el('textarea', { spellcheck: false, ariaLabel: 'The description', wrap: 'off' }), said_ = el('span'), theirs = el('button', { type: 'button', textContent: 'Drop mine' }), note = el('p', { hidden: true }, said_, theirs);
+  const wrong = el('button', { type: 'button', className: 'ui-button ui-danger wrong', hidden: true }), open = el('button', { type: 'button', className: 'ui-button ui-plain', textContent: 'Text' });
+  const area = el('textarea', { spellcheck: false, ariaLabel: 'The description', wrap: 'off' }), said_ = el('span'), theirs = el('button', { type: 'button', className: 'ui-button', textContent: 'Drop mine' }), note = el('p', { hidden: true }, said_, theirs);
   const half = el('div', { className: 'text', hidden: true }, area, note), drawing = el('div', { className: 'drawing' });
   element.append(el('style', { textContent: css }), el('div', { className: 'strip' }, open, el('span'), wrong), el('div', { className: 'halves' }, half, drawing));
-  note.className = 'strip'; open.setAttribute('aria-pressed', 'false');
+  note.className = 'ui-notice ui-is-wait'; element.classList.add('ui'); open.setAttribute('aria-pressed', 'false');
 
   // ---- The drawing ----
   let problems = [], state = null, model = null; // it already calls while it is being mounted
