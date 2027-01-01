@@ -24,7 +24,7 @@ SV.unpack = text => {
 SV.COMMENT = /(^|\s)#(?![0-9a-f]{6}(\s|$)).*$/i;
 // A line without its comment. In a line of words, such as a note, "#12" and "#design" are words too, and only "# " starts a
 // comment. `typed`: the line stands in a type or a contract, where what looks like a note is a field.
-SV.bare = (raw, typed) => raw.replace(/^\s*about\s+[^\s:]/.test(raw) || !typed && /^\s*(note|about|called|planned|state|limit)\s*:/.test(raw) ? /(^|\s)#(\s.*)?$/ : SV.COMMENT, '');
+SV.bare = (raw, typed) => raw.replace(/^\s*(about|planned)\s+[^\s:]/.test(raw) || !typed && /^\s*(note|about|called|planned|until|steps|state|limit)\s*:|^\s*\w+\s*:\s*((kept\s+)?in part|kept|missing)\s*,/.test(raw) ? /(^|\s)#(\s.*)?$/ : SV.COMMENT, '');
 SV.sameText = (a, b) => { const flat = s => s.split('\n').map(l => SV.bare(l).trimEnd()).filter(Boolean).join('\n'); return flat(a) === flat(b); };
 // Puts the carried documents on the shelf, in front of any other of their name, and says what is wrong inside them.
 SV.carry = (m, carried, ctx, err) => {
@@ -73,7 +73,7 @@ SV.mount = (m, at, sub, line) => {
   for (const n of sub.nodes.values()) if (SV.up(sub, n.name).some(x => sub.nodes.get(x).outside)) away.add(n.name);
   for (const n of sub.nodes.values()) {
     if (away.has(n.name)) continue;
-    m.nodes.set(id(n.name), { ...n, name: id(n.name), label: n.label || n.name, parent: n.parent ? id(n.parent) : at, children: n.children.map(id), shape: n.shape || sub.shapes.get(n.kind) || null, act: n.act, nat: n.nat && { ...n.nat, dead: n.nat.dead && id(n.nat.dead) }, doc: n.doc || sub.name, line });
+    m.nodes.set(id(n.name), { ...n, name: id(n.name), label: n.label || n.name, parent: n.parent ? id(n.parent) : at, children: n.children.map(id), shape: n.shape || sub.shapes.get(n.kind) || null, act: n.act, like: n.like && !away.has(n.like) ? id(n.like) : undefined, nat: n.nat && { ...n.nat, dead: n.nat.dead && id(n.nat.dead) }, doc: n.doc || sub.name, line });
     if (!n.parent) host.children.push(id(n.name));
   }
   for (const [k, v] of sub.twins) m.twins.set(id(k), v);
@@ -98,7 +98,7 @@ SV.mount = (m, at, sub, line) => {
     let k = 0;
     for (const [key, p] of pieces) {
       if (!p.idx.length) continue;
-      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [], ...(f.planned && { planned: f.planned }) }; k++;
+      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [], ...(f.planned && { planned: f.planned }), ...(f.until && { until: f.until }) }; k++;
       if (key === 'base') { if (f.every) g.every = f.every; else { if (away.has(f.when.node)) continue; g.when = { ...f.when, node: id(f.when.node) }; } } else g.when = p.when;
       for (const i of p.idx) {
         const s = f.steps[i], links = s.links.map(l => {

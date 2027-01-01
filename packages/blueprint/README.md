@@ -14,7 +14,9 @@ It prints a link to the viewer, with four of the examples in it. The first start
 
 If there is a folder `blueprint` beside this repository, that is used as it is, and `BLUEPRINT=<path>` takes a checkout somewhere else. Run `bun install` in it once. Artifacts comes along with Blueprint. `ARTIFACTS=<path>` takes a checkout of your own, from commit `0020b2a` on.
 
-It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Documents of `npm run artifacts` can't be opened here, nor the other way round: keep the two folders apart. To take one along, give its text to `describe`. Ctrl-C ends everything it started, and so does any other end of that command.
+It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Documents of `npm run artifacts` can't be opened here, nor the other way round: keep the two folders apart. To take one along, put its text in with `--put`. Ctrl-C ends everything it started, and so does any other end of that command.
+
+`npm run blueprint -- --put shop.txt` puts a file of yours into the server that runs, as `shop`, and the same again puts a newer text in its place. What is still there keeps its identity. A file with a line that can't be read is refused, and so is a library. The rest is as in the [README of packages/artifact](../artifact/README.md#see-it).
 
 ### In Cell
 

@@ -11,13 +11,20 @@ export interface Problem { line: number; message: string }
 /** Not a mistake in the text, but something it says about the system that is worth a look. `at` names the part. */
 export interface Notice { message: string; at: string | null }
 
-export interface Field { name: string; type: string }
+export interface Field {
+  name: string;
+  type: string;
+  /** Not built yet, and when it will be if the text says so. */
+  planned?: string | true;
+}
 export interface SystemType {
   name: string;
   sort: 'entity' | 'message' | 'event';
   fields: Field[];
   /** What it means, in the text's own words. */
   about?: string;
+  /** Not built yet, and when it will be if the text says so. Its fields have a `planned` of their own. */
+  planned?: string | true;
   /** The library it came from, if it wasn't described here. */
   origin?: string;
   status?: Status;
@@ -34,6 +41,12 @@ export interface SystemPart {
   note: string | null;
   /** Not built yet, and when it will be if the text says so. */
   planned?: string | true;
+  /** Goes away, and when. */
+  until?: string;
+  /** The part that it works like. Its lines stand for the way through that one. */
+  like?: string;
+  /** The lines of its contract that it doesn't simply keep, by name. */
+  promise?: Map<string, { name: string; how: 'in part' | 'missing'; why: string | null }>;
   line: number;
   status?: Status;
 }
@@ -50,6 +63,7 @@ export interface SystemFlow {
   name: string;
   label?: string;
   planned?: string | true;
+  until?: string;
   every?: number;
   when?: { node: string; type: string; nth: number; after?: number };
 }
@@ -58,6 +72,8 @@ export interface SystemModel {
   name: string;
   kind: 'system' | 'library';
   about: string;
+  /** The steps of its plan, in order. */
+  steps: string[];
   roots: string[];
   nodes: Map<string, SystemPart>;
   types: Map<string, SystemType>;
@@ -88,6 +104,8 @@ export interface SystemChange {
   node?: string;
   type?: string;
   flow?: string;
+  /** About the steps of the plan. */
+  plan?: boolean;
   /** A document that it carries a copy of. */
   doc?: string;
   link?: { from: string; to: string };

@@ -44,8 +44,31 @@ for (const [name, text] of systems) {
   const text = 'system Plans\n\nentity X\n\nserver One\n  process Two\n    planned\nserver Three\n  note: Later\n  planned: second version\n\nflow Go every 4s\n  planned: in spring\n  Two -> Three: X\nflow Come every 5s\n  planned\n  Three -> Two: X\n', graph = whole(fromText(text)), back = toText(graph).text.replace(/\n\nflow Come/, '\nflow Come');
   ok(back === text && graph.flows[0].props.planned === 'in spring', 'what is planned comes back as planned', back);
   const at = (g, label) => g.nodes.find(n => n.label === label), says = n => `${n.status} ${n.props?.planned}`; ok(says(at(graph, 'Two')) === 'planned undefined' && says(at(graph, 'Three')) === 'planned second version' && says(at(graph, 'One')) === 'undefined undefined', 'its status says so, and its prop when', graph.nodes);
+  const stepped = text.replace('\nentity X', 'steps: in spring, second version\n\nentity X').replace('  planned: in spring\n', '  planned: in spring\n  until: second version\n').replace('server One\n', 'server One\n  until: second version\n'), g2 = whole(fromText(stepped)), b2 = toText(g2).text.replace(/\n\nflow Come/, '\nflow Come'); ok(b2 === stepped && g2.nodes.find(n => n.kind === 'plan').props.steps.map(s => s.name).join() === 'in spring,second version' && g2.nodes.find(n => n.label === 'One').props.until === 'second version' && g2.flows[0].props.until === 'second version' && !compare(stepped, toText(g2, { ids: true }).text).changes.some(c => c.plan), 'so do the steps of a plan, and what goes away', b2);
   const old = { ...graph, nodes: graph.nodes.map(({ status, ...n }) => status ? { ...n, props: { planned: n.props?.planned ?? 'yes' } } : n) }; ok(toText(old).text === toText(graph).text && sorted(whole(fromText(toText(old).text, { had: old }))) === sorted(graph), 'what was stored before it had a status still is, and gets one', toText(old).text);
   const live = { ...graph, nodes: graph.nodes.map(n => n.label === 'One' ? { ...n, status: 'deprecated' } : n) }, built = whole(fromText(toText(live).text.replace('    planned\n', ''), { had: live })); ok(at(built, 'Two').status === undefined && at(built, 'One').status === 'deprecated', 'once it is built it has none, and another status stays', built.nodes);
+}
+
+// The same for a type and for one of its fields.
+{
+  const text = 'system Plans\n\nentity X\n  planned second version\n  id: id\nentity Y\n  planned\nmessage Z\n  x: X\n    planned: in spring\n  n: int\n    planned\n\nserver S\n', graph = whole(fromText(text)), at = id => graph.nodes.find(n => n.id === id);
+  ok(toText(graph).text === text && at('X').status === 'planned' && at('X').props.planned === 'second version' && at('Y').status === 'planned' && !at('Y').props && at('Z').props.fields.map(f => f.planned).join() === 'in spring,yes', 'planned types and fields come back as planned', [toText(graph).text, graph.nodes]);
+  const built = whole(fromText(text.replace('  planned second version\n', '').replace('    planned: in spring\n', ''), { had: graph })).nodes; ok(built.find(n => n.id === 'X').status === undefined && !('planned' in built.find(n => n.id === 'Z').props.fields[0]), 'and once they are built nothing says so');
+}
+
+// One of a part for each of a type.
+{
+  const text = 'system Each\n\nentity Order\n\nserver S\n  copies: one for each Order\nserver T\n  copies: 3\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l).props; ok(toText(graph).text === text && p('S').each === 'Order' && p('S').copies === undefined && p('T').copies === 3, 'one for each of a type comes back', [toText(graph).text, graph.nodes]);
+}
+
+// A part that works like another.
+{
+  const text = 'system Like\n\nserver An agent\n  repeat: safe\n  queue Inbox\nserver Builder\n  like: An agent\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l); ok(toText(graph).text === text && p('Builder').props.like === p('An agent').id && !('repeat' in p('Builder').props), 'works like another comes back, and nothing it has from there', [toText(graph).text, graph.nodes]);
+}
+
+// What a part keeps of its contract.
+{
+  const text = 'system Lacks\n\ncontract Host\n  run: text\n  sleep: text\n\nshape tiny\n  is: Host\n    run: missing\n  box 9 9 9\n\nserver S\n  is: Host\n    sleep: missing\n    run: in part, no folders\ntiny T\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l).props; ok(toText(graph).text === text && p('S').promise.map(k => `${k.name} ${k.how} ${k.why}`).join() === 'sleep missing undefined,run in part no folders' && !p('T'), 'what it lacks of a contract comes back, and its kind\'s own stays with the kind', [toText(graph).text, graph.nodes]);
 }
 
 // Text that names a type says so, which is what Blueprint answers "what depends on this" from. And flows say what starts them.

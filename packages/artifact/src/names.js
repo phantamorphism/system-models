@@ -16,9 +16,10 @@ export function names(node) {
   let r; const inside = up && up.what;
   if (!line) return out;
 
-  if (inside === 'type') { if (/^[\w?]+\s*:/.test(line)) types(value()); return out; }
+  if (inside === 'type') { if (node.parent !== up && /^planned(\s*:|$)/.test(line)) return out; if (/^[\w?]+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'contract') { if (/^\w+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'shape') {
+    if (node.parent !== up && /^\w+\s*:\s*((kept )?in part|kept|missing)\s*(,|$)/.test(line)) return out;
     if (/^(like|in)\s*:/.test(line) || NATURE.test(line)) each('kind', value()); else if (/^is\s*:/.test(line)) each('contract', value());
     else if ((r = line.match(/^(icon )([a-z]\w*)/))) add('look', r[2], r[1].length);
     return out;
@@ -34,14 +35,16 @@ export function names(node) {
   if (inside === 'flow') { step(0); return out; }
   if (inside === 'part') {
     if (up.kind === 'interface' && !/^(note|is|uses)\s*:/.test(line) && /^\w+\s*:/.test(line)) { types(value()); return out; }
+    if (node.parent !== up && /^is\s*:/.test(said(node.parent.text)) && /^\w+\s*:\s*((kept )?in part|kept|missing)\s*(,|$)/.test(line)) return out; // what it keeps of a contract
     if (NATURE.test(line)) { each('kind', value()); return out; }
-    if (/^dead letters\s*:/.test(line)) { add('part', line.slice(value()), value()); return out; }
+    if (/^(dead letters|like)\s*:/.test(line)) { add('part', line.slice(value()), value()); return out; }
     if (/^uses\s*:/.test(line)) { each('part', value()); return out; }
     if (/^exposes\s*:/.test(line)) { each('child', value()); return out; }
     if (/^(takes|gives)\s*:/.test(line)) { types(value()); return out; }
     if (/^is\s*:/.test(line)) { each('contract', value()); return out; }
     if (/^from\s*:/.test(line)) { add('system', line.slice(value()), value()); return out; }
     if (/^does\s*:/.test(line)) { each('does', value()); return out; }
+    if ((r = line.match(/^(copies\s*:\s*one for each )(\w+)$/))) { add('type', r[2], r[1].length); return out; }
     if (/^(state|note|delivers|keeps|retries|works|lag|limit|repeat|fails|copies|planned)\s*:/.test(line)) return out;
   } else {
     if ((r = line.match(/^((system|library)\s+)(\S.*)$/))) { add('system', r[3], r[1].length, true); return out; }

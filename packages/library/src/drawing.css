@@ -50,7 +50,7 @@
 .removed .t,.removed .l,.removed .r,.removed .body,.removed .ball,.removed .st,.removed .sl,.removed .sr{fill:var(--c1);fill-opacity:.12;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 3}
 .removed .hoop,.removed .hoopb,.removed .hoope{stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 3}
 .removed .screen,.removed .fade,.removed .slot,.removed .ink,.removed .dark,.removed .dim,.removed .bar,.removed .dark2{fill:none}
-.gone{stroke-dasharray:2 8;stroke-opacity:.6}
+.gone{stroke-dasharray:2 8;stroke-opacity:.6}.slab.past .floor{fill-opacity:.4}
 .floor{fill:var(--ink);font-weight:700;fill-opacity:.78}.added .floor{fill:var(--ground);fill-opacity:1}
 .name text{fill:var(--ink);font-weight:700;paint-order:stroke;stroke:var(--ground);stroke-width:3.5px;stroke-linejoin:round}
 .name.ext text{fill:var(--mute)}.name.removed text{font-style:italic;font-weight:500;fill:var(--mute)}
@@ -66,14 +66,16 @@
 .ml{fill:none;stroke:#17161a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.ml.light{stroke:#fff}.word{fill:#17161a;font-weight:800}
 .removed .ml,.removed .word{opacity:.35}
 .item.out .hop{opacity:.7}
-/* Not built yet: there, but only just */
+/* Not built yet: there, but only just. Gone by then: an outline, as in What changed */
 .item.planned .hop,.slab.planned{opacity:.4}.lane.planned{stroke-opacity:.45}.tip.planned{fill-opacity:.45}.road.planned{stroke-opacity:.5}
 .name.planned text{font-style:italic;font-weight:600;fill:var(--mute)}.chip.planned text{fill:var(--mute);font-style:italic}.chip.planned rect{stroke-dasharray:3 3}
+.card.planned .sheet{stroke-dasharray:5 5}.card.planned text,.field.planned text{font-style:italic;opacity:.5}.card.planned>rect:not(.sheet),.card.planned>g:not(.field){opacity:.5}.rel.planned{stroke-opacity:.4}
 .pk{stroke:var(--ink)}.hk{fill:var(--ink)}.lane.uses{stroke-width:2.4}.lane.does{stroke-width:3.4;stroke-dasharray:.1 8;stroke-linecap:round}.lane.keeps{stroke-width:2.4;stroke-dasharray:6 5;stroke-linecap:butt}
 .brace{fill:none;stroke:#17161a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .plate{fill:#17161a;stroke:#fffefc;stroke-width:.7}.plated{fill:#fff;font-weight:700}
 .removed .plate{fill:none;stroke:var(--mute)}.removed .plated{fill:var(--mute)}.removed .brace{opacity:.35}
-.lane.uses.fresh,.lane.keeps.fresh{stroke-width:6}
+.lane.like{stroke-width:2.4;stroke-dasharray:12 5 1.5 5;stroke-linecap:butt}
+.lane.uses.fresh,.lane.like.fresh,.lane.keeps.fresh{stroke-width:6}
 .cf{stroke-width:0}.cf.face{fill:var(--c2)}.cf.ink{fill:var(--ink)}.t.ik{fill:var(--i1);stroke:var(--i1)}.r.ik{fill:var(--i2);stroke:var(--i2)}.l.ik{fill:var(--i2);stroke:var(--i2)}.cl.cf{fill:none!important;stroke-linecap:round;stroke-linejoin:round}.cl.l{stroke:var(--c2)}.cl.t{stroke:var(--c1)}.cl.ink{stroke:var(--ink)}.cl.slot{stroke:var(--slot)}.cl.dark2{stroke:#1c1a20}
 .asis{fill:#fffefc}.ll{fill:none!important;stroke-linecap:round;stroke-linejoin:round;stroke:#fffefc}
 .removed .cf.ink,.removed .pub{opacity:.3}

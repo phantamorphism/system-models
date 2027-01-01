@@ -14,6 +14,12 @@ It starts a server on this machine with two sample documents, and prints a link 
 
 Everything runs under the one command: the server, and a small helper that starts Claude Code or Codex for each message. Both listen on this machine only, and the helper takes nothing but requests that the server has signed. Ctrl-C ends all of it, and so does any other end of that command. If something runs on port 8798 already, it says so and doesn't start. `--port 9000` takes another port. The documents are in `packages/artifact/example/.wrangler/state/` and stay there, and `--state <folder>` keeps them somewhere else.
 
+**A file of yours** goes into the server that runs with one command, from any folder of the repository:
+
+    npm run artifacts -- --put shop.txt
+
+The document is called what the file is called, here `shop`, and the command prints a link to it. The same command again, after the file has changed, puts the new text in its place. That is one change in its history, so what was there before can be brought back, also what others changed in the meantime. It names each line that can't be read. `--port` says which server, if it isn't on 8798. It has to be one that was started from this copy of the repository, because the secret is there.
+
 ### In Cell
 
 It also opens in [Cell](https://github.com/phantamorphism/workerd-desktop), in a window, with no server to start yourself. Cell gets it from Git, with Node and npm, and says when there is a new version:
@@ -28,7 +34,7 @@ From a folder of yours, to work on it, from the top of the repository:
 
 - **`--documents` only reads** `packages/artifact/example/.wrangler/state`, or what `--state <folder>` names. Do it before the app runs, or stop it in Cell first. If the app has documents already nothing happens, unless you add `--replace`, which puts those aside. From then on the two go their own ways.
 - **The chat** is the one of artifacts in Cell, with Claude Code from this machine, or an API key in the app's settings there.
-- **Agents from outside can't connect**, such as Claude Code over MCP, because Cell lets in only the app's own windows. Use `npm run artifacts` for that.
+- **Agents from outside can't connect**, such as Claude Code over MCP, because Cell lets in only the app's own windows. `--put` can't either. Use `npm run artifacts` for both, or give the text to the chat in the app.
 - `ARTIFACTS=<path>` works as above. The app goes on using that folder.
 
 What makes it an app is `artifacts/desktop`. `app.json` at the top of the repository and `cell/` are all there is here.
@@ -88,7 +94,7 @@ One node for each line, inside the node of the line it is indented under. So his
 | `src/names.js` | where a description names something |
 | `src/type.js` | the type: schema, commands, checks, plain view |
 | `src/viewer.js` | the script for the browser |
-| `example/` | the server that `npm run artifacts` starts |
+| `example/` | the server that `npm run artifacts` starts, and `--put` |
 | `cell/` | the app for Cell, and what `npm run cell` does |
 
 `npm test` needs nothing from artifacts. `npm run artifacts -- --check` runs the type in the real server, with the simulated browser that artifacts has for its tests. After that, `npm run test:start -w system-models-artifact` starts and ends `npm run artifacts` in every way it can end, and looks for processes that stay behind. In both, a small program stands in for Claude Code. `npm run cell -- --check` takes documents with a history from one to the other and compares all of it.

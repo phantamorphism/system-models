@@ -31,10 +31,13 @@ SV.carryOut = (m, ctx, err) => {
     const who = done(p), around = SV.up(d, p).slice(1).find(x => done(x).length), x = { name: p, by: who, alike: alike.has(p), around: who.length || !around ? null : around, lost: [], other: [] };
     x.how = stands(p) ? 'outside' : who.length ? who.every(later) ? 'later' : 'done' : covered(p) ? 'inside' : n.children.length && reached(p) ? 'partly' : around ? 'around' : SV.planned(d, p) ? 'notyet' : 'missing'; out.set(p, x);
     const { ins, outs } = crossing(d, [p]); x.gets = [...ins.keys()]; x.sends = [...outs.keys()]; if (!who.length || x.how === 'outside') continue;
-    // What it is like. Whatever stands inside those who do it counts too.
-    const all = uniq(who.flatMap(w => [w, ...[...m.nodes.keys()].filter(k => SV.up(m, k).includes(w))])).map(k => m.nodes.get(k)), want = n.nat || {}, have = k => uniq(all.map(a => (a.nat || {})[k]).filter(v => v !== undefined && v !== null));
-    const say = { delivers: v => `delivers ${v}`, keeps: v => `keeps what nobody has taken for ${v}`, retries: v => `tries again ${v === 1 ? 'once' : `${v} times`}`, works: v => `works on ${v} at a time` };
+    // What it is like. Whatever stands inside those who do it counts too, and inside what they work like.
+    const as = who.flatMap(w => m.nodes.get(w).like || []), all = uniq([...who, ...as].flatMap(w => [w, ...[...m.nodes.keys()].filter(k => SV.up(m, k).includes(w))])).map(k => m.nodes.get(k)), want = n.nat || {}, have = k => uniq((k === 'each' ? who.flatMap(w => SV.up(m, w)).map(w => m.nodes.get(w)).concat(all) : all).map(a => (a.nat || {})[k]).filter(v => v !== undefined && v !== null));
+    const say = { delivers: v => `delivers ${v}`, keeps: v => `keeps what nobody has taken for ${v}`, retries: v => `tries again ${v === 1 ? 'once' : `${v} times`}`, works: v => `works on ${v} at a time`, each: v => `is there once for each ${v}` };
     for (const k in say) { const v = want[k], h = have(k); if (v === undefined || v === null || k === 'retries' && !v || h.includes(v)) continue; if (h.length) x.other.push(`${say[k](v)}. Here it ${say[k](h[0])}`); else x.lost.push(say[k](v)); }
+    if (n.is && d.contracts.has(n.is)) { const keep = all.filter(a => [a.is, ...(a.also || [])].includes(n.is)); for (const { name: r } of keep.length ? d.contracts.get(n.is).rules : []) { // what a platform has no way to do
+      const q = keep.map(a => a.promise && a.promise.get(r)); if (n.promise && n.promise.has(r) || q.some(k => !k)) continue; const part = q.find(k => k.how === 'in part'); if (part) x.other.push(`keeps ${r} of ${n.is}. Here it keeps it in part${part.why ? `: ${part.why}` : ''}`); else x.lost.push(`${r}, of ${n.is}`);
+    } }
     if (want.dead && !have('dead').length) x.lost.push(`what is given up on goes to ${D(want.dead)}`);
     if (want.repeat && !have('repeat').length) x.lost.push('getting the same thing twice does no harm');
     // What it gets and sends. What passes between two parts that one thing does here is its own business now.

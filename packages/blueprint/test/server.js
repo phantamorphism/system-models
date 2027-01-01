@@ -1,6 +1,7 @@
 // The type in the real server, on Blueprint: what an agent does with it over its tools. "npm run blueprint -- --check".
 import { compare, parse } from '../../library/src/parse.js';
 import { documents } from '../../examples/read.js';
+import { puts } from '../../artifact/test/put.mjs';
 
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x, null, 1)); throw new Error(s); } console.log('ok', s); };
 const all = documents.map(d => d.text), START = `system Bakery
@@ -27,7 +28,7 @@ flow Bake when The oven gets Order
   The oven -> Shelf: Bread
 `;
 
-export async function run({ client }) {
+export async function run({ client, base }) {
   const { contentOf } = await import('../dist/core.js'), mia = { id: 'mia', name: 'Mia' }, as = (agent, name) => client.as({ agent, name, for: mia, session: agent }, { share: 'edit', max: 'manage' }), a = as('one', 'One'), b = as('two', 'Two');
   const good = async (who, name, input) => { const r = await who.call(name, input); if (!r.ok) ok(false, `${name} works`, r); return r.text; }, bad = async (name, input, words, what) => { const r = await a.call(name, input); ok(!r.ok && words.test(r.text), what, r); };
   const ask = (artifact, q, ...words) => good(b, 'artifact_systemmodel_query', { artifact, ask: q, words }), graph = async name => JSON.parse((await good(b, 'artifact_read', { artifact: name })).replace(/\n#! .*/g, '')), text = async name => (await ask(name, 'text')).replace(/\n#! .*/g, '');
@@ -41,6 +42,8 @@ export async function run({ client }) {
     ok(!changes.length && (issues.match(/worth-a-look/g) || []).length === said, `${d.name}: in the server and back, with the ${said} things that are worth a look`, { changes, issues, back });
   }
 
+  await puts({ client, base, start: '../../blueprint/example/start.js', unread: 'refused' });
+
   await good(a, 'artifact_create', { artifact: 'bakery', type: 'systemmodel', title: 'Bakery' });
   await bad('artifact_systemmodel_describe', { artifact: 'bakery', text: START.replace('Counter -> The oven', 'Counter -> The owen') }, /line 20.*owen/s, 'a description with a mistake changes nothing, and says where it is');
   await good(a, 'artifact_systemmodel_describe', { artifact: 'bakery', text: START });
@@ -49,6 +52,10 @@ export async function run({ client }) {
   await good(a, 'artifact_systemmodel_describe', { artifact: 'bakery', text: START.replace('person Guest', 'person Guest\n  note: Hungry').replace(/database Shelf/, 'database Shelf\n  copies: 2') });
   g = await graph('bakery'); ok(g.edges.find(e => e.to === 'shelf').id === line.id && g.nodes.find(n => n.id === 'shelf').props.copies === 2, 'described again, what is still there keeps its id');
 
+  await good(a, 'artifact_systemmodel_describe', { artifact: 'bakery', text: (await text('bakery')).replace('  id: id\n', '  planned in May\n  id: id\n').replace('  bread: Bread\n', '  bread: Bread\n    planned\n') }); ok(/entity Bread as page\n {2}planned in May\n {2}id: id\n/.test(await text('bakery')) && / {2}bread: Bread\n {4}planned\n/.test(await text('bakery')), 'a type and a field that aren\'t built yet', await text('bakery'));
+  await edit('bakery', { op: 'updateNode', id: 'shelf', set: { props: { ...(await graph('bakery')).nodes.find(n => n.id === 'shelf').props, copies: null, each: 'Bread' } } }); ok(/database Shelf\n {2}copies: one for each Bread\n/.test(await text('bakery')), 'one of a part for each of a type', await text('bakery'));
+  await edit('bakery', { op: 'addNode', node: { id: 'till', kind: 'server', label: 'Till', props: { like: 'counter' } } }); ok(/server Till\n {2}like: Counter\n/.test(await text('bakery')), 'a part that works like another', await text('bakery'));
+  await good(a, 'artifact_systemmodel_describe', { artifact: 'bakery', text: (await text('bakery')).replace('server Till\n', 'server Till\n  is: Seller\n    refund: in part, same day\n    sell: kept\n').replace('\nperson Guest', '\ncontract Seller\n  sell: Order\n  refund: Order\n\nperson Guest') }); ok(/ {2}is: Seller\n {4}refund: in part, same day\n {4}sell: kept\n/.test(await text('bakery')), 'what a part keeps of its contract', await text('bakery'));
   await edit('bakery', { op: 'updateNode', id: 'counter', set: { label: 'Front desk' } }); ok(/cfworker Front desk/.test(await text('bakery')) && /Guest -> Front desk: Order/.test(await text('bakery')), 'one word gives a part another name, everywhere');
   await edit('bakery', { op: 'updateNode', id: 'counter', set: { label: 'Order' } }); ok(/cfworker Order\n/.test(await text('bakery')) && /Guest -> Order: Order/.test(await text('bakery')), 'also the name of the message that it gets'); await edit('bakery', { op: 'updateNode', id: 'counter', set: { label: 'Front desk' } });
   await bad('artifact_systemmodel_edit', { artifact: 'bakery', ops: [{ op: 'addEdge', edge: { from: 'shelf', to: 'guest', kind: 'message', props: { type: 'Bred' } } }] }, /Bred/, 'a line that carries something unknown is refused');

@@ -23,6 +23,10 @@ for (const d of documents) {
 ok(true, `whatever is renamed, the text still says the same: ${Object.entries(count).map(([k, n]) => `${n} ${k}`).join(', ')}`);
 
 const on = (text, ...a) => { const { items } = read(text), r = rename(items, ...a); return r.why ? r : { ...r, text: apply(items, r) }; };
+const each = on('system A\nentity Order\nserver S\n  copies: one for each Order\n', 'Order', 'Sale', 'type'); ok(each.text.includes('copies: one for each Sale\n'), 'one for each of a type follows its name', each);
+const same = on('system A\nserver An agent\nserver S\n  like: An agent\n', 'An agent', 'A helper', 'part'); ok(same.text.includes('  like: A helper\n'), 'what a part works like follows its name', same);
+const lacks = on('system A\nentity missing\ncontract C\n  takes: int\nserver S\n  is: C\n    takes: missing\n', 'missing', 'gone', 'type'); ok(lacks.text.includes('    takes: missing\n'), 'and what is missing of a contract is no name', lacks);
+const plan = on('system A\nentity Order\n  x: Order\n    planned: Order of May\n  planned: Order\n', 'Order', 'Sale', 'type'); ok(plan.text === 'system A\nentity Sale\n  x: Sale\n    planned: Order of May\n  planned: Sale\n', 'when a field will be built names no type', plan);
 const TEXT = `system Shop
 entity Order as page
   id: id

@@ -17,10 +17,12 @@
 /* What floats over the drawing */
 .float{display:flex;align-items:center;gap:2px;padding:3px;border-radius:var(--ui-round-button);background:var(--ui-field);color:var(--ui-text);box-shadow:var(--ui-shadow-sheet)}
 .float:not(:has(button:not([hidden]))){display:none}
-#tools{position:absolute;right:12px;top:10px}
+.float select.ui-input{min-height:var(--ui-size-control);max-width:190px;border-color:transparent;border-radius:var(--ui-round-button);background-color:transparent;font-size:var(--ui-size-text)}@media(pointer:coarse){.float select.ui-input{font-size:16px}} /* or a phone zooms in on it */
+#tools{position:absolute;right:12px;top:10px;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:flex-end;z-index:1}
 #zoom{position:absolute;right:12px;bottom:calc(12px + var(--foot,0px));display:flex;gap:var(--ui-space-2)}
 #crumbs{position:absolute;left:12px;top:10px;right:12px;display:flex;flex-wrap:wrap;align-items:center;min-height:calc(var(--ui-size-control) + 6px);pointer-events:none;color:var(--ui-soft);font:var(--ui-size-text)/var(--ui-leading) var(--ui-font)}
 .tools #crumbs{right:210px}.tools.three #crumbs{right:350px}@container(max-width:652px){.tools.three #crumbs{top:50px;right:12px}}
+.tools.more #crumbs{right:540px}@container(max-width:900px){.tools.more #crumbs{top:50px;right:12px}}@container(max-width:480px){.tools.more #crumbs{top:86px}}
 #crumbs>*{pointer-events:auto}
 #crumbs i{color:var(--ui-soft);font-style:normal}
 #crumbs [aria-current=true]{color:var(--ui-text);font-size:var(--ui-size-title);font-weight:var(--ui-weight-strong)}
@@ -56,11 +58,12 @@ div.row{cursor:default}div.row:not(.live):hover{background:none}
 .core div{min-height:18px;margin-top:3px;color:var(--ui-soft);font-size:var(--ui-size-small)}
 .asks small{display:block;color:var(--ui-soft);font:var(--ui-size-small)/1.5 var(--ui-mono);overflow-wrap:anywhere}
 .shape{margin-top:14px;white-space:normal;overflow-wrap:anywhere;line-height:1.75}aside .ui-code{font-size:var(--ui-size-text)}
+.shape small{color:var(--ui-soft);font-family:var(--ui-font);font-size:var(--ui-size-small)}.shape .plus small{color:inherit}
 .shape button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;text-decoration-color:var(--c)}
 .shape .plus{margin:0 -6px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--ground)}.shape .minus{color:var(--ui-soft);text-decoration:line-through}
 .mk{width:14px;height:14px;border-radius:4px;background:var(--ink)}.mk.removed{background:none;border:1.5px dashed var(--ui-soft)}.mk.changed{background:linear-gradient(135deg,var(--ink) 50%,transparent 50%);border:1.5px solid var(--ink)}
 .go{width:100%;margin-top:14px}
-.plain,.ops{margin:0;padding:0;list-style:none}.plain li{margin:0 0 4px}.ops li{display:flex;gap:10px;align-items:baseline;margin:0 0 4px;color:var(--ui-soft)}.ops li b{font-weight:400}.ops li small{font:var(--ui-size-small) var(--ui-mono)}.ops .used{color:var(--ui-text)}.ops .used b{font-weight:var(--ui-weight-strong)}#tale{margin-top:8px}
+.plain,.ops{margin:0;padding:0;list-style:none}.plain li{margin:0 0 4px}.ops li{display:flex;gap:10px;align-items:baseline;margin:0 0 4px;color:var(--ui-soft)}.ops li b{font-weight:400}.ops li small{font:var(--ui-size-small) var(--ui-mono)}.ops li.missing b,.ops li.missing small:not(.how){text-decoration:line-through;color:var(--ui-soft)}.ops li .how{margin-inline-start:auto;text-align:end;font-family:var(--ui-font);color:var(--ui-text)}.ops .used{color:var(--ui-text)}.ops .used b{font-weight:var(--ui-weight-strong)}#tale{margin-top:8px}
 @container(max-width:1000px){.both #key{display:var(--key,none)}}@container(max-width:652px){#key{display:var(--key,none)}}
 @container(max-width:760px){#body.both{grid-template:minmax(0,1fr) minmax(0,40%)/minmax(0,1fr)}.both #view{--foot:0px}.both aside{border-inline-start:0;border-top:1px solid var(--ui-line)}}
 /* For a moment, under what the host lights up */

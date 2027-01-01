@@ -5,8 +5,8 @@
 const CALM = 6, AT_ONCE = 6, LINE = 8, HOLD = 500;
 import { SV } from './sv.js';
 SV.Sim = class {
-  constructor(m, { built = false } = {}) { // built: without what is only planned. Whatever waits for that then never happens
-    this.m = m; this.off = built ? l => SV.plannedLine(m, l) : () => false; this.flows = built ? m.flows.filter(f => !f.planned) : m.flows; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
+  constructor(m, { built = false, step = built ? 0 : null } = {}) { // step: as it is at that point of the plan, without what isn't built yet or is gone by then. Whatever waits for that never happens. built: as it is today
+    this.m = m; this.off = step === null ? () => false : l => !!SV.awayLine(m, l, step); this.flows = step === null ? m.flows : m.flows.filter(f => !SV.awayFlow(m, f, step)); this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
     this.stale = {}; this.line = {}; this.busy = {}; this.fresh = {}; this.sent = {}; this.came = {}; this.tale = {};
     this.flows.forEach((f, i) => { f.runs = 0; f.busy = 0; f.wait = []; f.seen = 0; if (f.every) this.later(.1 + i * .9, () => this.tick(f)); });
   }
@@ -49,11 +49,12 @@ SV.Sim = class {
   }
   arrive(run, i, link, x) { // waits its turn, if whoever takes it works on a few at a time
     const to = this.host(link.to, link.from, 'works'), n = this.nat(to); if (!n.works) return this.take(run, i, link, x, 1);
-    const most = n.works * (n.copies || 1), line = this.line[to] = this.line[to] || []; this.busy[to] = this.busy[to] || 0;
-    const work = () => { this.busy[to]++; this.later(1.1, () => { this.busy[to]--; const next = line.shift(); this.hit(to, null); if (next) next.work(); }); this.take(run, i, link, x, 1); };
-    if (this.busy[to] < most) return work();
-    if (line.length < HOLD) { line.push({ work, hue: this.hue(link) }); this.hit(to, null); this.tell(to, 'waited'); } else { this.tell(to, 'skipped'); this.close(run); }
+    const most = n.works * (n.copies || 1), line = this.line[to] = this.line[to] || [], who = this.which(run, x, n.each, to), busy = this.busy; // one for each order has its own turn for each of them
+    const work = () => { busy[who] = (busy[who] || 0) + 1; this.later(1.1, () => { if (!--busy[who]) delete busy[who]; const j = line.findIndex(w => w.who === who), [next] = j < 0 ? [] : line.splice(j, 1); this.hit(to, null); if (next) next.work(); }); this.take(run, i, link, x, 1); };
+    if ((busy[who] || 0) < most) return work();
+    if (line.length < HOLD) { line.push({ who, work, hue: this.hue(link) }); this.hit(to, null); this.tell(to, 'waited'); } else { this.tell(to, 'skipped'); this.close(run); }
   }
+  which(run, x, each, to) { if (!each) return to; const key = this.m.types.get(each)?.entity || each, id = x.key === key ? x.id : run.ents[key]?.id; return id === undefined ? to : `${to}|${id}`; }
   take(run, i, link, x, go) { // or drops it, and what happens then depends on who sent it
     const to = this.host(link.to, link.from, 'fails'), n = this.nat(to), from = this.nat(link.from), stubborn = from.keeps && from.retries === undefined; if (go === 1) this.came[to] = (this.came[to] || 0) + 1;
     const nth = n.fails ? this.came[to] / n.fails : .5, bad = go > 1 || Number.isInteger(nth), hopeless = !stubborn && Number.isInteger(nth) && nth % 2 === 0;
