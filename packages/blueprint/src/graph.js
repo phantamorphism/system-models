@@ -7,7 +7,8 @@ import { read, said } from '../../artifact/src/lines.js';
 import { partKind } from './vocabulary.js';
 
 /** The nodes that aren't parts. They live in one node of their own, so that they don't stand between the parts. */
-export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document', 'plan'], SHELF = 'types';
+export const DEFS = ['entity', 'message', 'event', 'contract', 'look', 'icon', 'document', 'plan'];
+export const SHELF = 'types';
 export const isPart = n => n.kind !== 'shelf' && !DEFS.includes(n.kind);
 /** Where a lot of them stand that nobody grouped, apart by what they are. They come and go by themselves, so a description doesn't name them. */
 const SORTED = { entity: ['sorted.entities', 'Entities'], message: ['sorted.messages', 'Messages'], event: ['sorted.events', 'Events'], contract: ['sorted.contracts', 'Contracts'], look: ['sorted.looks', 'Looks and icons'], icon: ['sorted.looks', 'Looks and icons'] };
