@@ -97,7 +97,7 @@ A text that is wrong or half written never throws.
 | `packages/artifact/` | `system-models-artifact`: system models as a type of [artifacts](https://github.com/phantamorphism/artifacts), documents that agents and people edit together. `npm run artifacts` shows it |
 | `packages/blueprint/` | System models as a graph, on top of Blueprint, which is not in this repository. See its [README](packages/blueprint/README.md). |
 | `FORMAT.md` | the whole language, written so that an agent can use it |
-| `tools/look.cjs` | checks one description and draws every level of it as PNG |
+| `tools/look.cjs` | checks one description and draws every level of it as PNG. What it uses is found beside it, then in the examples |
 | `tools/icons.cjs` | turns SVG icons into lines of a description |
 | `tools/read-code.cjs` | reads a TypeScript project and prints its modules, interfaces and dependencies |
 | `tools/bundle.mjs` | joins the modules into single files for the builds |
