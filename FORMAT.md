@@ -45,6 +45,10 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
           planned
           Articles -> Summaries: Article
 
+- Linking to a container enters it through its first child.
+- `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
+- `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
+- `new` before a type starts a fresh one. `+ink`, `+box`, `+text` mark a picture as it passes.
 - A plan can have steps, in their order, on one line at the left edge. `planned` and `until` then name them:
 
       steps: Web shop, Kitchen screen, No more paper
@@ -64,10 +68,6 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - `until: second version` works without steps too, and then there is **Today** and **Later**.
   - In a system that stands in another, steps of the same name are the same. The list is that of the outer one.
 
-- Linking to a container enters it through its first child.
-- `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
-- `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
-- `new` before a type starts a fresh one. `+ink`, `+box`, `+text` mark a picture as it passes.
 - The entities are also drawn as a data model, an ERD: a card for each with its fields, and a line from each field that names another entity. The type says how many: `User` one, `User?` none or one, `User[]` any number, `User | Team` one of the two.
   - A field doesn't say how many share what it names, so its own end of the line is drawn as any number. Two entities that name each other get a line for each field, marked only at the end that the field speaks of.
   - Messages and events aren't in it. A system can be nothing but its entities, with no parts or flows yet.

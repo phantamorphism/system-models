@@ -247,7 +247,12 @@ const askedRow = (x, s) => `<button class="ui-item row" data-does="${esc(x.name)
 const doing = n => { const all = model.design ? [...model.design.parts.values()].filter(x => x.how !== 'outside' && x.by.includes(n.name)) : []; return all.length ? `<h3 class="ui-label">Does, in ${esc(model.design.name)}</h3>` + all.map(x => askedRow(x, lostOf(x) || 'all it asked for')).join('') : ''; };
 const SAY = { missing: 'nothing here does it', later: 'not built yet', notyet: 'not built yet, in the design either' };
 const designRow = x => askedRow(x, [SAY[x.how] && !x.by.length ? SAY[x.how] : x.by.length ? `by ${x.by.map(L).join(', ')}${x.how === 'later' ? ', not built yet' : ''}` : `nothing by name, ${x.around ? `somewhere in what does ${SV.label(model.design.model, x.around)}` : 'by its parts'}`, lostOf(x)].filter(Boolean).join('. '));
-const designs = () => model.design ? `<h3 class="ui-label">How it does ${esc(model.design.name)}</h3>` + SV.designList(model).map(designRow).join('') : '';
+const planned = () => { // the points of the plan, each with what it brings and what goes
+  const all = SV.points(model), say = i => { const { comes, goes } = SV.moves(model, i); return [comes.length && `New: ${comes.join(', ')}`, goes.length && `Gone: ${goes.join(', ')}`].filter(Boolean).join('. ') || (i ? 'Nothing comes or goes' : 'As it is now'); };
+  return all.length ? '<h3 class="ui-label">The plan</h3>' + all.map((t, i) => `<button class="ui-item row" data-point="${i}" aria-current="${i === step}"><b>${esc(pointName(t, i))}</b><small>${esc(say(i))}</small></button>`).join('') : '';
+};
+const pointName = (t, i) => i && i <= model.steps.length ? `${i}. ${t}` : t;
+const designs = () => planned() + (model.design ? `<h3 class="ui-label">How it does ${esc(model.design.name)}</h3>` + SV.designList(model).map(designRow).join('') : '');
 function designPanel(x) { // one part of the design: what it asked for, what does it here, what was lost
   const d = model.design.model, n = d.nodes.get(x.name), D = k => SV.label(d, k), want = [...SV.natureWords(d, n), ...(x.gets.length ? [['Gets', x.gets.join(', ')]] : []), ...(x.sends.length ? [['Sends', x.sends.join(', ')]] : []), ...(n.state.length ? [['Holds', n.state.join(', ')]] : [])], plainly = k => d.shapes.has(k) ? d.shapes.get(k).about || a(k) : SV.kindOf(k) === 'block' && k !== 'block' ? a(k) : SV.forms[SV.kindOf(k)][0];
   const things = (h, list, none) => `<h3 class="ui-label">${h}</h3>` + (list.length ? `<ul class="plain">${list.map(s => `<li>${esc(cap(s))}</li>`).join('')}</ul>` : none ? `<p>${none}</p>` : '');
@@ -296,13 +301,8 @@ function libraryPanel() {
     + (c.length ? '<h3 class="ui-label">Contracts</h3>' + c.map(x => `<div class="ui-item row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
 }
 const reach = () => model.deps.size ? '<h3 class="ui-label">Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : model.does && model.does.name === n ? 'the design that it carries out' : 'a system that stands inside it')).join('') : '';
-const planned = () => { // the points of the plan, each with what it brings and what goes
-  const all = SV.points(model), say = i => { const { comes, goes } = SV.moves(model, i); return [comes.length && `New: ${comes.join(', ')}`, goes.length && `Gone: ${goes.join(', ')}`].filter(Boolean).join('. ') || (i ? 'Nothing comes or goes' : 'As it is now'); };
-  return all.length ? '<h3 class="ui-label">The plan</h3>' + all.map((t, i) => `<button class="ui-item row" data-point="${i}" aria-current="${i === step}"><b>${esc(pointName(t, i))}</b><small>${esc(say(i))}</small></button>`).join('') : '';
-};
-const pointName = (t, i) => i && i <= model.steps.length ? `${i}. ${t}` : t;
 function systemPanel() {
-  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${planned()}${designs()}<h3 class="ui-label">Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}${f.until ? ', goes away' : ''}</small></button>`).join('')
+  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${designs()}<h3 class="ui-label">Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join('')
     + `<h3 class="ui-label">What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
     + `<h3 class="ui-label">Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="ui-item row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
