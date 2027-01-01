@@ -1,7 +1,8 @@
 system Real code
 about Read from the source of @puppeteer/browsers 2.12.0, the tool that downloads browsers for tests. Google, Apache-2.0
 # The types and the code are printed by tools/read-code.cjs from the .ts files in the npm package, and not touched since:
-#   node tools/read-code.cjs 2.12.0/src --with 2.11.2/src --host "process Install command"
+#   node tools/read-code.cjs 2.12.0/src --with 2.11.2/src --host "process Install command" \
+#     --files https://github.com/puppeteer/puppeteer/blob/browsers-v2.12.0/packages/browsers/src
 
 entity DownloadOptions
   browser: Browser
@@ -50,55 +51,73 @@ contract Process
   waitForLineOutput: RegExp, timeout? -> text
 
 process Install command
+  file: https://github.com/puppeteer/puppeteer/blob/browsers-v2.12.0/packages/browsers/src
   module Cache.ts
+    file: Cache.ts
     exposes: InstalledBrowser, Cache
     class InstalledBrowser
+      file: Cache.ts:26
       is: InstalledBrowser
       uses: Cache
     class Cache
+      file: Cache.ts:120
       is: Cache
       uses: InstalledBrowser, browser-data
   module CLI.ts
+    file: CLI.ts
     exposes: CLI
     class CLI
+      file: CLI.ts:55
       state: allow cache path override
       is: CLI
       uses: Cache, InstalledBrowser, browser-data, install, launch and others
   module DefaultProvider.ts
+    file: DefaultProvider.ts
     exposes: DefaultProvider
     class DefaultProvider
       note: Default provider implementation that uses default sources
       is: BrowserProvider
+      file: DefaultProvider.ts:20
       uses: browser-data
   module fileUtil.ts
     note: Offers unpackArchive
+    file: fileUtil.ts
   module httpUtil.ts
     note: Offers headHttpRequest, downloadFile, getJSON, getText
+    file: httpUtil.ts
   module install.ts
     note: Also offers getInstalledBrowsers, uninstall, canDownload
+    file: install.ts
     exposes: install
     function install
       note: Downloads and unpacks the browser archive according to the InstallOptions
+      file: install.ts:278
       takes: InstallOptions
       uses: BrowserProvider, Cache, DefaultProvider, InstalledBrowser, fileUtil.ts, httpUtil.ts
   module launch.ts
+    file: launch.ts
     exposes: Process, launch and others
     class Process
+      file: launch.ts:277
       state: exited, hooks ran, logs
       is: Process
     function launch and others
       note: computeSystemExecutablePath, computeExecutablePath, launch
+      file: launch.ts
       uses: Cache, Process, browser-data
   module provider.ts
+    file: provider.ts
     exposes: BrowserProvider
     interface BrowserProvider
       note: Interface for custom browser provider implementations
+      file: provider.ts:60
       supports: DownloadOptions -> boolean
       getDownloadUrl: DownloadOptions -> URL?
       getExecutablePath: options -> text
       getName: -> text
   module browser-data
     note: Offers resolveBuildId, resolveSystemExecutablePaths, getVersionComparator, downloadUrls, executablePathByBrowser
+    file: browser-data/browser-data.ts
     uses: httpUtil.ts
 
 # By hand from here on, each from what the source says.

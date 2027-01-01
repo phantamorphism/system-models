@@ -34,6 +34,11 @@ try {
   ok(tie(m, 'server handlers', 'placeBooking') && !/OnlyInTests/.test(r.text), 'a default export that answers requests is an entry, and tests are not read');
   ok(!m.notices.length || m.notices.every(n => !/reaches past/.test(n.msg)), 'using a folder through its index reaches past nothing', m.notices.map(n => n.msg).join('\n'));
 
+  const f = readCode(a, { host: 'worker Shop API', files: 'src' }), mf = model(f), file = n => mf.nodes.get(n).file, line = (rel, w) => shop[rel].split('\n').findIndex(x => x.includes(w)) + 1;
+  ok(!mf.errors.length && file('PgStore') === `src/adapters/pg.ts:${line('adapters/pg.ts', 'class PgStore')}` && file('BookingStore').startsWith('src/booking/') && mf.nodes.get('BookingStore').methods.length === 2, 'with --files every part says where it is', f.text);
+  ok([...mf.nodes.values()].every(n => n.file || n.name === 'Shop API') && f.text.split('\n').filter(x => !/^ +file: src\//.test(x)).join('\n') === r.text, 'and the rest is as it was', f.text);
+  const web = model(readCode(a, { host: 'worker Shop API', files: 'https://example.com/shop/src' })); ok(SV.placeOf(web, 'PgStore').url === `https://example.com/shop/src/adapters/pg.ts#L${line('adapters/pg.ts', 'class PgStore')}`, 'after an address they lead there', SV.placeOf(web, 'PgStore'));
+
   const b = put('b', { ...shop, 'refunds.ts': `import { PgStore } from './adapters/pg';\nimport type { Booking } from './booking/types';\nexport async function refund(b: Booking) { await new PgStore().save(b); }\n`, 'server.ts': shop['server.ts'].replace("import fs", "import { refund } from './refunds';\nimport fs").replace('return placeBooking', 'if (r.method === "DELETE") return refund(await r.json()); return placeBooking') });
   const o = { host: 'worker Shop API' }, d = SV.diff('system T\n' + readCode(a, { ...o, with: b }).text, 'system T\n' + readCode(b, { ...o, with: a }).text);
   ok(!d.errors.length && d.fresh.some(n => /refund uses PgStore directly, past BookingStore/.test(n.msg)), 'a change that goes round the interface is worth a look', d.fresh.map(n => n.msg).join('\n'));

@@ -32,6 +32,15 @@ for (const [name, text] of systems) {
   ok(id('Events') === 'events' && id('events') === 'events-2' && toText(moved).text === next, 'and a new one doesn\'t take the id of the one it is nearly called like', moved.nodes);
 }
 
+// Where the code of a part is, is what Blueprint calls its reference, so its own board can show the file.
+{
+  const text = 'system T\n\nserver S\n  file: https://example.com/shop\n  step A\n    note: First\n    file: src/a.ts:12\n  step B\n', graph = whole(fromText(text)), at = (g, l) => g.nodes.find(n => n.label === l);
+  ok(JSON.stringify([at(graph, 'S').ref, at(graph, 'A').ref, at(graph, 'B').ref]) === JSON.stringify([{ type: 'url', value: 'https://example.com/shop' }, { type: 'file', value: 'src/a.ts:12' }, undefined]) && toText(graph).text === text, 'where the code is goes into the graph and comes back', toText(graph).text);
+  const more = { ...graph, nodes: graph.nodes.map(n => n.label === 'B' ? { ...n, ref: { type: 'ticket', value: 'T-1' } } : n) };
+  ok(toText(more).text === text && sorted(whole(fromText(text, { had: more, all: true }))) === sorted(more), 'a ticket has no words here, and stays', at(whole(fromText(text, { had: more, all: true })), 'B'));
+  const less = text.replace('    file: src/a.ts:12\n', ''); ok(!('ref' in at(whole(fromText(less, { had: graph, all: true })), 'A')) && at(whole(fromText(less, { had: graph })), 'A').ref.value === 'src/a.ts:12', 'taken out of the whole text it is gone, and a text that only left it out changes nothing');
+}
+
 // A line between two tables that nothing runs along is a reference, and not something that is sent.
 {
   const text = 'system T\n\nentity A\n  b: B\nentity B\n\ntable as\ntable bs\nserver S\n\nlink as -> bs: B\nlink S -> as: A\n', graph = whole(fromText(text)), kinds = g => g.edges.map(e => `${e.id} ${e.kind}`).join(); ok(toText(graph).text === text && kinds(graph) === 'line-1 reference,line-2 message', 'a line between tables is a reference', [toText(graph).text, graph.edges]);

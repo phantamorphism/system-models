@@ -10,6 +10,7 @@ import './shapes.js';
 import './imports.js';
 import './design.js';
 import './code.js';
+import './place.js';
 import './find.js';
 import './reach.js';
 import './route.js';

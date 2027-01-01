@@ -24,6 +24,8 @@ export interface Place {
 }
 /** What is sent, streamed or read, and in code what depends on something or keeps its interface. */
 export type LineKind = 'message' | 'stream' | 'read' | 'uses' | 'keeps';
+/** Where the code of a part is: a path or an address, and the address it comes to if that is known. */
+export interface CodePlace { part: string; file: string; line: number | null; url: string | null }
 export interface MountState {
   at: string | null;
   flow: string | null;
@@ -87,6 +89,8 @@ export interface MountChanges {
   onProblems?: ((problems: Problem[]) => void) | null;
   /** When the reader wants another document. Without it, documents are named but can't be opened. */
   onOpen?: ((name: string) => void) | null;
+  /** When the reader wants to see where the code of a part is. Without it, an address opens in a new tab and a path can be copied. */
+  onFile?: ((place: CodePlace) => void) | null;
 }
 export interface MountOptions extends MountChanges {
   text: string;

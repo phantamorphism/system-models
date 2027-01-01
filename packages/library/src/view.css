@@ -55,6 +55,7 @@ aside u{cursor:pointer;text-decoration-color:var(--ui-mark);text-underline-offse
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:calc(100% + 16px);margin:0 -8px;padding:6px 8px;color:var(--ui-text)}
 div.row{cursor:default}div.row:not(.live):hover{background:none}
 .row b button{text-align:start}.row[aria-current=true]{background:var(--ui-picked)}.core>b{font-weight:var(--ui-weight-strong)}.core p .ty{margin:0 1px}
+.row.file{align-items:center}.row.file b{font-family:var(--ui-mono);font-size:var(--ui-size-small);font-weight:400}
 .row b{font-weight:var(--ui-weight-control);overflow-wrap:anywhere}.row small{grid-column:1;overflow-wrap:anywhere}
 .row.live{background:var(--ui-picked)}.row.live small{color:var(--ui-soft)}
 .row.warn{margin-bottom:6px;padding:8px 12px;border-radius:var(--ui-round-card);background:color-mix(in srgb,var(--tone) 11%,var(--ui-page))}.row.warn small{color:var(--ui-soft)}button.row.warn:hover{background:color-mix(in srgb,var(--tone) 18%,var(--ui-page))}

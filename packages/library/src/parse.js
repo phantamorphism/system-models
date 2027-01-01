@@ -10,6 +10,7 @@ import './shapes.js';
 import './imports.js';
 import './design.js';
 import './code.js';
+import './place.js';
 import { shelf } from './documents.js';
 
 export const parse = (text, { documents } = {}) => SV.parse(text, { docs: shelf(documents, 'text', text) });
