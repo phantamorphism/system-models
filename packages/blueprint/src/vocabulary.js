@@ -17,7 +17,7 @@ const CUBE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 const SHEET = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 4h14v16H5zM5 9h14M9 9v11"/></svg>';
 export const partKind = (label, traits, color = '#64748b') => ({ label, color, icon: CUBE, container: true, props: PART, display: { chips: ['is', 'copies', 'delivers'] }, traits });
 
-const fields = { look: text('drawn as'), fields: rows(['name', 'type'], 'type') }, shown = { list: { prop: 'fields', columns: ['name', 'type'] } };
+const fields = { look: text('drawn as'), fields: { type: 'list', item: { ...rows(['name', 'type'], 'type').item, planned: text('not built yet') } }, planned: text('not built yet') }, shown = { list: { prop: 'fields', columns: ['name', 'type'] } };
 const line = (label, color, style) => ({ label, color, props: { type: { ...types('carries'), required: true }, fromPart: text('from inside'), toPart: text('to inside') }, display: { label: [{ prop: 'type' }], style } });
 const base = {
   name: '@system-models/base', description: 'Parts of a system, the types that move between them, contracts, looks, lines and flows.',

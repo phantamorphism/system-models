@@ -45,6 +45,16 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
           planned
           Articles -> Summaries: Article
 
+  - Under a field it is about that field alone. Under a type it has no colon, so that it isn't a field, and then it is about all of the type and every line that carries it. In the data model they are drawn faintly, with the lines that start from them.
+
+        entity Article as page
+          title: text
+          summary: text
+            planned: second version
+        entity Digest
+          planned second version
+          articles: Article[]
+
 - Linking to a container enters it through its first child.
 - `called: Front desk` under a part or a flow is what people read, while its name stays the same everywhere else. A change to it is a change, not a new part.
 - `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
@@ -63,6 +73,7 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
         Shop server -> Order book: Order
 
   - The page then offers **Today** and each step, and draws and acts out the system as it is after it: what isn't built yet faintly, what is gone as an outline. **Hide the rest** leaves both out. **The whole plan** is everything at once.
+  - A field or a type can name a step too, and the data model then follows the plan.
   - What is inside a part comes and goes with it, and so does every line to it. So a flow that two steps share can name both the old part and the new one.
   - What names no step counts as after the last one, and is there under **Later**. Worth a look says so when a name is meant as a step and isn't one.
   - `until: second version` works without steps too, and then there is **Today** and **Later**.

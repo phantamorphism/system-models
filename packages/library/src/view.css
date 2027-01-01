@@ -58,6 +58,7 @@ div.row{cursor:default}div.row:not(.live):hover{background:none}
 .core div{min-height:18px;margin-top:3px;color:var(--ui-soft);font-size:var(--ui-size-small)}
 .asks small{display:block;color:var(--ui-soft);font:var(--ui-size-small)/1.5 var(--ui-mono);overflow-wrap:anywhere}
 .shape{margin-top:14px;white-space:normal;overflow-wrap:anywhere;line-height:1.75}aside .ui-code{font-size:var(--ui-size-text)}
+.shape small{color:var(--ui-soft);font-family:var(--ui-font);font-size:var(--ui-size-small)}.shape .plus small{color:inherit}
 .shape button{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;text-decoration-color:var(--c)}
 .shape .plus{margin:0 -6px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--ground)}.shape .minus{color:var(--ui-soft);text-decoration:line-through}
 .mk{width:14px;height:14px;border-radius:4px;background:var(--ink)}.mk.removed{background:none;border:1.5px dashed var(--ui-soft)}.mk.changed{background:linear-gradient(135deg,var(--ink) 50%,transparent 50%);border:1.5px solid var(--ink)}

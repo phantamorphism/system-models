@@ -15,11 +15,16 @@ SV.parse = function (text, ctx = {}) {
     if (!line) return;
     const indent = body.match(/^\s*/)[0].replace(/\t/g, '  ').length;
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
-    const top = stack[stack.length - 1]; line = SV.bare(raw, top && (top.what === 'type' || top.what === 'contract')).trim();
-    let r;
+    let top = stack[stack.length - 1], r;
+    if (top && top.what === 'field') { // under a field stands only that it isn't built yet. Anything else there is a field like the rest
+      if ((r = SV.bare(raw).trim().match(SV.PLANNED))) { top.obj.planned = r[1] || true; return; }
+      top = stack.findLast(x => x.what !== 'field');
+    }
+    line = SV.bare(raw, top && (top.what === 'type' || top.what === 'contract')).trim();
     if (top && top.what === 'type') {
       if ((r = line.match(/^about\s+([^\s:].*)$/))) { top.obj.about = r[1]; return; } // a field has a colon after its name, so one called about is still a field
-      if ((r = line.match(/^([\w?]+)\s*:\s*(.+)$/))) top.obj.fields.push({ name: r[1], type: r[2] });
+      if ((r = line.match(/^planned(?:\s+([^\s:].*))?$/))) { top.obj.planned = r[1] || true; return; } // the same goes for planned
+      if ((r = line.match(/^([\w?]+)\s*:\s*(.+)$/))) { const f = { name: r[1], type: r[2] }; top.obj.fields.push(f); stack.push({ indent, what: 'field', obj: f }); }
       else err(n, 'a field looks like "name: Type"');
       return;
     }
@@ -164,12 +169,13 @@ SV.parse = function (text, ctx = {}) {
   return m;
 };
 SV.up = (m, name) => { const a = []; for (let x = m.nodes.get(name); x; x = m.nodes.get(x.parent)) a.push(x.name); return a; }; // self first
-// Not built yet: `planned`, or `planned: second version`, under a part or a flow. What is inside such a part isn't built either.
-// A line is planned when one of its ends is, or every flow that it is in.
+// Not built yet: `planned`, or `planned: second version`, under a part, a flow or a field. Under a type it has no colon, so that
+// it isn't a field. What is inside such a part isn't built either.
+// A line is planned when one of its ends is, or what it carries, or every flow that it is in.
 SV.PLANNED = /^planned(?:\s*:\s*(.+))?$/;
 SV.planned = (m, name) => SV.up(m, name).find(x => m.nodes.get(x).planned) || null;
-SV.plannedLine = (m, l) => !!(SV.planned(m, l.from) || SV.planned(m, l.to)) || !!l.flows && l.flows.length > 0 && l.flows.every(f => m.flows.some(q => q.name === f && q.planned));
-SV.anyPlanned = m => m.flows.some(f => f.planned) || [...m.nodes.values()].some(n => n.planned);
+SV.plannedLine = (m, l) => !!(SV.planned(m, l.from) || SV.planned(m, l.to) || l.type && m.types.get(l.type)?.planned) || !!l.flows && l.flows.length > 0 && l.flows.every(f => m.flows.some(q => q.name === f && q.planned));
+SV.anyPlanned = m => m.flows.some(f => f.planned) || m.links.some(l => m.types.get(l.type)?.planned) || [...m.nodes.values()].some(n => n.planned);
 SV.leaves = (m, name) => { const x = m.nodes.get(name); return x.children.length ? x.children.flatMap(c => SV.leaves(m, c)) : [name]; };
 
 SV.says = n => JSON.stringify([n.exposes, n.takes, n.gives, n.methods || [], n.words || []]);
@@ -229,14 +235,14 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   for (const t of a.ties) if (!m.ties.some(o => o.key === t.key) && m.nodes.has(t.from) && m.nodes.has(t.to)) { const g = { ...t, status: 'removed' }; m.ties.push(g); out.push({ s: 'removed', link: g, tie: true, text: `${L(t.from)} → ${L(t.to)}`, sub: word[t.kind][1] }); }
   m.fresh = m.notices.filter(x => !a.notices.some(o => o.msg === x.msg)); m.eased = a.notices.filter(x => !m.notices.some(o => o.msg === x.msg));
   for (const t of m.types.values()) {
-    if (t.status === 'removed') continue; const o = a.types.get(t.name), show = f => `${f.name}: ${f.type}`;
-    if (!o) { t.status = 'added'; out.push({ s: 'added', type: t.name, text: t.name, sub: `new ${t.sort}${by(t)}` }); continue; }
+    if (t.status === 'removed') continue; const o = a.types.get(t.name), show = f => `${f.name}: ${f.type}`, when = o ? [plans(o, t), ...t.fields.map(f => { const g = o.fields.find(g => show(g) === show(f)), p = g && plans(g, f); return p && `${f.name}: ${p}`; })].filter(Boolean) : [];
+    if (!o) { t.status = 'added'; out.push({ s: 'added', type: t.name, text: t.name, sub: `new ${t.sort}${by(t)}${t.planned ? ', not built yet' : ''}` }); continue; }
     const add = t.fields.filter(f => !o.fields.some(g => show(g) === show(f))), del = o.fields.filter(f => !t.fields.some(g => show(g) === show(f)));
     const means = (o.about || '') !== (t.about || '') && (t.about ? `now means: ${t.about}` : 'no longer says what it means');
-    if (add.length || del.length || means) {
+    if (add.length || del.length || means || when.length) {
       t.status = 'changed'; t.added = add.map(f => f.name); t.removed = del;
       const n = new Set(m.links.filter(l => l.type === t.name || m.types.get(l.type).entity === t.name).flatMap(l => [l.from, l.to]).concat([...m.nodes.values()].filter(x => [...(x.takes || []), ...(x.gives || [])].some(q => q.replace(/[\[\]?]/g, '') === t.name)).map(x => x.name))).size;
-      out.push({ s: 'changed', type: t.name, text: t.name, sub: [...add.map(f => '+ ' + show(f)), ...del.map(f => '− ' + show(f)), means].filter(Boolean).join(', ') + by(t) + (m.kind === 'library' ? '' : `. Reaches ${n} parts`) });
+      out.push({ s: 'changed', type: t.name, text: t.name, sub: [...when, ...add.map(f => '+ ' + show(f) + (f.planned ? ', not built yet' : '')), ...del.map(f => '− ' + show(f)), means].filter(Boolean).join(', ') + by(t) + (m.kind === 'library' ? '' : `. Reaches ${n} parts`) });
     }
   }
   for (const [k, s] of a.shapes) if (!m.shapes.has(k)) m.shapes.set(k, s); // removed things keep their shape

@@ -21,6 +21,10 @@ const says = m => SV.relations(m).map(r => `${r.from}.${r.field} ${r.near || '-'
   ok(/class="card added" data-type="C"/.test(d) && /class="card removed" data-type="Old"/.test(d) && (d.match(/class="field added/g) || []).length === 2 && (d.match(/class="field removed/g) || []).length === 1, 'cards and fields show what happened to them');
   ok(SV.dataScene(m, false).cards.map(c => c.name).join() === 'A,B,C', 'and what is gone can be left out');
 }
+{ // what isn't built yet
+  const d = SV.drawData(SV.dataScene(read('system S\nentity A\n  b: B\n  n: int\n    planned: in May\n  c: B[]\n    planned\nentity B\nentity C\n  planned\n  a: A\n')));
+  ok((d.match(/class="field planned"/g) || []).length === 1 && (d.match(/class="field ref planned"/g) || []).length === 1 && (d.match(/class="rel p\d planned"/g) || []).length === 2 && /class="card planned" data-type="C"/.test(d) && d.includes('<title>n: int. Not built yet: in May</title>'), 'a planned field is faint with its line, and a planned entity with all of them', d.match(/class="(field|rel|card)[^"]*"/g));
+}
 // Cards never overlap, lines start at their field and end at the other card, and run through no card on the way.
 const sound = (name, m, quiet) => {
   const s = SV.dataScene(m), cards = s.cards, at = new Map(cards.map(c => [c.name, c])), fail = [], near = (a, b) => Math.abs(a - b) < .01;

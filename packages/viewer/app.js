@@ -39,7 +39,7 @@ function chrome() {
   const s = view.state, m = model(), e = s.problems, own_ = before !== text;
   $('changes').hidden = !s.differs; $('changes').setAttribute('aria-pressed', s.comparing); $('base').hidden = !own_; $('gone').hidden = !sys.mine;
   const steps = s.steps.map((t, i) => `<option value="${i}">${esc(i && i <= m.steps.length ? `${i}. ${t}` : t)}</option>`).join(''); if (steps !== listed) { listed = steps; $('step').innerHTML = `<option value="">The whole plan</option>${steps}`; }
-  $('step').hidden = !s.steps.length || s.data; $('step').value = s.step ?? ''; $('rest').hidden = !s.rest || s.data; $('rest').setAttribute('aria-pressed', s.hideRest);
+  $('step').hidden = !s.steps.length || s.data && ![...m.types.values()].some(t => t.planned || t.fields.some(f => f.planned)); $('step').value = s.step ?? ''; $('rest').hidden = !s.rest || s.data; $('rest').setAttribute('aria-pressed', s.hideRest);
   $('built').hidden = !s.planned || !!s.steps.length || s.data; $('built').setAttribute('aria-pressed', s.onlyBuilt); $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play'; $('play').hidden = s.data;
   $('describe').textContent = e.length ? `Describe, ${e.length} to fix` : 'Describe'; $('says').innerHTML = e.length ? e.slice(0, 6).map(x => `<div><b>Line ${x.line}:</b> ${esc(x.message)}</div>`).join('') : `${m.kind === 'library' ? m.shapes.size + ' shapes, ' + (m.looks.size + m.icons.size) + ' icons' : m.nodes.size + ' things, ' + m.links.length + ' links'}, ${m.types.size} types. Edits stay in this browser.`;
   const own = pictures(m); $('own').hidden = !own.length; $('own').innerHTML = own.map(o => `<figure>${o.svg}<figcaption>${esc(o.name)}</figcaption></figure>`).join('');

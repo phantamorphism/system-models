@@ -24,7 +24,7 @@ SV.unpack = text => {
 SV.COMMENT = /(^|\s)#(?![0-9a-f]{6}(\s|$)).*$/i;
 // A line without its comment. In a line of words, such as a note, "#12" and "#design" are words too, and only "# " starts a
 // comment. `typed`: the line stands in a type or a contract, where what looks like a note is a field.
-SV.bare = (raw, typed) => raw.replace(/^\s*about\s+[^\s:]/.test(raw) || !typed && /^\s*(note|about|called|planned|until|steps|state|limit)\s*:/.test(raw) ? /(^|\s)#(\s.*)?$/ : SV.COMMENT, '');
+SV.bare = (raw, typed) => raw.replace(/^\s*(about|planned)\s+[^\s:]/.test(raw) || !typed && /^\s*(note|about|called|planned|until|steps|state|limit)\s*:/.test(raw) ? /(^|\s)#(\s.*)?$/ : SV.COMMENT, '');
 SV.sameText = (a, b) => { const flat = s => s.split('\n').map(l => SV.bare(l).trimEnd()).filter(Boolean).join('\n'); return flat(a) === flat(b); };
 // Puts the carried documents on the shelf, in front of any other of their name, and says what is wrong inside them.
 SV.carry = (m, carried, ctx, err) => {

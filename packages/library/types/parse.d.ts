@@ -11,13 +11,20 @@ export interface Problem { line: number; message: string }
 /** Not a mistake in the text, but something it says about the system that is worth a look. `at` names the part. */
 export interface Notice { message: string; at: string | null }
 
-export interface Field { name: string; type: string }
+export interface Field {
+  name: string;
+  type: string;
+  /** Not built yet, and when it will be if the text says so. */
+  planned?: string | true;
+}
 export interface SystemType {
   name: string;
   sort: 'entity' | 'message' | 'event';
   fields: Field[];
   /** What it means, in the text's own words. */
   about?: string;
+  /** Not built yet, and when it will be if the text says so. Its fields have a `planned` of their own. */
+  planned?: string | true;
   /** The library it came from, if it wasn't described here. */
   origin?: string;
   status?: Status;
