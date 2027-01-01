@@ -16,7 +16,9 @@ const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
   <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
   <div id="tools" class="float">${tools === 'play' ? '' : '<button class="ui-button ui-plain" id="changes" aria-pressed="false">What changed</button>'}<button class="ui-button ui-plain" id="built" aria-pressed="false" title="Acts out only what is built, and leaves out what is planned" hidden>Only what is built</button><select class="ui-input" id="step" aria-label="How far the plan has come" title="Shows the system as it is after each step of the plan" hidden></select><button class="ui-button ui-plain" id="rest" aria-pressed="false" title="Leaves out of the drawing what isn't there at this point" hidden>Hide the rest</button><button class="ui-button ui-plain" id="play">Pause</button></div>` : ''}
   <div id="key">${KEY.map(([k, s, t]) => `<span data-k="${k}"><svg viewBox="0 0 34 10">${s}</svg>${t}</span>`).join('')}</div>
-  <div id="zoom"><div class="float"><button class="ui-button ui-plain" id="data" aria-pressed="false">Data model</button></div><div class="float"><button class="ui-button ui-plain ui-only" id="out" aria-label="Zoom out">−</button><button class="ui-button ui-plain" id="fit">Fit</button><button class="ui-button ui-plain ui-only" id="in" aria-label="Zoom in">+</button></div></div>
+  <div id="zoom"><div class="float"><button class="ui-button ui-plain" id="look" aria-haspopup="dialog" aria-expanded="false" title="Find a part, a type or a flow. Or press /">Find</button><button class="ui-button ui-plain" id="data" aria-pressed="false">Data model</button></div><div class="float"><button class="ui-button ui-plain ui-only" id="out" aria-label="Zoom out">−</button><button class="ui-button ui-plain" id="fit">Fit</button><button class="ui-button ui-plain ui-only" id="in" aria-label="Zoom in">+</button></div></div>
+  <dialog id="find" class="ui-dialog ui-find" aria-label="Find in this system"><label><input type="search" role="combobox" aria-label="What to find" aria-expanded="true" aria-controls="hits" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A part, a type, a flow, or a word about it"></label><div id="hits" role="listbox" aria-label="What was found"></div></dialog>
+  <div id="say" aria-live="polite"></div>
 </div>`;
 const PANEL = '<aside id="panel" class="ui" aria-label="Details"></aside>';
 
@@ -89,6 +91,7 @@ function fit() {
 const settle = () => { move = null; [...layers.children].forEach(l => l !== layer && l.remove()); layer.removeAttribute('opacity'); }; // stops a move between levels where it was going
 // Moving between levels. dir 1 goes in, -1 comes out.
 function go(next, dir, at, keepPick) { view = { at: null, flow: null, data: false, does: null, ...next }; if (!keepPick) pick = {}; draw({ dir, at }); chrome(); }
+const slab = name => view.data ? null : scene.slabs.find(s => s.name === name && name !== view.at);
 const spot = name => { const i = scene.items.get(name), r = scene.slabs.find(s => s.name === name); const p = i ? SV.P(i.cx, i.cy, i.z + 30) : r ? SV.P(r.x + r.w / 2, r.y + r.h / 2, r.z) : null; return p && [p[0] * cam.k + cam.x, p[1] * cam.k + cam.y]; };
 const enter = name => go({ at: name }, 1, spot(name));
 const up = () => { if (pick.node || pick.type) { pick = {}; focus(); chrome(); } else if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (view.at) go({ at: node(view.at).parent }, -1); else return false; return true; };
@@ -115,8 +118,10 @@ function focus() {
   const e = pick.type && type(pick.type).entity;
   if (pick.type || pick.node) {
     on = true; if (pick.node) nodes.add(pick.node);
+    if (pick.node && slab(pick.node)) for (const n of scene.items.keys()) if (node(n) && n !== pick.node && SV.up(model, n).includes(pick.node)) nodes.add(n); // it stands open here, so what is picked is all that stands on it
+    const mine = new Set(nodes);
     scene.roads.forEach(r => r.lanes.forEach((l, i) => {
-      const hit = pick.type ? l.types.some(t => t === pick.type || e && type(pick.type).sort === 'entity' && type(t).entity === e) : r.a === pick.node || r.b === pick.node;
+      const hit = pick.type ? l.types.some(t => t === pick.type || e && type(pick.type).sort === 'entity' && type(t).entity === e) : mine.has(r.a) || mine.has(r.b);
       if (hit) { lit.add(r.id + '.' + i); lit.add('r' + r.id); nodes.add(r.a); nodes.add(r.b); }
     }));
     if (pick.type && !lit.size) on = false;
@@ -124,7 +129,64 @@ function focus() {
   layer.classList.toggle('focus', on); labels.classList.toggle('focus', on); scene.lit = { on, lit, nodes };
   layer.querySelectorAll('[data-lane]').forEach(x => x.classList.toggle('on', lit.has(x.dataset.lane)));
   layer.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('on', lit.has('r' + x.dataset.road)));
-  els.forEach((x, n) => { x.classList.toggle('on', nodes.has(n)); x.classList.toggle('picked', n === pick.node); }); dirty = true;
+  els.forEach((x, n) => { x.classList.toggle('on', nodes.has(n)); x.classList.toggle('picked', n === pick.node); }); layer.querySelectorAll('[data-slab]').forEach(x => x.classList.toggle('picked', x.dataset.slab === pick.node && view.at !== pick.node)); dirty = true;
+}
+
+// ---- finding, and moving by keyboard ----
+const KEEPS = 6; let hits = [], on = 0, recent = [];
+const same = (a, b) => a.sort === b.sort && a.name === b.name;
+/** Where the reader is, kept once they have been there for a moment. */
+const visited = () => { const [sort, name] = pick.node ? ['part', pick.node] : pick.type ? ['type', pick.type] : view.flow ? ['flow', view.flow] : view.at ? ['part', view.at] : []; if (name) recent = [{ sort, name }, ...recent.filter(x => !same(x, { sort, name }))].slice(0, KEEPS + 1); };
+const there = x => x.sort === 'part' ? !!node(x.name) : x.sort === 'type' ? !!type(x.name) : model.flows.some(f => f.name === x.name);
+const hitRow = (x, i) => {
+  const n = x.sort === 'part' && node(x.name), f = x.sort === 'flow' && model.flows.find(q => q.name === x.name), up = n ? SV.up(model, x.name).slice(1).map(L) : [];
+  const what = n ? phrase(n.kind) + (up.length ? `, in ${up.join(', in ')}` : '') : f ? `a flow, ${when(f)}` : `${a(type(x.name).sort)}${type(x.name).fields.length ? ` with ${type(x.name).fields.map(q => q.name).join(', ')}` : ''}`;
+  return `<div class="ui-item hit" role="option" id="hit${i}" data-hit="${i}" aria-selected="${i === on}">${n ? icon(n) : f ? '<svg viewBox="0 0 34 34" aria-hidden="true"><path class="way" d="M5 17H27M20 10L27 17L20 24"/></svg>' : `<svg viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, x.name, 1)}</svg>`}<div><b>${esc(n ? L(x.name) : f ? f.label || f.name : x.name)}</b><small>${esc(what)}</small>${x.why ? `<small>${esc(x.why)}</small>` : ''}</div></div>`;
+};
+function hunt() { // what was typed, or where the reader was last
+  const asked = $('find').querySelector('input').value.trim(), all = asked ? SV.search(model, asked) : recent.filter(there).slice(0, KEEPS), most = 30;
+  hits = all.slice(0, most); on = 0;
+  $('hits').innerHTML = (!asked && hits.length ? '<h3 class="ui-label">Where you were</h3>' : '') + hits.map(hitRow).join('') + (all.length > most ? `<p>And ${all.length - most} more. Another word narrows it down.</p>` : asked && !all.length ? `<p>Nothing here has ${esc(asked)} in its name, its note, its state or its fields.</p>` : ''); mark();
+}
+const mark = () => { $('hits').querySelectorAll('[data-hit]').forEach(x => x.setAttribute('aria-selected', +x.dataset.hit === on)); const now = $('hits').querySelector(`[data-hit="${on}"]`), box = $('find').querySelector('input'); if (now) { box.setAttribute('aria-activedescendant', now.id); if (now.scrollIntoView) now.scrollIntoView({ block: 'nearest' }); } else box.removeAttribute('aria-activedescendant'); };
+const found = () => $('find').hasAttribute('open');
+const shut = back => { if (!found()) return; $('find').removeAttribute('open'); $('look').setAttribute('aria-expanded', false); if (back) (stage.tabIndex >= 0 ? stage : $('look')).focus({ preventScroll: true }); };
+const look = () => { const box = $('find').querySelector('input'); $('find').setAttribute('open', ''); $('look').setAttribute('aria-expanded', true); box.value = ''; hunt(); box.focus({ preventScroll: true }); };
+function visit(x, inside) { // goes to what was found
+  if (x.sort === 'flow') return go({ flow: x.name }, 1);
+  if (x.sort === 'part') { const n = node(x.name); if (rest && SV.away(model, x.name, step)) update({ hideRest: false }); if (inside && n.children.length) return go({ at: x.name }, 1); show(x.name); return bring(x.name); }
+  pick = { type: x.name }; const own = model.links.filter(l => l.status !== 'removed' && (l.type === x.name || type(l.type).entity === x.name)), seen = view.data ? scene.cards.some(c => c.name === x.name) : scene.roads.some(r => r.lanes.some(l => l.links.some(q => own.includes(q))));
+  if (!seen && own.length) showLink(own[0]); else { focus(); chrome(); }
+}
+const choose = (i, inside) => { const x = hits[i]; if (!x || !there(x)) return; shut(true); visit(x, inside); };
+function bring(name) { // a reader who has zoomed in may have to be moved along
+  const p = spot(name), W = stage.clientWidth, H = stage.clientHeight; if (!p || !W || p[0] > 60 && p[0] < W - 60 && p[1] > 70 && p[1] < H - 70) return;
+  cam.x += W / 2 - p[0]; cam.y += H / 2 - p[1]; dirty = moved = true;
+}
+const WAY = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+function walkTo(k) { // the nearest one that way, as it stands on the screen
+  const all = view.data ? scene.cards.map(c => [c.name, c.x + c.w / 2, c.y + c.h / 2]) : [...scene.items.values()].filter(i => node(i.name)).map(i => [i.name, ...SV.P(i.cx, i.cy, i.z)]), now = view.data ? pick.type : pick.node, floor = now && !view.data && slab(now), me = all.find(p => p[0] === now) || floor && [now, ...SV.P(floor.x + floor.w / 2, floor.y + floor.h / 2, floor.z)], [dx, dy] = WAY[k];
+  const far = p => { const x = p[1] - me[1], y = p[2] - me[2], ahead = x * dx + y * dy, aside = Math.abs(x * dy) + Math.abs(y * dx); return ahead > 4 && aside < ahead * 2.5 ? ahead + aside * 2 : Infinity; };
+  const to = me ? all.filter(p => p !== me && far(p) < Infinity).sort((p, q) => far(p) - far(q))[0] : all.sort((p, q) => p[1] + p[2] - q[1] - q[2])[0]; if (!to) return;
+  pick = view.data ? { type: to[0] } : { node: to[0] }; focus(); chrome(); if (!view.data) bring(to[0]);
+  $('say').textContent = view.data ? to[0] : `${L(to[0])}, ${phrase(node(to[0]).kind)}${node(to[0]).children.length ? '. Enter steps inside' : ''}`;
+}
+const out = () => { const was = view.at; if (view.data) leave(); else if (view.flow || view.does) go({}, -1); else if (was) { go({ at: node(was).parent }, -1); if (scene.items.has(was) || slab(was)) { pick = { node: was }; focus(); chrome(); } } else return false; return true; };
+/** A key that was pressed while the reader is in here. Says whether it did something. */
+function press(e) {
+  const k = e.key, mod = e.metaKey || e.ctrlKey, at = (e.composedPath && e.composedPath()[0]) || e.target, within = s => !!(at && at.closest && at.closest(s));
+  if (within('input,textarea')) return false;
+  if (mod ? k.toLowerCase() === 'k' && !e.altKey && !e.shiftKey : k === '/') { look(); return true; }
+  if (mod || e.altKey) return false;
+  if (k === 'Escape') return up();
+  if (within('button,select,a')) return false;
+  if (k === ' ') { playNow(); return true; }
+  if (within('aside')) return false; // there the arrows scroll
+  if (WAY[k]) { walkTo(k); return true; }
+  if (k === 'Enter' && pick.node && node(pick.node)) { const n = node(pick.node); if (n.children.length && view.at !== n.name) enter(n.name); else if (scene.items.get(n.name)?.ext) show2(n.name); else return false; return true; }
+  if (k === 'Backspace') return out();
+  if (k === '+' || k === '=') middle(1.3); else if (k === '-' || k === '_') middle(1 / 1.3); else if (k === 'f' || k === 'F') fit(); else return false;
+  return true;
 }
 
 // ---- clock ----
@@ -136,7 +198,7 @@ function frame(now) {
   if (move) zoomThrough(dt); else layer.setAttribute('transform', `translate(${cam.x} ${cam.y}) scale(${cam.k})`);
   paint(dt);
   if (dirty && !move) { drawLabels(); dirty = false; }
-  if ((slow += dt) > .2) { slow = 0; live(); }
+  if ((slow += dt) > .2) { slow = 0; live(); visited(); }
 }
 function zoomThrough(dt) {
   move.t = Math.min(1, move.t + dt / .55); const e = 1 - (1 - move.t) ** 3, [ax, ay] = move.at, W = stage.clientWidth / 2, H = stage.clientHeight / 2;
@@ -190,6 +252,7 @@ function drawLabels() {
 }
 
 // ---- panel ----
+const grouped = () => SV.typeGroups(model).map(g => `${g.name ? `<h4>${esc(g.name)}</h4>` : ''}<div class="types">${g.types.map(t => ty(t.name)).join('')}</div>`).join(''); // every type, in its group
 const ty = (t, x = '') => `<button class="ui-chip ty ${type(t).sort}" data-type="${esc(t)}" style="--c:${hue(t)}">${esc(t)}</button>${x}`;
 const icon = n => `<svg viewBox="-70 -104 140 158" aria-hidden="true">${n.status ? `<g class="${n.status}">` : '<g>'}${SV.formOf(model, n.name)}</g></svg>`;
 const a = k => (/^[aeiou]/.test(k) ? 'an ' : 'a ') + k;
@@ -275,7 +338,7 @@ function typePanel(t) {
   const carry = [...model.types.values()].filter(o => o !== t && t.entity && o.entity === t.entity), own = model.links.filter(l => l.type === t.name || t.sort === 'entity' && type(l.type).entity === t.name);
   const say = t.sort === 'entity' ? 'An entity: the thing itself, wherever it shows up.' : `${t.sort === 'event' ? 'An event: something that happened' : 'A message: something asked of someone'}${t.entity && t.entity !== t.name ? `, carrying a ${esc(t.entity)}` : ''}.`;
   const f = o => { const b = bare(o.type), k = type(b); return `<div class="${(t.added || []).includes(o.name) ? 'plus' : ''}">${esc(o.name)}: ${k ? `<button data-type="${esc(b)}" style="--c:${hue(b)}">${esc(o.type)}</button>` : esc(o.type)}${o.planned ? ` <small>not built yet${until(o)}</small>` : ''}</div>`; };
-  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2>${t.about ? `<p>${esc(t.about)}</p>` : ''}<p>${say}${t.planned ? ` <b>Not built yet${until(t)}.</b>` : ''}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
+  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2>${t.about ? `<p>${esc(t.about)}</p>` : ''}<p>${say}${t.group ? ` In the group ${esc(t.group)}.` : ''}${t.planned ? ` <b>Not built yet${until(t)}.</b>` : ''}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
     <div class="ui-code shape">${t.fields.map(f).join('')}${(t.removed || []).map(o => `<div class="minus">${esc(o.name)}: ${esc(o.type)}</div>`).join('') || (t.fields.length ? '' : 'No fields described')}</div>`
     + (carry.length ? `<h3 class="ui-label">${t.sort === 'entity' ? 'Carried by' : 'Same ' + esc(t.entity) + ', other forms'}</h3><div class="types">${carry.map(o => ty(o.name)).join('')}</div>` : '')
     + (model.kind === 'library' ? usedBy() : `<h3 class="ui-label">Where it travels</h3>`) + (model.kind === 'library' ? '' : own.map(l => `<button class="ui-item row" data-link="${model.links.indexOf(l)}"><b>${esc(L(l.from))} → ${esc(L(l.to))}</b>${l.status ? `<span class="mk ${l.status}" title="${l.status}"></span>` : ''}<small>${t.name === l.type ? '' : 'as ' + esc(l.type) + ', '}${l.kind === 'read' ? 'read' : l.kind === 'stream' ? 'streamed' : 'sent'} in ${esc([...new Set(l.flows.map(f => { const q = model.flows.find(x => x.name === f); return q && q.label || f; }))].join(', '))}${through(l)}</small></button>`).join('') || '<p>Nothing carries it yet.</p>');
@@ -287,7 +350,7 @@ function dataPanel() { // what the drawing says, in words
     const field = row => { const ls = mine.filter(l => l.row === row), to = only(ls, 'to').join(' or '); return `${ls[0].field}: ${ls[0].far === 'many' ? 'any number of ' + to : to + (ls[0].far === 'maybe' && ls.length === 1 ? ' or none' : '')}${t.fields[row]?.planned ? ' (not built yet)' : ''}`; };
     return [t.planned && 'Not built yet', only(mine, 'row').map(field).join(', '), who.length && `Named by ${who.join(', ')}`].filter(Boolean).join('. ');
   };
-  return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3 class="ui-label">Entities</h3>` + all.map(t => `<button class="ui-item row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('');
+  return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3 class="ui-label">Entities</h3>` + SV.typeGroups(model, all, 'Other entities').map(g => (g.name ? `<h4>${esc(g.name)}</h4>` : '') + g.types.map(t => `<button class="ui-item row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('')).join('');
 }
 function flowPanel(f) {
   const place = n => { const u = SV.up(model, n).slice(1); return u.length ? u.reverse().map(L).join(', ') : ''; };
@@ -295,23 +358,23 @@ function flowPanel(f) {
 }
 function changePanel() {
   const n = s => model.changes.filter(c => c.s === s).length, w = [[n('added'), 'new'], [n('removed'), 'gone'], [n('changed'), 'altered']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
-  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3 class="ui-label">${h}</h3>` + a.map(([c, i]) => { const fixed = k === 'doc' || k === 'plan', e = fixed ? 'div' : 'button'; return `<${e} class="ui-item row"${fixed ? '' : ` data-change="${i}"`}><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></${e}>`; }).join('') : ''; };
+  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3 class="ui-label">${h}</h3>` + a.map(([c, i]) => { const fixed = ['doc', 'plan', 'group'].includes(k), e = fixed ? 'div' : 'button'; return `<${e} class="ui-item row"${fixed ? '' : ` data-change="${i}"`}><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></${e}>`; }).join('') : ''; };
   return `<h2>What changed</h2><p>${w || 'Nothing yet'}. New parts are dark, removed ones are outlines.</p>`
-    + (model.fresh.length ? '<h3 class="ui-label">Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3 class="ui-label">Settled by this change</h3>' + model.eased.map(q => `<div class="ui-item row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def') + part('The plan', 'plan') + part('Documents it carries', 'doc')
+    + (model.fresh.length ? '<h3 class="ui-label">Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3 class="ui-label">Settled by this change</h3>' + model.eased.map(q => `<div class="ui-item row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def') + part('Groups of types', 'group') + part('The plan', 'plan') + part('Documents it carries', 'doc')
     + [...model.deps].filter(([n]) => drifted(n)).map(([n, k]) => `<h3 class="ui-label">Where it comes from</h3>${rowTo(n, `this ${k} has changes of its own`)}`).join('');
 }
 const rowTo = (n, s, b = n) => { const here = model.packed.has(n), e = given.onOpen && !here ? 'button' : 'div'; if (here) s = `a ${model.deps.get(n) || 'document'} that travels with this one`; return `<${e} class="ui-item row"${e === 'button' ? ` data-open="${esc(n)}"` : ''}><b>${esc(b)}</b><small>${esc(s)}</small></${e}>`; }; // another document. Only a host that listens can open it
 function usedBy() { const u = [...book('text')].filter(([n]) => n !== model.name).filter(([, d]) => SV.parse(d.text, { docs: book('text') }).deps.has(model.name)); return '<h3 class="ui-label">Used by</h3>' + (u.map(([n, d]) => rowTo(n, 'a ' + d.kind)).join('') || '<p>Nothing yet.</p>'); }
 function libraryPanel() {
   const c = [...model.contracts.values()].filter(x => !x.origin);
-  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}` + usedBy() + `<h3 class="ui-label">Types</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('') || '<p>None yet.</p>'}</div>`
+  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}` + usedBy() + `<h3 class="ui-label">Types</h3>${model.types.size ? grouped() : '<p>None yet.</p>'}`
     + (c.length ? '<h3 class="ui-label">Contracts</h3>' + c.map(x => `<div class="ui-item row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
 }
 const reach = () => model.deps.size ? '<h3 class="ui-label">Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : model.does && model.does.name === n ? 'the design that it carries out' : 'a system that stands inside it')).join('') : '';
 const under = (head, rows) => rows ? `<h3 class="ui-label">${head}</h3>${rows}` : ''; // no heading over nothing
 function systemPanel() {
   return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${designs()}` + under('Follow a flow', model.flows.filter(f => !f.doc).map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join(''))
-    + (model.types.size ? `<h3 class="ui-label">What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>` : '')
+    + (model.types.size ? `<h3 class="ui-label">What moves through it</h3>${grouped()}` : '')
     + under('Step inside', model.roots.filter(r => node(r).children.length).map(r => `<button class="ui-item row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('')) + reach();
 }
 function chrome() {
@@ -406,13 +469,21 @@ roots.forEach(r => r.addEventListener('click', e => {
 $('data').onclick = data;
 const compareNow = () => update({ comparing: !compare, place: { data: view.data } }), playNow = () => update({ playing: !playing });
 if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; $('built').onclick = () => update({ onlyBuilt: step !== 0 }); $('step').onchange = e => update({ step: e.target.value === '' ? null : +e.target.value }); $('rest').onclick = () => update({ hideRest: !rest }); }
-if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { // only while the focus is in here
-  if (e.key === 'Escape' && up()) { e.preventDefault(); e.stopPropagation(); }
-  if (e.key === ' ' && !e.target.closest('button,select')) { e.preventDefault(); playNow(); }
-}));
+if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { if (press(e)) { e.preventDefault(); if (e.key === 'Escape' || e.key.toLowerCase() === 'k') e.stopPropagation(); } })); // only while the focus is in here
+$('look').onclick = () => { if (found()) shut(true); else look(); };
+$('find').addEventListener('input', hunt);
+$('find').addEventListener('keydown', e => { // what is typed here is nobody else's
+  e.stopPropagation(); const last = hits.length - 1;
+  if (e.key === 'Escape') shut(true); else if (e.key === 'ArrowDown') on = Math.min(last, on + 1); else if (e.key === 'ArrowUp') on = Math.max(0, on - 1); else if (e.key === 'Enter' && !e.isComposing) choose(on, e.metaKey || e.ctrlKey); else return;
+  e.preventDefault(); if (e.key.startsWith('Arrow')) mark();
+});
+$('hits').addEventListener('pointerdown', e => e.preventDefault()); // or the box loses the focus first, and closes
+$('hits').addEventListener('click', e => { const h = e.target.closest('[data-hit]'); if (h) choose(+h.dataset.hit); });
+$('find').addEventListener('focusout', e => { if (e.relatedTarget && !$('find').contains(e.relatedTarget)) shut(); }); // not when it is the window that loses the focus
+roots.forEach(r => r.addEventListener('pointerdown', e => { if (found() && !e.target.closest('#find,#look')) shut(); }));
 
 const zoomAt = (f, x, y) => { const k = Math.max(.25, Math.min(3, cam.k * f)); f = k / cam.k; cam = { k, x: x - (x - cam.x) * f, y: y - (y - cam.y) * f }; dirty = moved = true; };
-$('in').onclick = () => zoomAt(1.3, stage.clientWidth / 2, stage.clientHeight / 2); $('out').onclick = () => zoomAt(1 / 1.3, stage.clientWidth / 2, stage.clientHeight / 2); $('fit').onclick = fit;
+const middle = f => zoomAt(f, stage.clientWidth / 2, stage.clientHeight / 2); $('in').onclick = () => middle(1.3); $('out').onclick = () => middle(1 / 1.3); $('fit').onclick = fit;
 // On a page that scrolls, the wheel and a one-finger drag up or down stay the page's until someone clicks into the drawing.
 stage.classList.toggle('shares', given.scroll === 'page'); if (given.keys || given.scroll === 'page') stage.tabIndex = 0;
 stage.addEventListener('wheel', e => { if (given.scroll === 'page' && !main.activeElement && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = stage.getBoundingClientRect(); if (e.ctrlKey || e.metaKey || !e.deltaX && Math.abs(e.deltaY) >= 40) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX - r.left, e.clientY - r.top); else { cam.x -= e.deltaX; cam.y -= e.deltaY; dirty = moved = true; } }, { passive: false });
@@ -441,5 +512,5 @@ function show2(name) { go({ at: node(name).parent }, -1, null); pick = { node: n
 const ro = win.ResizeObserver && new win.ResizeObserver(() => { if (scene && !gone) { settle(); fit(); } }); if (ro) ro.observe(stage);
 
 dress(); given.documents = [...given.documents]; rebuild(); if (options.place && Object.values(options.place).some(Boolean)) { goTo(options.place); settle(); } clock = win.requestAnimationFrame(frame);
-return { update, up: () => !gone && up(), fit: () => { if (!gone) fit(); }, light, destroy, get state() { return state(); }, get model() { return plain; } };
+return { update, up: () => !gone && up(), fit: () => { if (!gone) fit(); }, find: () => { if (!gone) look(); }, press: e => !gone && press(e), light, destroy, get state() { return state(); }, get model() { return plain; } };
 }

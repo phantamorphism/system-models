@@ -31,6 +31,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Data model**, at the bottom of the drawing, shows the entities as an ERD: their fields, and which of them belong to which, one or many. Bike hire among the examples starts from one.
 
+**Find**, beside it, finds a part, a type or a flow by its name or by any word about it, such as its note, its state or its fields, and goes there. `/` opens it. The arrow keys go from part to part, Enter steps inside and Backspace comes out.
+
 **Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
 
 **A plan in steps:** write `steps: Web shop, Kitchen screen, No more paper` at the left edge, `planned: Web shop` under what a step brings, and `until: No more paper` under what goes with one. Then choose how far to go, and see the system as it is after each step. **Hide the rest** leaves out what isn't there yet, or any more. Bakery orders among the examples does that.
@@ -40,6 +42,10 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 **A design and the platform it runs on:** describe the design by itself, and the version on the platform as another system that says `does Parcel lockers` and, under its parts, which of the design's parts they do. The panel then shows for each part of the design what it asked for, what does it, and what was lost. Parcel lockers on Cell among the examples does that.
 
 ![Letters to send, a queue in the design, done on Cell by a database and an alarm](pictures/design-on-cell.png)
+
+**Many types:** put them in groups, with `groups:` at the left edge and lines such as `Orders: Order, PlaceOrder` under it. Each group gets a frame in the data model and a heading in every list. Museum among the examples does that.
+
+![The data model of a museum, its entities in five groups](pictures/type-groups.png)
 
 ![The data model of a bike hire system: nine entities with their fields and the lines between them](pictures/data-model.png)
 
@@ -70,7 +76,7 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 - The element decides the size. Without a height it is 340 pixels high.
 - Any number can stand on one page. Each lives in a shadow root and keeps its own state, so styles, ids and keys never meet the page's or each other's. Nothing is hung on the window or the document, and nothing is stored.
-- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out the buttons (Pause, What changed, and Only what is built where something is planned, or a list of the steps where there are any), and `controls: 'play'` only What changed, for a host with a button of its own. `keys: false` leaves out Escape and space, which otherwise work while the focus is inside.
+- `panel` can be `false`, or an element of yours to put the details in. `controls: false` leaves out the buttons (Pause, What changed, and Only what is built where something is planned, or a list of the steps where there are any), and `controls: 'play'` only What changed, for a host with a button of its own. `keys: false` leaves out the keys, which otherwise work while the focus is inside. `model.press(event)` hands it one from elsewhere on the page.
 - `scroll: 'page'` lets the mouse wheel and a finger scroll the page until someone clicks into the drawing. `scroll: 'drawing'` always gives them to the drawing.
 - Everything around the drawing is made of [Palette](https://github.com/phantamorphism/palette), which the build puts in from `package.json`. Its styles and tokens stay inside the shadow roots, so a page that has Palette too, in another version or with a look of its own, isn't changed by it and doesn't change it.
 - It loads nothing. It uses the fonts Geist, Geist Serif and Geist Mono around the drawing, and Schibsted Grotesk and JetBrains Mono in it, if the page has them, and the reader's own system fonts if not. A page with a content security policy has to allow inline styles. Browsers: Safari 17.5, Chrome 123, Firefox 125, or later.

@@ -1,0 +1,173 @@
+system Museum
+about What a museum keeps track of, from its collection to the visitors at the door. Its many types stand in groups.
+
+groups:
+  Collection: Artwork, Artist, Material, Condition, AddArtwork, ArtworkMoved
+  Places: Building, Room, Showcase, Depot, Climate, ClimateAlarm
+  Exhibitions: Exhibition, Loan, Lender, Transport, Insurance, AskForLoan, LoanArrived
+  Visitors: Visitor, Ticket, Tour, Guide, Membership, BuyTicket, BookTour, VisitorArrived
+  Money: Order, OrderLine, Product, Payment, PaymentReceived
+
+entity Artwork as picture
+  id: id
+  title: text
+  made: text
+  by: Artist[]
+  material: Material[]
+  place: Showcase | Depot
+  condition: Condition
+entity Artist as person
+  id: id
+  name: text
+  lived: text?
+entity Material as drop
+  name: text
+  light: number                  # how much of it is allowed
+entity Condition as page
+  checked: date
+  by: text
+  says: good | watch | repair
+message AddArtwork
+  artwork: Artwork
+event ArtworkMoved
+  artwork: Artwork
+  to: Showcase | Depot
+
+entity Building as box
+  name: text
+  address: text
+entity Room as box
+  number: text
+  in: Building
+  people: number                 # at the same time
+entity Showcase as box
+  number: text
+  room: Room
+  locked: yes | no
+entity Depot as box
+  name: text
+  in: Building
+entity Climate as drop
+  room: Room | Depot
+  warm: number
+  damp: number
+  at: time
+event ClimateAlarm
+  climate: Climate
+
+entity Exhibition as page
+  id: id
+  title: text
+  from: date
+  until: date
+  rooms: Room[]
+  shows: Artwork[]
+entity Loan as tag
+  id: id
+  artwork: Artwork
+  from: Lender
+  for: Exhibition
+  covered: Insurance
+entity Lender as person
+  name: text
+  country: text
+entity Transport as box
+  loan: Loan
+  leaves: time
+  arrives: time?
+entity Insurance as page
+  number: text
+  amount: money
+message AskForLoan
+  loan: Loan
+event LoanArrived
+  transport: Transport
+
+entity Visitor as person
+  id: id
+  name: text?
+  member: Membership?
+entity Ticket as ticket
+  id: id
+  for: Exhibition
+  visitor: Visitor?
+  day: date
+  paid: Order
+entity Tour as bubble
+  id: id
+  through: Exhibition
+  guide: Guide
+  starts: time
+  places: number
+entity Guide as person
+  name: text
+  speaks: text[]
+entity Membership as key
+  number: text
+  until: date
+message BuyTicket
+  ticket: Ticket
+message BookTour
+  tour: Tour
+event VisitorArrived
+  visitor: Visitor
+
+entity Order as page
+  id: id
+  lines: OrderLine[]
+  paid: Payment?
+entity OrderLine as tag
+  product: Product
+  count: number
+entity Product as tag
+  name: text
+  price: money
+entity Payment as coin
+  id: id
+  amount: money
+  by: card | cash
+event PaymentReceived
+  payment: Payment
+
+person At the door
+phone Visitor's phone
+  component Tickets and tours
+desk Curators' office
+  person Curator
+  person Registrar
+server Museum server
+  process Front of house
+  process Collection register
+  process Climate watch
+  database Collection records
+  database Visits and sales
+sensor Climate sensors
+external Other museums
+external Payment provider
+
+flow Buy a ticket every 6s
+  Tickets and tours -> Front of house: BuyTicket
+  Front of house -> Payment provider: Payment
+  Front of house -> Visits and sales: Order
+  Front of house -> Visits and sales: Ticket
+flow Payment comes in every 9s
+  Payment provider -> Front of house: PaymentReceived
+  Front of house -> Visits and sales: Payment
+flow Book a tour every 11s
+  Tickets and tours -> Front of house: BookTour
+  Front of house -> Visits and sales: Tour
+flow Come in every 7s
+  At the door -> Front of house: VisitorArrived
+flow Register a work every 13s
+  Curator -> Collection register: AddArtwork
+  Collection register -> Collection records: Artwork
+flow Borrow a work every 17s
+  Registrar -> Other museums: AskForLoan
+  Other museums -> Collection register: LoanArrived
+  Collection register -> Collection records: Loan
+flow Watch the climate every 8s
+  Climate sensors -> Climate watch: Climate
+  Climate watch -> Curator: ClimateAlarm
+flow Move a work every 15s
+  Registrar -> Collection register: ArtworkMoved
+  Collection register -> Collection records: Artwork
