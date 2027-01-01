@@ -8,7 +8,7 @@
 // The outermost node has `unit`, one step of indentation when that isn't two spaces, and `end`, what follows the last
 // line when that isn't one line break.
 
-const COMMENT = /(^|\s)#(?![0-9a-f]{6}(\s|$)).*$/i; // as the library reads it, see SV.parse
+const COMMENT = /(^|\s)#(?![0-9a-f]{6}(\s|$)).*$/i; // as the library reads it, apart from lines of words, which name nothing. See SV.bare
 /** A line without its comment. Empty for a line that is only one. */
 export const said = line => line.replace(COMMENT, '').trim();
 export const tidy = text => text.replace(/\r\n?/g, '\n');

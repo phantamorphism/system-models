@@ -33,6 +33,8 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
       Camera or Network stream ~> Frame source: Frame      # either one
     flow Make thumbnails when Thumbnail jobs gets MakeThumb, 1 in 5   # starts on an arrival
 
+- `#` starts a comment, up to the end of the line. In a line of words, such as `note:` or `about`, only `#` with a space after it does, so `note: Waits for #12` keeps all of its text.
+- Under a type every line with a colon is a field. Worth a look says so when one reads like a note or a plan.
 - A line in a flow runs once whoever starts it was last reached in that flow.
 - `planned` under a part or a flow says that it isn't built yet, and `planned: second version` says when it will be. What is inside such a part isn't built either, nor any line to it. It is drawn faintly. **Only what is built** acts the system out without it, so it shows how far the system gets today. What changed says what has been built since.
 

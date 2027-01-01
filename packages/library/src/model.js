@@ -11,11 +11,11 @@ SV.parse = function (text, ctx = {}) {
   const stack = []; // open blocks: { indent, what, obj }
   const later = [], { own, carried } = SV.unpack(text); if (carried.length) ctx = SV.carry(m, carried, ctx, err);
   own.split('\n').forEach((raw, i) => {
-    const n = i + 1, body = raw.replace(SV.COMMENT, ''), line = body.trim();
+    const n = i + 1, body = raw.replace(SV.COMMENT, ''); let line = body.trim();
     if (!line) return;
     const indent = body.match(/^\s*/)[0].replace(/\t/g, '  ').length;
     while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
-    const top = stack[stack.length - 1];
+    const top = stack[stack.length - 1]; line = SV.bare(raw, top && (top.what === 'type' || top.what === 'contract')).trim();
     let r;
     if (top && top.what === 'type') {
       if ((r = line.match(/^([\w?]+)\s*:\s*(.+)$/))) top.obj.fields.push({ name: r[1], type: r[2] });
@@ -147,7 +147,7 @@ SV.parse = function (text, ctx = {}) {
     return null;
   };
   for (const t of m.types.values()) { t.entity = carries(t); if (t.sort !== 'entity') t.hue = t.entity ? m.types.get(t.entity).hue : -1; }
-  SV.foresee(m); if (m.kind === 'system') SV.carryOut(m, ctx, err);
+  SV.foresee(m); SV.misread(m); if (m.kind === 'system') SV.carryOut(m, ctx, err);
   if (m.kind === 'library') { // a library is shown as two shelves
     const shelf = (name, kind, list) => { if (!list.length) return; m.nodes.set(name, { name, kind: 'shelf', parent: null, children: list.map(x => name + '/' + x.name), state: [], is: null, note: null, line: 1 }); m.roots.push(name); for (const x of list) m.nodes.set(name + '/' + x.name, { name: name + '/' + x.name, label: x.name, kind: kind || x.name, holds: kind ? x.name : null, parent: name, children: [], state: [], is: null, note: null, line: x.line }); };
     shelf('Shapes', null, [...m.shapes.values()].filter(x => (x.parts.length || x.like) && !x.origin)); shelf('Icons', 'sample', m.shapes.size && [...m.shapes.values()].some(x => !x.origin) ? [] : [...m.icons.values()].filter(x => !x.origin)); shelf('Types', 'exhibit', [...m.types.values()]);
