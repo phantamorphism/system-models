@@ -190,6 +190,7 @@ function drawLabels() {
 }
 
 // ---- panel ----
+const grouped = () => SV.typeGroups(model).map(g => `${g.name ? `<h4>${esc(g.name)}</h4>` : ''}<div class="types">${g.types.map(t => ty(t.name)).join('')}</div>`).join(''); // every type, in its group
 const ty = (t, x = '') => `<button class="ui-chip ty ${type(t).sort}" data-type="${esc(t)}" style="--c:${hue(t)}">${esc(t)}</button>${x}`;
 const icon = n => `<svg viewBox="-70 -104 140 158" aria-hidden="true">${n.status ? `<g class="${n.status}">` : '<g>'}${SV.formOf(model, n.name)}</g></svg>`;
 const a = k => (/^[aeiou]/.test(k) ? 'an ' : 'a ') + k;
@@ -275,7 +276,7 @@ function typePanel(t) {
   const carry = [...model.types.values()].filter(o => o !== t && t.entity && o.entity === t.entity), own = model.links.filter(l => l.type === t.name || t.sort === 'entity' && type(l.type).entity === t.name);
   const say = t.sort === 'entity' ? 'An entity: the thing itself, wherever it shows up.' : `${t.sort === 'event' ? 'An event: something that happened' : 'A message: something asked of someone'}${t.entity && t.entity !== t.name ? `, carrying a ${esc(t.entity)}` : ''}.`;
   const f = o => { const b = bare(o.type), k = type(b); return `<div class="${(t.added || []).includes(o.name) ? 'plus' : ''}">${esc(o.name)}: ${k ? `<button data-type="${esc(b)}" style="--c:${hue(b)}">${esc(o.type)}</button>` : esc(o.type)}${o.planned ? ` <small>not built yet${until(o)}</small>` : ''}</div>`; };
-  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2>${t.about ? `<p>${esc(t.about)}</p>` : ''}<p>${say}${t.planned ? ` <b>Not built yet${until(t)}.</b>` : ''}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
+  return `<svg class="big" viewBox="-30 -44 60 48" aria-hidden="true">${SV.glyph(model, t.name, 1)}</svg><h2>${esc(t.name)}</h2>${t.about ? `<p>${esc(t.about)}</p>` : ''}<p>${say}${t.group ? ` In the group ${esc(t.group)}.` : ''}${t.planned ? ` <b>Not built yet${until(t)}.</b>` : ''}</p>${t.origin ? rowTo(t.origin, given.onOpen ? 'open where it is described' : 'where it is described', 'From ' + t.origin) : ''}
     <div class="ui-code shape">${t.fields.map(f).join('')}${(t.removed || []).map(o => `<div class="minus">${esc(o.name)}: ${esc(o.type)}</div>`).join('') || (t.fields.length ? '' : 'No fields described')}</div>`
     + (carry.length ? `<h3 class="ui-label">${t.sort === 'entity' ? 'Carried by' : 'Same ' + esc(t.entity) + ', other forms'}</h3><div class="types">${carry.map(o => ty(o.name)).join('')}</div>` : '')
     + (model.kind === 'library' ? usedBy() : `<h3 class="ui-label">Where it travels</h3>`) + (model.kind === 'library' ? '' : own.map(l => `<button class="ui-item row" data-link="${model.links.indexOf(l)}"><b>${esc(L(l.from))} → ${esc(L(l.to))}</b>${l.status ? `<span class="mk ${l.status}" title="${l.status}"></span>` : ''}<small>${t.name === l.type ? '' : 'as ' + esc(l.type) + ', '}${l.kind === 'read' ? 'read' : l.kind === 'stream' ? 'streamed' : 'sent'} in ${esc([...new Set(l.flows.map(f => { const q = model.flows.find(x => x.name === f); return q && q.label || f; }))].join(', '))}${through(l)}</small></button>`).join('') || '<p>Nothing carries it yet.</p>');
@@ -287,7 +288,7 @@ function dataPanel() { // what the drawing says, in words
     const field = row => { const ls = mine.filter(l => l.row === row), to = only(ls, 'to').join(' or '); return `${ls[0].field}: ${ls[0].far === 'many' ? 'any number of ' + to : to + (ls[0].far === 'maybe' && ls.length === 1 ? ' or none' : '')}${t.fields[row]?.planned ? ' (not built yet)' : ''}`; };
     return [t.planned && 'Not built yet', only(mine, 'row').map(field).join(', '), who.length && `Named by ${who.join(', ')}`].filter(Boolean).join('. ');
   };
-  return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3 class="ui-label">Entities</h3>` + all.map(t => `<button class="ui-item row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('');
+  return `<h2>Data model</h2><p>Each entity with its fields. A line goes from a field to the entity it names.</p><h3 class="ui-label">Entities</h3>` + SV.typeGroups(model, all, 'Other entities').map(g => (g.name ? `<h4>${esc(g.name)}</h4>` : '') + g.types.map(t => `<button class="ui-item row" data-type="${esc(t.name)}"><b>${esc(t.name)}</b>${t.status ? `<span class="mk ${t.status}" title="${t.status}"></span>` : ''}<small>${esc(says(t) || 'On its own')}</small></button>`).join('')).join('');
 }
 function flowPanel(f) {
   const place = n => { const u = SV.up(model, n).slice(1); return u.length ? u.reverse().map(L).join(', ') : ''; };
@@ -295,23 +296,23 @@ function flowPanel(f) {
 }
 function changePanel() {
   const n = s => model.changes.filter(c => c.s === s).length, w = [[n('added'), 'new'], [n('removed'), 'gone'], [n('changed'), 'altered']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
-  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3 class="ui-label">${h}</h3>` + a.map(([c, i]) => { const fixed = k === 'doc' || k === 'plan', e = fixed ? 'div' : 'button'; return `<${e} class="ui-item row"${fixed ? '' : ` data-change="${i}"`}><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></${e}>`; }).join('') : ''; };
+  const part = (h, k, also) => { const a = model.changes.map((c, i) => [c, i]).filter(([c]) => c[k] && (!also || also(c))); return a.length ? `<h3 class="ui-label">${h}</h3>` + a.map(([c, i]) => { const fixed = ['doc', 'plan', 'group'].includes(k), e = fixed ? 'div' : 'button'; return `<${e} class="ui-item row"${fixed ? '' : ` data-change="${i}"`}><b>${esc(c.text)}</b><span class="mk ${c.s}" title="${c.s}"></span><small>${esc(c.sub)}</small></${e}>`; }).join('') : ''; };
   return `<h2>What changed</h2><p>${w || 'Nothing yet'}. New parts are dark, removed ones are outlines.</p>`
-    + (model.fresh.length ? '<h3 class="ui-label">Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3 class="ui-label">Settled by this change</h3>' + model.eased.map(q => `<div class="ui-item row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def') + part('The plan', 'plan') + part('Documents it carries', 'doc')
+    + (model.fresh.length ? '<h3 class="ui-label">Worth a look, new with this change</h3>' + model.fresh.map(note).join('') : '') + (model.eased.length ? '<h3 class="ui-label">Settled by this change</h3>' + model.eased.map(q => `<div class="ui-item row"><b>${esc(q.msg)}</b><small>no longer</small></div>`).join('') : '') + part('Parts', 'node') + part('Who talks to whom', 'link', c => !c.tie) + part('What depends on what', 'link', c => c.tie) + part('Flows', 'flow') + part('Types', 'type') + part('Shapes, icons and contracts', 'def') + part('Groups of types', 'group') + part('The plan', 'plan') + part('Documents it carries', 'doc')
     + [...model.deps].filter(([n]) => drifted(n)).map(([n, k]) => `<h3 class="ui-label">Where it comes from</h3>${rowTo(n, `this ${k} has changes of its own`)}`).join('');
 }
 const rowTo = (n, s, b = n) => { const here = model.packed.has(n), e = given.onOpen && !here ? 'button' : 'div'; if (here) s = `a ${model.deps.get(n) || 'document'} that travels with this one`; return `<${e} class="ui-item row"${e === 'button' ? ` data-open="${esc(n)}"` : ''}><b>${esc(b)}</b><small>${esc(s)}</small></${e}>`; }; // another document. Only a host that listens can open it
 function usedBy() { const u = [...book('text')].filter(([n]) => n !== model.name).filter(([, d]) => SV.parse(d.text, { docs: book('text') }).deps.has(model.name)); return '<h3 class="ui-label">Used by</h3>' + (u.map(([n, d]) => rowTo(n, 'a ' + d.kind)).join('') || '<p>Nothing yet.</p>'); }
 function libraryPanel() {
   const c = [...model.contracts.values()].filter(x => !x.origin);
-  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}` + usedBy() + `<h3 class="ui-label">Types</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('') || '<p>None yet.</p>'}</div>`
+  return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}` + usedBy() + `<h3 class="ui-label">Types</h3>${model.types.size ? grouped() : '<p>None yet.</p>'}`
     + (c.length ? '<h3 class="ui-label">Contracts</h3>' + c.map(x => `<div class="ui-item row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
 }
 const reach = () => model.deps.size ? '<h3 class="ui-label">Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : model.does && model.does.name === n ? 'the design that it carries out' : 'a system that stands inside it')).join('') : '';
 const under = (head, rows) => rows ? `<h3 class="ui-label">${head}</h3>${rows}` : ''; // no heading over nothing
 function systemPanel() {
   return `<h1 class="ui-head">${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}${designs()}` + under('Follow a flow', model.flows.filter(f => !f.doc).map(f => `<button class="ui-item row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join(''))
-    + (model.types.size ? `<h3 class="ui-label">What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>` : '')
+    + (model.types.size ? `<h3 class="ui-label">What moves through it</h3>${grouped()}` : '')
     + under('Step inside', model.roots.filter(r => node(r).children.length).map(r => `<button class="ui-item row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('')) + reach();
 }
 function chrome() {

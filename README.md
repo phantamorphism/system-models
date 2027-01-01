@@ -41,6 +41,10 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 ![Letters to send, a queue in the design, done on Cell by a database and an alarm](pictures/design-on-cell.png)
 
+**Many types:** put them in groups, with `groups:` at the left edge and lines such as `Orders: Order, PlaceOrder` under it. Each group gets a frame in the data model and a heading in every list. Museum among the examples does that.
+
+![The data model of a museum, its entities in five groups](pictures/type-groups.png)
+
 ![The data model of a bike hire system: nine entities with their fields and the lines between them](pictures/data-model.png)
 
 **In [Cell](https://github.com/phantamorphism/workerd-desktop)**, as an app in which people and agents edit systems together: `npm ci && npm run cell`, then `cell .` here. [More on that](packages/artifact/README.md#in-cell), such as bringing along documents that you have.
