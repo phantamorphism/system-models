@@ -1,6 +1,6 @@
 {
   "name": "system-models-repo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "Draws systems as small 3D models with typed messages moving between them, from plain text.",
@@ -12,7 +12,7 @@
     "packages/blueprint"
   ],
   "follows": {
-    "artifacts": "github:phantamorphism/artifacts#v0.3.0"
+    "artifacts": "github:phantamorphism/artifacts#v0.3.1"
   },
   "engines": {
     "node": ">=20.19"
