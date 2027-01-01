@@ -23,7 +23,7 @@ const base = {
   name: '@system-models/base', description: 'Parts of a system, the types that move between them, contracts, looks, lines and flows.',
   kinds: {
     ...Object.fromEntries(Object.keys(SV.forms).filter(k => !['shelf', 'exhibit', 'sample', 'plinth'].includes(k)).map(k => [k, partKind(k, {}, SV.CODE.includes(k) ? '#7c3aed' : ['actor', 'person'].includes(k) ? '#0f766e' : ['database', 'table', 'bucket', 'files'].includes(k) ? '#15803d' : ['queue', 'topic'].includes(k) ? '#b45309' : undefined)])),
-    shelf: { label: 'Types', color: '#475569', icon: SHEET, container: true },
+    shelf: { label: 'Types', color: '#475569', icon: SHEET, container: true, props: { more: types('and, from documents it carries') } },
     entity: { label: 'Entity', color: '#1d4ed8', icon: SHEET, props: fields, display: shown }, message: { label: 'Message', color: '#6d28d9', icon: SHEET, props: fields, display: shown }, event: { label: 'Event', color: '#be185d', icon: SHEET, props: fields, display: shown },
     contract: { label: 'Contract', color: '#334155', icon: SHEET, props: { rules: rows(['name', 'sig'], 'sig') }, display: { list: { prop: 'rules', columns: ['name', 'sig'] } } },
     document: { label: 'Document it carries', color: '#475569', icon: SHEET, props: { sort: { type: 'enum', values: ['library', 'system'], label: 'is a' }, used: yes('its types are used here'), design: yes('the design this system carries out'), text: text('what it says') } },

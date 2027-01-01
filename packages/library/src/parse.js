@@ -2,6 +2,7 @@
 import { SV } from './sv.js';
 import './model.js';
 import './plan.js';
+import './groups.js';
 import './forms.js';
 import './icons.js';
 import './nature.js';

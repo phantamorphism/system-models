@@ -104,6 +104,15 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What names no step counts as after the last one, and is there under **Later**. Worth a look says so when a name is meant as a step and isn't one.
   - `until: second version` works without steps too, and then there is **Today** and **Later**.
   - In a system that stands in another, steps of the same name are the same. The list is that of the outer one.
+- Many types are easier to read in groups, given once at the left edge:
+
+      groups:
+        Orders: Order, PlaceOrder, CakeReady
+        Kitchen: Bake
+
+  - Each group has a frame of its own in the data model, and a heading wherever types are listed. A type keeps its name, and everything that uses it goes on using that.
+  - A type is in one group at most. Those in none come last. A type from a library stays in the group that it has there, unless it is put in another here.
+  - Without groups, more than twenty types are listed as entities, messages and events.
 - The entities are also drawn as a data model, an ERD: a card for each with its fields, and a line from each field that names another entity. The type says how many: `User` one, `User?` none or one, `User[]` any number, `User | Team` one of the two.
   - A field doesn't say how many share what it names, so its own end of the line is drawn as any number. Two entities that name each other get a line for each field, marked only at the end that the field speaks of.
   - Messages and events aren't in it. A system can be nothing but its entities, with no parts or flows yet.
@@ -250,5 +259,5 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
   - What changed says what a swap does to behaviour, not only to names. A part that moved and changed says both.
 - A change is two descriptions, before and after (`photos.before.txt`, `photos.after.txt`). The difference is worked out, never written by hand. A flow that starts in another way or has other steps is named with them, and so is a note that reads differently.
 
-Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `plan.js` what is there at each step of a plan, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
+Code: in `packages/library/src`, `model.js` reads and compares, `forms.js` draws the bodies and types, `shapes.js` the ones a text defines, `imports.js` joins documents, `design.js` says how one carries out another, `code.js` works out dependencies in code, `icons.js` reads SVG and carves it, `nature.js` says how parts behave, `plan.js` what is there at each step of a plan, `groups.js` which types belong together, `scene.js` lays out one level, `data.js` the data model, `route.js` finds the roads, `sim.js` runs the flows, `mount.js` is the live view. `packages/viewer/app.js` is the page round it.
 Tests: `npm ci`, then `npm test`. In `packages/library/test`, `parse.cjs` reads without a browser, `types.cjs` checks the types and `mount.cjs` mounts models in a simulated page. In `packages/examples/test`, `docs.cjs` checks documents that refer to each other, `code.cjs` code and the platform libraries, `modules.cjs` the built modules. In `packages/viewer/test`, `walk.cjs` presses everything in the viewer, `shapes.cjs` defines new shapes, `pages.cjs` moves between documents, `icons.cjs` reads SVG and adds icons. `tools/test/read-code.cjs` checks the TypeScript reader. `node tools/look.cjs FILE.txt OUT_DIR` checks one document and draws all its levels.

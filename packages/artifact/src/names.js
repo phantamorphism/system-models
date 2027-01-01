@@ -17,6 +17,7 @@ export function names(node) {
   if (!line) return out;
 
   if (inside === 'type') { if (node.parent !== up && /^planned(\s*:|$)/.test(line)) return out; if (/^[\w?]+\s*:/.test(line)) types(value()); return out; }
+  if (inside === 'groups') { if (/^[^:]+:/.test(line)) each('type', value()); return out; }
   if (inside === 'contract') { if (/^\w+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'shape') {
     if (node.parent !== up && /^\w+\s*:\s*((kept )?in part|kept|missing)\s*(,|$)/.test(line)) return out;
@@ -49,6 +50,7 @@ export function names(node) {
   } else {
     if ((r = line.match(/^((system|library)\s+)(\S.*)$/))) { add('system', r[3], r[1].length, true); return out; }
     if ((r = line.match(/^(with\s+(system|library)\s+)(\S.*)$/))) { node.what = 'with'; add('system', r[3], r[1].length, true); return out; }
+    if (/^groups\s*:$/.test(line)) { node.what = 'groups'; return out; }
     if (/^use\s/.test(line)) { each('system', 3); return out; }
     if (/^about\s/.test(line)) return out;
     if ((r = line.match(/^link\s+/)) && / (?:~>|->|<-) /.test(line)) { step(r[0].length); return out; }
