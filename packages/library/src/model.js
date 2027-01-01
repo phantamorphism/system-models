@@ -172,6 +172,22 @@ SV.says = n => JSON.stringify([n.exposes, n.takes, n.gives, n.methods || [], n.w
 
 SV.reword = (was, now) => { const W = new Map(was), N = new Map(now), low = s => s[0].toLowerCase() + s.slice(1); return [...new Set([...N.keys(), ...W.keys()])].filter(k => W.get(k) !== N.get(k)).map(k => N.has(k) ? `${low(k)} ${N.get(k)}${W.has(k) ? `, before ${W.get(k)}` : ', which it didn\'t say before'}` : k === 'Dead letters' ? `no longer has dead letters go to ${W.get(k)}` : k === 'Same thing twice' ? 'getting the same thing twice may do harm' : `no longer ${low(k)} ${W.get(k)}`); };
 
+// What sets a flow off and what it does, in words. `L`: how to call a part.
+SV.flowWords = (f, L) => {
+  const w = f.when;
+  return { start: w ? `when ${L(w.node)} gets ${w.type}${w.nth > 1 ? `, 1 in ${w.nth}` : ''}${w.after ? `, after ${w.after} s` : ''}` : `every ${f.every} s`,
+    steps: f.steps.map(s => `${s.kind === 'read' ? `${L(s.init[0])} reads ${s.type} from ${L(s.links[0].from)}` : `${s.init.map(L).join(' or ')} ${s.kind === 'stream' ? 'streams' : 'sends'} ${s.fresh ? 'a new ' : ''}${s.type} to ${L(s.land)}`}${s.by ? ` by ${s.by}` : ''}${s.marks.length ? `, marked ${s.marks.join(', ')}` : ''}`) };
+};
+SV.flowDiff = (a, o, m, f) => {
+  // Compared by name, and told as people read it, so that a part that is only called something else doesn't change every flow.
+  const both = (x, g) => { const key = SV.flowWords(g, n => n), say = SV.flowWords(g, n => SV.label(x, n)); return { key, start: say.start, say: new Map(key.steps.map((k, i) => [k, say.steps[i]])) }; };
+  const was = both(a, o), now = both(m, f), out = [], without = (x, y) => { const left = [...y.key.steps]; return x.key.steps.filter(s => { const i = left.indexOf(s); if (i >= 0) left.splice(i, 1); return i < 0; }).map(s => x.say.get(s)); };
+  if (was.key.start !== now.key.start) out.push(`starts ${now.start}, before ${was.start}`);
+  const plus = without(now, was), less = without(was, now), few = list => list.length > 4 ? `${list.slice(0, 3).join('; ')}; and ${list.length - 3} more` : list.join('; ');
+  if (plus.length) out.push(`now ${few(plus)}`); if (less.length) out.push(`no longer ${few(less)}`); if (!plus.length && !less.length && was.key.steps.join() !== now.key.steps.join()) out.push('the same steps in another order');
+  return out;
+};
+
 // What a change did. The result is the new model with the old, removed pieces kept as ghosts.
 SV.diff = function (before, after, docsBefore, docsAfter) {
   const a = SV.parse(before, { docs: docsBefore }), m = SV.parse(after, { docs: docsAfter }), out = [];
@@ -185,10 +201,10 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   for (const n of m.nodes.values()) {
     const o = a.nodes.get(n.name);
     if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}${SV.planned(m, n.name) ? ', not built yet' : ''}` }); }
-    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || (o.planned || '') !== (n.planned || '') || doing(o) !== doing(n) || SV.says(o) !== SV.says(n)) {
+    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || (o.planned || '') !== (n.planned || '') || doing(o) !== doing(n) || (o.note || '') !== (n.note || '') || SV.says(o) !== SV.says(n)) {
       const M = x => (x.methods || []).map(q => `${q.name}: ${q.sig}`), asks = M(n).filter(q => !M(o).includes(q)), drops = M(o).filter(q => !M(n).includes(q));
       const add = n.state.filter(s => !o.state.includes(s)), del = o.state.filter(s => !n.state.includes(s));
-      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [plans(o, n), doing(o) !== doing(n) && (doing(n) ? `now does ${doing(n)}${doing(o) ? `, before ${doing(o)}` : ''}` : `no longer does ${doing(o)}`), o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
+      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [plans(o, n), doing(o) !== doing(n) && (doing(n) ? `now does ${doing(n)}${doing(o) ? `, before ${doing(o)}` : ''}` : `no longer does ${doing(o)}`), o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`), (o.note || '') !== (n.note || '') && (n.note ? `${o.note ? 'its note now says' : 'noted'}: ${n.note.length > 120 ? n.note.slice(0, 119) + '…' : n.note}` : 'its note is gone')].filter(Boolean).join('; ') || 'changed' });
     }
   }
   for (const o of a.nodes.values()) if (!m.nodes.has(o.name)) {
@@ -224,7 +240,7 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     out.push({ s: 'changed', def: name, at: user ? user.name : null, text: name, sub: (word === 'contract' ? (() => { const S = y => y.rules.map(r => `${r.name}: ${r.sig || r.types.join(', ')}`), plus = S(x).filter(r => !S(o).includes(r)), less = S(o).filter(r => !S(x).includes(r)); return [plus.length && `now has ${plus.join(', ')}`, less.length && `no longer has ${less.join(', ')}`].filter(Boolean).join('; ') || 'the contract reads differently'; })() : word === 'shape' && JSON.stringify(o.nature) !== JSON.stringify(x.nature) ? 'it behaves differently' : `the ${word} is drawn differently`) + by(x) });
   }
   if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w + (s === 'added' && f.planned ? ', not built yet' : '') });
-  if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name), p = o && !f.doc && plans(o, f); if (p) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p }); }
+  if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name); if (!o || f.doc) continue; const p = [plans(o, f), (f.label || f.name) !== (o.label || o.name) && `was called ${o.label || o.name}`, ...SV.flowDiff(a, o, m, f)].filter(Boolean); if (p.length) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p.join('; ') }); }
   for (const d of m.carried.values()) { const o = a.carried.get(d.name); if (!o || !SV.sameText(o.text, d.text)) out.push({ s: o ? 'changed' : 'added', doc: d.name, text: d.name, sub: o ? 'the copy in here reads differently' : 'a copy of it is in here now' }); }
   for (const d of a.carried.values()) if (!m.carried.has(d.name)) out.push({ s: 'removed', doc: d.name, text: d.name, sub: 'the copy of it is no longer in here' });
   m.changes = out;
