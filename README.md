@@ -33,6 +33,8 @@ Open `packages/viewer/dist/index.html` in a browser. It is the whole viewer in o
 
 **Find**, beside it, finds a part, a type or a flow by its name or by any word about it, such as its note, its state or its fields, and goes there. `/` opens it. The arrow keys go from part to part, Enter steps inside and Backspace comes out.
 
+**Follow the lines**, in the panel of a part, lights up everything it reaches, or everything that reaches it, over all levels. It stays lit while you step in and out. A click on a line shows all that runs along it, and a right click picks a part, or a whole floor, without stepping inside.
+
 **Two systems, one set of types:** put the types in a document of their own that starts with `library Shared types`, and write `use Shared types` in both. Where only one document is at hand, as in artifacts, it can carry a copy of the library, see `with` in `FORMAT.md`.
 
 **A plan in steps:** write `steps: Web shop, Kitchen screen, No more paper` at the left edge, `planned: Web shop` under what a step brings, and `until: No more paper` under what goes with one. Then choose how far to go, and see the system as it is after each step. **Hide the rest** leaves out what isn't there yet, or any more. Bakery orders among the examples does that.

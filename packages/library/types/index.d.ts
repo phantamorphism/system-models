@@ -15,6 +15,10 @@ export interface Place {
   data?: boolean;
   /** One part of the design that the system carries out, beside what does it here. */
   does?: string | null;
+  /** With everything lit that this part reaches, along every line there is and over all levels. It stays lit while the reader steps in and out. */
+  from?: string | null;
+  /** The same for everything that reaches this part. */
+  to?: string | null;
 }
 export interface MountState {
   at: string | null;
@@ -25,6 +29,10 @@ export interface MountState {
   data: boolean;
   /** The part of the design that is shown. */
   does: string | null;
+  /** The part whose lines are followed on, to what it reaches. */
+  from: string | null;
+  /** The part whose lines are followed back, to what reaches it. */
+  to: string | null;
   comparing: boolean;
   playing: boolean;
   /** Whether anything that is acted out is marked as not built yet: a part, a flow, or a type that something carries. */
