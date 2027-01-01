@@ -19,6 +19,7 @@ export function names(node) {
   if (inside === 'type') { if (node.parent !== up && /^planned(\s*:|$)/.test(line)) return out; if (/^[\w?]+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'contract') { if (/^\w+\s*:/.test(line)) types(value()); return out; }
   if (inside === 'shape') {
+    if (node.parent !== up && /^\w+\s*:\s*((kept )?in part|kept|missing)\s*(,|$)/.test(line)) return out;
     if (/^(like|in)\s*:/.test(line) || NATURE.test(line)) each('kind', value()); else if (/^is\s*:/.test(line)) each('contract', value());
     else if ((r = line.match(/^(icon )([a-z]\w*)/))) add('look', r[2], r[1].length);
     return out;
@@ -34,6 +35,7 @@ export function names(node) {
   if (inside === 'flow') { step(0); return out; }
   if (inside === 'part') {
     if (up.kind === 'interface' && !/^(note|is|uses)\s*:/.test(line) && /^\w+\s*:/.test(line)) { types(value()); return out; }
+    if (node.parent !== up && /^is\s*:/.test(said(node.parent.text)) && /^\w+\s*:\s*((kept )?in part|kept|missing)\s*(,|$)/.test(line)) return out; // what it keeps of a contract
     if (NATURE.test(line)) { each('kind', value()); return out; }
     if (/^(dead letters|like)\s*:/.test(line)) { add('part', line.slice(value()), value()); return out; }
     if (/^uses\s*:/.test(line)) { each('part', value()); return out; }

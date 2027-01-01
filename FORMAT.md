@@ -70,6 +70,19 @@ Examples: `packages/examples/systems/*.txt`. Run `npm run build` to rebuild the 
 
   - What it doesn't say itself it has from the other: its contract, and the lines `delivers`, `keeps`, `retries`, `works`, `lag` and `repeat`. How many there are, who can reach it and where its dead letters go stay its own.
   - A line of dashes and dots joins the two. Only what the text says of each is acted out.
+- Under `is:` stands what a part doesn't keep of a contract, line by line. What isn't named is kept. So two platforms can keep the same contract and still differ:
+
+        contract Host
+          run: Task -> Result
+          sleep: until
+          files: path -> text
+        cloud Small cloud
+          is: Host
+            files: in part, no folders       # the words after the comma are for whoever reads
+            sleep: missing
+
+  - It works under `is:` in a shape too, for every part of that kind, and then `sleep: kept` under a part takes it back.
+  - Worth a look names a line of a flow that uses `by sleep` what isn't there, or only in part. In a design that is put on a platform it is what was lost, and the panel says it of whatever a part could be swapped for.
 - `link A -> B: Type` at the top level is a line that is there but that no flow runs along.
 - `new` before a type starts a fresh one. `+ink`, `+box`, `+text` mark a picture as it passes.
 - A plan can have steps, in their order, on one line at the left edge. `planned` and `until` then name them:

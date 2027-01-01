@@ -66,6 +66,11 @@ for (const [name, text] of systems) {
   const text = 'system Like\n\nserver An agent\n  repeat: safe\n  queue Inbox\nserver Builder\n  like: An agent\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l); ok(toText(graph).text === text && p('Builder').props.like === p('An agent').id && !('repeat' in p('Builder').props), 'works like another comes back, and nothing it has from there', [toText(graph).text, graph.nodes]);
 }
 
+// What a part keeps of its contract.
+{
+  const text = 'system Lacks\n\ncontract Host\n  run: text\n  sleep: text\n\nshape tiny\n  is: Host\n    run: missing\n  box 9 9 9\n\nserver S\n  is: Host\n    sleep: missing\n    run: in part, no folders\ntiny T\n', graph = whole(fromText(text)), p = l => graph.nodes.find(n => n.label === l).props; ok(toText(graph).text === text && p('S').promise.map(k => `${k.name} ${k.how} ${k.why}`).join() === 'sleep missing undefined,run in part no folders' && !p('T'), 'what it lacks of a contract comes back, and its kind\'s own stays with the kind', [toText(graph).text, graph.nodes]);
+}
+
 // Text that names a type says so, which is what Blueprint answers "what depends on this" from. And flows say what starts them.
 {
   const { kinds, edgeKinds, flow } = systemPack(all).layers[0], named = [kinds.entity.props.fields.item.type, edgeKinds.message.props.type, flow.props.gets, kinds.server.props.takes]; ok(named.every(p => p.names.join() === 'entity,message,event') && kinds.server.props.is.names.join() === 'contract' && !kinds.entity.props.fields.item.name.names, 'what names a type is known to');

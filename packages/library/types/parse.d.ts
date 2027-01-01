@@ -45,6 +45,8 @@ export interface SystemPart {
   until?: string;
   /** The part that it works like. Its lines stand for the way through that one. */
   like?: string;
+  /** The lines of its contract that it doesn't simply keep, by name. */
+  promise?: Map<string, { name: string; how: 'in part' | 'missing'; why: string | null }>;
   line: number;
   status?: Status;
 }
