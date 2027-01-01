@@ -27,6 +27,16 @@ SV.natureLine = (o, k, v, onPart) => { // returns an error, or nothing
 };
 // The words a kind goes by, from its own to what it is like in the end.
 SV.kindsOf = (m, n) => { const out = []; let k = n.kind, s = n.shape || m.shapes.get(k); for (let i = 0; i < 6 && k; i++) { out.push(k); if (!s || !s.like) break; k = s.like; s = m.shapes.get(k); } if (n.act) out.push(n.act); return out; };
+// Under a type every line with a colon is a field. One that is plainly meant as something else is pointed out, because it is
+// drawn like the rest and nobody would notice: "planned: second version", "note: What it is for".
+SV.misread = m => {
+  const several = s => s.split('|').some(x => /\S\s+\S/.test(x.trim()));
+  for (const t of m.types.values()) if (!t.origin || m.carried.has(t.origin)) for (const f of t.fields) {
+    if (!(f.name === 'note' && several(f.type) || f.name === 'planned' && (several(f.type) || /^(later|soon|next|yes|v?\d.*)$/i.test(f.type)))) continue;
+    m.notices = m.notices.filter(n => !n.msg.startsWith(`${t.name}.${f.name} names `)); // one remark about a line is enough
+    m.notices.push({ msg: `"${f.name}: ${f.type}" under ${t.name} is read as a field called ${f.name}.${f.name === 'planned' ? ' Only parts and flows can be planned' : ''}`, at: null, tie: null });
+  }
+};
 SV.natures = m => {
   for (const n of m.nodes.values()) {
     if (n.nat) continue; const chain = []; let s = n.shape || m.shapes.get(n.kind); for (let i = 0; s && i < 6; i++) { chain.push(s); s = s.like && m.shapes.get(s.like); }

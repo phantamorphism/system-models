@@ -286,7 +286,7 @@ const rowTo = (n, s, b = n) => { const here = model.packed.has(n), e = given.onO
 function usedBy() { const u = [...book('text')].filter(([n]) => n !== model.name).filter(([, d]) => SV.parse(d.text, { docs: book('text') }).deps.has(model.name)); return '<h3>Used by</h3>' + (u.map(([n, d]) => rowTo(n, 'a ' + d.kind)).join('') || '<p>Nothing yet.</p>'); }
 function libraryPanel() {
   const c = [...model.contracts.values()].filter(x => !x.origin);
-  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>` + usedBy() + `<h3>Types</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('') || '<p>None yet.</p>'}</div>`
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}` + usedBy() + `<h3>Types</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('') || '<p>None yet.</p>'}</div>`
     + (c.length ? '<h3>Contracts</h3>' + c.map(x => `<div class="row"><b>${esc(x.name)}</b><small>${esc(x.rules.map(r => r.name + ' ' + r.types.join(', ')).join('; '))}</small></div>`).join('') : '') + reach();
 }
 const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : model.does && model.does.name === n ? 'the design that it carries out' : 'a system that stands inside it')).join('') : '';

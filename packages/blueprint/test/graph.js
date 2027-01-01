@@ -75,6 +75,11 @@ for (const [name, text] of systems) {
   ok(/\nLetters to send: by Records, Send again\. Lost: keeps what nobody has taken for 1 day; .*\. Different: tries again 3 times\. Here it tries again 6 times\n/.test(said) && /\nUndelivered: nothing does it\n/.test(said), 'and the query says what was lost', said);
 }
 
+// What people write about a part may name an issue.
+{
+  const text = 'system Notes\n\nserver S\n  note: Waits for #12 and then goes\n', graph = whole(fromText(text)); ok(graph.nodes.find(n => n.label === 'S').summary === 'Waits for #12 and then goes' && toText(graph).text === text, 'a note with a number after # comes back whole', toText(graph).text);
+}
+
 // A run of a flow goes through everything it sets off, along lines that are there.
 const pack = systemPack(all), run = id => {
   const r = fromText(documents.find(d => d.id === id).text, { documents: all }), kinds = Object.assign({}, ...pack.layers.map(l => l.kinds), r.kinds), graph = { ...r.graph, vocabulary: r.uses.map(layerOf) };
