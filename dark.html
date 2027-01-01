@@ -76,6 +76,9 @@
 .ml{fill:none;stroke:#17161a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.ml.light{stroke:#fff}.word{fill:#17161a;font-weight:800}
 .removed .ml,.removed .word{opacity:.35}
 .item.out .hop{opacity:.7}
+/* Not built yet: there, but only just */
+.item.planned .hop,.slab.planned{opacity:.4}.lane.planned{stroke-opacity:.45}.tip.planned{fill-opacity:.45}.road.planned{stroke-opacity:.5}
+.name.planned text{font-style:italic;font-weight:600;fill:var(--mute)}.chip.planned text{fill:var(--mute);font-style:italic}.chip.planned rect{stroke-dasharray:3 3}
 .pk{stroke:var(--ink)}.hk{fill:var(--ink)}.lane.uses{stroke-width:2.4}.lane.keeps{stroke-width:2.4;stroke-dasharray:6 5;stroke-linecap:butt}
 .brace{fill:none;stroke:#17161a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .plate{fill:#17161a;stroke:#fffefc;stroke-width:.7}.plated{fill:#fff;font-weight:700}
@@ -138,6 +141,7 @@ header{grid-column:1;flex-wrap:wrap;padding:8px 10px 0}#now{flex:1 0 100%}.gap{d
   <nav id="tabs" aria-label="Documents" hidden></nav>
   <i class="gap"></i>
   <button class="tool" id="changes" aria-pressed="false">What changed</button>
+  <button class="tool" id="built" aria-pressed="false" title="Acts out only what is built, and leaves out what is planned" hidden>Only what is built</button>
   <button class="tool" id="describe" aria-pressed="false">Describe</button>
   <button class="tool" id="play">Pause</button>
 </header>
@@ -195,9 +199,11 @@ SV.parse = function (text, ctx = {}) {
     if (top && (top.what === 'shape' || top.what === 'look' || top.what === 'icon')) { const e = SV[top.what + 'Line'](top.obj, line); if (e) err(n, e); return; }
     if (top && top.what === 'flow') {
       if ((r = line.match(/^called\s*:\s*(.+)$/))) { top.obj.label = r[1]; return; }
+      if ((r = line.match(SV.PLANNED)) && !/ (~>|->|<-) /.test(line)) { top.obj.planned = r[1] || true; return; }
       if (!(r = line.match(/^(.+?)\s+(~>|->|<-)\s+(.+?)\s*:\s*(.+)$/))) return err(n, 'a flow line looks like "A -> B: Type"');
       const f = top.obj; later.push(() => link(f, r, n)); return;
     }
+    if (top && top.what === 'node' && (r = line.match(SV.PLANNED)) && !(r[1] && top.obj.kind === 'interface')) { top.obj.planned = r[1] || true; return; }
     if (top && top.what === 'node' && top.obj.kind === 'interface' && !/^(note|is|uses|called)\s*:/.test(line) && (r = line.match(/^(\w+)\s*:\s*(.+)$/))) { top.obj.methods.push({ name: r[1], sig: r[2] }); return; }
     if (top && top.what === 'node' && ((r = line.match(SV.NATURE)) || (r = line.match(SV.PARTLY)))) { const e = SV.natureLine(top.obj, r[1], r[2], true); if (e) err(n, e); return; }
     if (top && top.what === 'node' && (r = line.match(/^(uses|exposes|takes|gives)\s*:\s*(.+)$/))) {
@@ -323,6 +329,12 @@ SV.parse = function (text, ctx = {}) {
   return m;
 };
 SV.up = (m, name) => { const a = []; for (let x = m.nodes.get(name); x; x = m.nodes.get(x.parent)) a.push(x.name); return a; }; // self first
+// Not built yet: `planned`, or `planned: second version`, under a part or a flow. What is inside such a part isn't built either.
+// A line is planned when one of its ends is, or every flow that it is in.
+SV.PLANNED = /^planned(?:\s*:\s*(.+))?$/;
+SV.planned = (m, name) => SV.up(m, name).find(x => m.nodes.get(x).planned) || null;
+SV.plannedLine = (m, l) => !!(SV.planned(m, l.from) || SV.planned(m, l.to)) || !!l.flows && l.flows.length > 0 && l.flows.every(f => m.flows.some(q => q.name === f && q.planned));
+SV.anyPlanned = m => m.flows.some(f => f.planned) || [...m.nodes.values()].some(n => n.planned);
 SV.leaves = (m, name) => { const x = m.nodes.get(name); return x.children.length ? x.children.flatMap(c => SV.leaves(m, c)) : [name]; };
 
 SV.says = n => JSON.stringify([n.exposes, n.takes, n.gives, n.methods || [], n.words || []]);
@@ -337,13 +349,14 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
   const tag = (x, n) => (x.shapes.get(n.kind) || {}).tag || n.kind;
   const mark = (o, s) => { o.status = s; };
   const inside = n => n.parent ? ` in ${L(n.parent)}` : '';
+  const plans = (o, n) => !o.planned === !n.planned ? n.planned !== o.planned && `planned${n.planned === true ? '' : ` for ${n.planned}`}, before ${o.planned === true ? 'without saying when' : o.planned}` : n.planned ? `not built any more, only planned${n.planned === true ? '' : `: ${n.planned}`}` : 'built now, and was only planned';
   for (const n of m.nodes.values()) {
     const o = a.nodes.get(n.name);
-    if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}` }); }
-    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || SV.says(o) !== SV.says(n)) {
+    if (!o) { mark(n, 'added'); if (!n.parent || a.nodes.has(n.parent)) out.push({ s: 'added', node: n.name, text: L(n.name), sub: m.kind === 'library' ? 'new in this library' : `new ${tag(m, n)}${inside(n)}${SV.planned(m, n.name) ? ', not built yet' : ''}` }); }
+    else if (o.parent !== n.parent || L(n.name) !== SV.label(a, o.name) || o.kind !== n.kind || o.state.join() !== n.state.join() || o.is !== n.is || (o.planned || '') !== (n.planned || '') || SV.says(o) !== SV.says(n)) {
       const M = x => (x.methods || []).map(q => `${q.name}: ${q.sig}`), asks = M(n).filter(q => !M(o).includes(q)), drops = M(o).filter(q => !M(n).includes(q));
       const add = n.state.filter(s => !o.state.includes(s)), del = o.state.filter(s => !n.state.includes(s));
-      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
+      mark(n, 'changed'); out.push({ s: 'changed', node: n.name, text: L(n.name), sub: [plans(o, n), o.parent !== n.parent && `moved from ${o.parent ? SV.label(a, o.parent) : 'the top'} to ${n.parent ? L(n.parent) : 'the top'}`, L(n.name) !== SV.label(a, o.name) && `was called ${SV.label(a, o.name)}`, add.length && `now holds ${add.join(', ')}`, del.length && `no longer holds ${del.join(', ')}`, o.kind !== n.kind && `was ${/^[aeiou]/i.test(tag(a, o)) || /^[FHLMNRSX][A-Z]/.test(tag(a, o)) ? 'an' : 'a'} ${tag(a, o)}`, o.is !== n.is && !(o.given || n.given) && (n.is ? `now keeps ${n.is}${o.is ? `, before ${o.is}` : ''}` : `no longer keeps ${o.is}`), ...SV.reword(o.words || [], n.words || []), asks.length && `now asks for ${asks.join(', ')}`, drops.length && `no longer asks for ${drops.join(', ')}`, ...['exposes', 'takes', 'gives'].map(k => (o[k] || []).join() !== (n[k] || []).join() && `${k} ${(n[k] || ['nothing in particular']).join(', ')}, before ${(o[k] || ['nothing in particular']).join(', ')}`)].filter(Boolean).join('; ') || 'changed' });
     }
   }
   for (const o of a.nodes.values()) if (!m.nodes.has(o.name)) {
@@ -378,7 +391,8 @@ SV.diff = function (before, after, docsBefore, docsAfter) {
     const user = [...m.nodes.values()].find(z => z.status !== 'removed' && (word === 'contract' ? z.is === name : word === 'shape' && z.kind === name));
     out.push({ s: 'changed', def: name, at: user ? user.name : null, text: name, sub: (word === 'contract' ? (() => { const S = y => y.rules.map(r => `${r.name}: ${r.sig || r.types.join(', ')}`), plus = S(x).filter(r => !S(o).includes(r)), less = S(o).filter(r => !S(x).includes(r)); return [plus.length && `now has ${plus.join(', ')}`, less.length && `no longer has ${less.join(', ')}`].filter(Boolean).join('; ') || 'the contract reads differently'; })() : word === 'shape' && JSON.stringify(o.nature) !== JSON.stringify(x.nature) ? 'it behaves differently' : `the ${word} is drawn differently`) + by(x) });
   }
-  if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w });
+  if (m.kind !== 'library') for (const [x, y, s, w] of [[m, a, 'added', 'new flow'], [a, m, 'removed', 'flow gone']]) for (const f of x.flows) if (!f.doc && !y.flows.some(q => q.name === f.name)) out.push({ s, flow: f.name, text: f.label || f.name, sub: w + (s === 'added' && f.planned ? ', not built yet' : '') });
+  if (m.kind !== 'library') for (const f of m.flows) { const o = a.flows.find(q => q.name === f.name), p = o && !f.doc && plans(o, f); if (p) out.push({ s: 'changed', flow: f.name, text: f.label || f.name, sub: p }); }
   m.changes = out;
   m.errors = m.errors.concat(a.errors.map(e => ({ line: e.line, msg: `before: ${e.msg}` })));
   return m;
@@ -939,7 +953,7 @@ SV.mount = (m, at, sub, line) => {
     let k = 0;
     for (const [key, p] of pieces) {
       if (!p.idx.length) continue;
-      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [] }; k++;
+      const g = { name: id(f.name) + (k ? ' ' + (k + 1) : ''), label: f.label || f.name, doc: f.doc || sub.name, steps: [], ...(f.planned && { planned: f.planned }) }; k++;
       if (key === 'base') { if (f.every) g.every = f.every; else { if (away.has(f.when.node)) continue; g.when = { ...f.when, node: id(f.when.node) }; } } else g.when = p.when;
       for (const i of p.idx) {
         const s = f.steps[i], links = s.links.map(l => {
@@ -1315,8 +1329,8 @@ SV.scene = function (m, view, showGone = true) {
     const a = l.type ? rep(l.from) : door(l.from), b = l.type ? rep(l.to) : door(l.to); if (!a || !b || a === b) continue;
     const key = [a, b].sort().join('|'); let r = roads.get(key);
     if (!r) roads.set(key, r = { id: roads.size, a, b, lanes: [] });
-    const fwd = a === r.a, hue = l.type ? m.types.get(l.type).hue : 'k'; let lane = r.lanes.find(x => x.fwd === fwd && x.hue === hue && x.kind === l.kind && x.gone === (l.status === 'removed') && (l.type || x.fresh === (l.status === 'added')) && !!x.dead === !!l.dead);
-    if (!lane) r.lanes.push(lane = { road: r, fwd, hue, kind: l.kind, dead: l.dead, links: [], types: [], gone: l.status === 'removed', fresh: !l.type && l.status === 'added' });
+    const fwd = a === r.a, hue = l.type ? m.types.get(l.type).hue : 'k', later = SV.plannedLine(m, l); let lane = r.lanes.find(x => x.fwd === fwd && x.hue === hue && x.kind === l.kind && x.planned === later && x.gone === (l.status === 'removed') && (l.type || x.fresh === (l.status === 'added')) && !!x.dead === !!l.dead);
+    if (!lane) r.lanes.push(lane = { road: r, fwd, hue, kind: l.kind, dead: l.dead, planned: later, links: [], types: [], gone: l.status === 'removed', fresh: !l.type && l.status === 'added' });
     lane.links.push(l); if (l.type && !lane.types.includes(l.type)) lane.types.push(l.type); S.laneOf.set(l, lane);
   }
   S.roads = [...roads.values()];
@@ -1352,20 +1366,20 @@ SV.drawGround = S => {
   const levels = [...new Set([0, ...S.slabs.map(r => r.z + r.t)])].sort((a, b) => a - b);
   for (const z of levels) {
     for (const r of S.slabs.filter(r => r.z + r.t === z).sort((a, b) => a.x + a.y - b.x - b.y)) {
-      const q = 13, st = r.node.status || '', fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
+      const q = 13, st = (r.node.status || '') + (SV.planned(S.model, r.name) ? ' planned' : ''), fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
       s += SV.iso.poly([[r.x + q, r.y - q, r.z], [r.x + r.w + q, r.y - q, r.z], [r.x + r.w + q, r.y + r.h - q, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x, r.y + r.h, r.z]], 'shadow')
         + `<g class="slab ${st}" data-slab="${esc(r.name)}">` + SV.iso.poly([[r.x, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'sl') + SV.iso.poly([[r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y, r.z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z]], 'sr')
         + SV.iso.poly([[r.x, r.y, z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'st' + (r.up ? ' up' : ''))
         + SV.iso.onL(r.x, r.y + r.h, z, `<text class="floor" x="12" y="${(r.t / 2 + fs * .36).toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(SV.label(S.model, r.name))}</text>`) + '</g>';
     }
-    for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed') { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
+    for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed' && !SV.planned(S.model, i.name)) { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
     for (const r of S.roads) {
-      if (r.lanes.some(l => !l.gone)) for (const c of r.runs) if (c.z === z) s += `<path class="road" data-road="${r.id}" stroke-width="${r.lanes.length * 8 + 9}" d="${d(c.pts)}"/>`;
+      if (r.lanes.some(l => !l.gone)) for (const c of r.runs) if (c.z === z) s += `<path class="road${r.lanes.every(l => l.planned) ? ' planned' : ''}" data-road="${r.id}" stroke-width="${r.lanes.length * 8 + 9}" d="${d(c.pts)}"/>`;
       r.lanes.forEach((l, i) => {
-        for (const c of l.runs) if (c.z === z) s += `<path class="lane ${l.kind}${l.links.every(x => x.dead) ? ' dead' : ''} p${l.hue}${l.gone ? ' gone' : l.fresh ? ' fresh' : ''}" data-lane="${r.id}.${i}" d="${d(c.pts)}"/>`;
+        for (const c of l.runs) if (c.z === z) s += `<path class="lane ${l.kind}${l.links.every(x => x.dead) ? ' dead' : ''} p${l.hue}${l.gone ? ' gone' : l.fresh ? ' fresh' : ''}${l.planned ? ' planned' : ''}" data-lane="${r.id}.${i}" d="${d(c.pts)}"/>`;
         if (l.gone || l.runs[l.runs.length - 1].z !== z) return;
         const e = l.xy[l.xy.length - 1], b = l.xy[l.xy.length - 4], a = Math.atan2(e[1] - b[1], e[0] - b[0]) * 180 / Math.PI;
-        s += `<path class="tip h${l.hue}" data-lane="${r.id}.${i}" transform="translate(${e[0].toFixed(1)} ${e[1].toFixed(1)}) rotate(${a.toFixed(0)})" d="M5 0L-8-6.500V6.500Z"/>`;
+        s += `<path class="tip h${l.hue}${l.planned ? ' planned' : ''}" data-lane="${r.id}.${i}" transform="translate(${e[0].toFixed(1)} ${e[1].toFixed(1)}) rotate(${a.toFixed(0)})" d="M5 0L-8-6.500V6.500Z"/>`;
       });
     }
   }
@@ -1375,7 +1389,7 @@ SV.drawGround = S => {
 const wide = SV.wide = (t, sz) => [...t].reduce((s, c) => s + (/[mwMW]/.test(c) ? .89 : /[A-Z]/.test(c) ? .68 : /[iljtfr.,:' ]/.test(c) ? .33 : .58), 0) * sz;
 SV.drawItem = (S, i, held) => {
   const [x, y] = SV.P(i.cx, i.cy, i.z);
-  return `<g class="item ${i.node.status || ''}${i.ext ? ' ext' : ''}${i.node.outside ? ' out' : ''}" data-node="${esc(i.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hit" points="0,-100 60,-66 60,14 0,48 -60,14 -60,-66" fill="transparent"/><g class="hop">${SV.formOf(S.model, i.name, held)}</g></g>`;
+  return `<g class="item ${i.node.status || ''}${i.ext ? ' ext' : ''}${i.node.outside ? ' out' : ''}${SV.planned(S.model, i.name) ? ' planned' : ''}" data-node="${esc(i.name)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hit" points="0,-100 60,-66 60,14 0,48 -60,14 -60,-66" fill="transparent"/><g class="hop">${SV.formOf(S.model, i.name, held)}</g></g>`;
 };
 // How much changed inside each thing, so a change deep down shows at every level above it.
 SV.countChanges = S => {
@@ -1398,7 +1412,7 @@ SV.drawLabels = (S, cam, focus = {}) => {
     const lap = ([a, b]) => { const B = [a - wd / 2, b, wd, h]; let s = 0; for (const [q, c] of [...placed.map(p => [p, 3]), ...bodies.filter((_, j) => at[j] !== i).map(p => [p, 1])]) { const w = Math.min(B[0] + wd, q[0] + q[2]) - Math.max(B[0], q[0]), v = Math.min(B[1] + h, q[1] + q[3]) - Math.max(B[1], q[1]); if (w > 0 && v > 0) s += w * v * c; } return s; };
     const spot = cxs.map((c, j) => [c, lap(c) + j * 8]).sort((p, q) => p[1] - q[1])[0][0]; placed.push([spot[0] - wd / 2, spot[1], wd, h]);
     const nCh = i.changes || 0;
-    out.push(`<g class="name ${i.node.status || ''}${i.ext ? ' ext' : ''}${S.slabs.some(r => r.node.status === 'added' && r.node.children.includes(i.name)) ? ' onnew' : ''}" data-node="${esc(i.name)}" transform="translate(${spot[0].toFixed(1)} ${spot[1].toFixed(1)})">${rows.map((r, j) => `<text text-anchor="middle" y="${(sz * .95 + j * sz * 1.15).toFixed(1)}" font-size="${sz.toFixed(1)}">${esc(r)}</text>`).join('')}</g>`);
+    out.push(`<g class="name ${i.node.status || ''}${i.ext ? ' ext' : ''}${SV.planned(m, i.name) ? ' planned' : ''}${S.slabs.some(r => r.node.status === 'added' && r.node.children.includes(i.name)) ? ' onnew' : ''}" data-node="${esc(i.name)}" transform="translate(${spot[0].toFixed(1)} ${spot[1].toFixed(1)})">${rows.map((r, j) => `<text text-anchor="middle" y="${(sz * .95 + j * sz * 1.15).toFixed(1)}" font-size="${sz.toFixed(1)}">${esc(r)}</text>`).join('')}</g>`);
     if (nCh) { const t = nCh === 1 ? '1 change' : nCh + ' changes', w = t.length * 7.2 + 16, bx = X(x) - w / 2, by = Y(y - 104) - 10; placed.push([bx, by, w, 22]); out.push(`<g class="badge" data-node="${esc(i.name)}" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><rect width="${w}" height="22" rx="11"/><text x="${w / 2}" y="15.500" text-anchor="middle" font-size="13">${t}</text></g>`); }
   }
   const chips = [];
@@ -1414,7 +1428,7 @@ SV.drawLabels = (S, cam, focus = {}) => {
     for (const f of [.5, .4, .6, .3, .7, .22, .78]) { for (const dy of [19, 30, -19]) { const p = c.r.xy[Math.round(f * (c.r.xy.length - 1))], b = [X(p[0]) - w / 2, Y(p[1]) - h / 2 + dy, w, h]; if (!placed.some(q => hit(b, q)) && !bodies.some(q => hit(b, q))) { ok = b; break; } } if (ok) break; }
     if (!ok) { if (c.pr > -50) continue; const p = c.r.xy[c.r.xy.length >> 1]; ok = [X(p[0]) - w / 2, Y(p[1]) - 28, w, h]; if (placed.some(q => hit(ok, q))) continue; }
     placed.push(ok); const ty = m.types.get(c.t);
-    out.push(`<g class="chip${c.l.gone ? ' off' : ''}" data-type="${esc(c.t)}" data-r="${c.r.id}" transform="translate(${ok[0].toFixed(1)} ${ok[1].toFixed(1)})"><rect width="${w}" height="${h}" rx="5"/><circle cx="11" cy="10.500" r="4" class="h${ty.hue}"/><text x="19" y="15" font-size="13">${esc(c.t)}</text></g>`);
+    out.push(`<g class="chip${c.l.gone ? ' off' : ''}${c.l.planned ? ' planned' : ''}" data-type="${esc(c.t)}" data-r="${c.r.id}" transform="translate(${ok[0].toFixed(1)} ${ok[1].toFixed(1)})"><rect width="${w}" height="${h}" rx="5"/><circle cx="11" cy="10.500" r="4" class="h${ty.hue}"/><text x="19" y="15" font-size="13">${esc(c.t)}</text></g>`);
   }
   return out.join('');
 };
@@ -1573,10 +1587,10 @@ const $14_sim = (() => {
 // It also acts out what parts are like: things fail, are tried again, turn up twice, wait in line or are read too early.
 const { SV } = $4_sv;
 SV.Sim = class {
-  constructor(m) {
-    this.m = m; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
+  constructor(m, { built = false } = {}) { // built: without what is only planned. Whatever waits for that then never happens
+    this.m = m; this.off = built ? l => SV.plannedLine(m, l) : () => false; this.flows = built ? m.flows.filter(f => !f.planned) : m.flows; this.t = 0; this.q = []; this.tokens = []; this.count = {}; this.uid = 0; this.hits = []; this.waiting = {}; this.got = {}; this.last = {};
     this.stale = {}; this.line = {}; this.busy = {}; this.fresh = {}; this.sent = {}; this.came = {}; this.tale = {};
-    m.flows.forEach((f, i) => { f.runs = 0; f.busy = 0; f.wait = []; f.seen = 0; if (f.every) this.later(.1 + i * .9, () => this.tick(f)); });
+    this.flows.forEach((f, i) => { f.runs = 0; f.busy = 0; f.wait = []; f.seen = 0; if (f.every) this.later(.1 + i * .9, () => this.tick(f)); });
   }
   later(d, fn) { const e = { at: this.t + d, fn }; let i = this.q.length; while (i && this.q[i - 1].at > e.at) i--; this.q.splice(i, 0, e); }
   tick(f) { if (f.steps.length) this.start(f, {}); this.later(f.every, () => this.tick(f)); }
@@ -1597,7 +1611,8 @@ SV.Sim = class {
   leave(from, x) { const q = this.waiting[from], j = q ? q.findIndex(w => w.x === x) : -1; if (j >= 0) { q.splice(j, 1); this.hit(from, null); } }
   fly(link, x, more, land) { this.tokens.push({ uid: ++this.uid, link, type: link.type, id: x.id, marks: x.marks, t0: this.t, dur: link.kind === 'stream' ? 1.5 : 1.7, ...more, land }); }
   send(run, i) {
-    const s = run.f.steps[i], link = s.links[Math.floor(run.n / 6) % s.links.length], from = this.nat(link.from), read = link.kind === 'read'; run.open++;
+    const s = run.f.steps[i], ways = s.links.filter(l => !this.off(l)); if (!ways.length) return;
+    const link = ways[Math.floor(run.n / 6) % ways.length], from = this.nat(link.from), read = link.kind === 'read'; run.open++;
     const go = () => {
       const x = this.thing(run, s), late = read && this.fresh[link.from + '|' + x.key] > this.t, info = { flow: run.f.name, step: i }; this.leave(link.from, x);
       if (late) { this.tell(link.from, 'old'); run.old.add(x.key); } else if (read) { if (this.stale[link.from + '|' + x.key]) run.old.add(x.key); else run.old.delete(x.key); }
@@ -1611,7 +1626,7 @@ SV.Sim = class {
   }
   twice(run, i, link) { // the same thing, a second time. Unless that is safe, everything after it happens again too
     const safe = SV.up(this.m, link.to).some(n => this.nat(n).repeat); this.hit(link.to, safe ? -1 : this.hue(link), safe ? 'Seen it' : 'Twice'); this.tell(link.to, safe ? 'seen' : 'twice');
-    if (!safe) run.f.steps.forEach((s, j) => { if (s.pred !== i || s.kind === 'read') return; const l = s.links[0]; this.fly(l, this.thing(run, s), { flow: run.f.name, step: j, again: true }, () => { this.hit(l.to, this.hue(l), 'Twice'); this.tell(l.to, 'twice'); }); });
+    if (!safe) run.f.steps.forEach((s, j) => { if (s.pred !== i || s.kind === 'read') return; const l = s.links.find(l => !this.off(l)); if (!l) return; this.fly(l, this.thing(run, s), { flow: run.f.name, step: j, again: true }, () => { this.hit(l.to, this.hue(l), 'Twice'); this.tell(l.to, 'twice'); }); });
   }
   arrive(run, i, link, x) { // waits its turn, if whoever takes it works on a few at a time
     const to = this.host(link.to, link.from, 'works'), n = this.nat(to); if (!n.works) return this.take(run, i, link, x, 1);
@@ -1628,7 +1643,7 @@ SV.Sim = class {
     this.hit(to, 'x', 'Failed'); this.tell(to, 'failed');
     const most = Math.min(4, from.retries ?? (from.keeps ? 4 : 0));
     if (go <= most) return this.later(.9, () => this.fly(link, x, { flow: run.f.name, step: i, again: true }, () => this.take(run, i, link, x, go + 1)));
-    const dead = from.dead && this.m.links.find(l => l.dead && l.from === link.from && l.type === link.type);
+    const dead = from.dead && this.m.links.find(l => l.dead && !this.off(l) && l.from === link.from && l.type === link.type);
     if (dead) { this.tell(link.from, 'dead'); this.fly(dead, x, { flow: run.f.name, dead: true }, () => { this.got[dead.to] = (this.got[dead.to] || 0) + 1; this.last[dead.to] = { type: link.type, id: x.id, key: x.key }; this.hit(dead.to, this.hue(link)); this.hold(dead, x); this.fire(run, dead, x); }); }
     else { this.tell(to, 'lost'); this.hit(to, 'x', 'Lost'); }
     this.close(run);
@@ -1644,7 +1659,7 @@ SV.Sim = class {
   }
   fire(run, link, x) { // starts whatever waits for this to arrive
     const kind = this.m.nodes.get(link.to).act;
-    for (const f of this.m.flows) if (f !== run.f && f.when && f.steps.length && f.when.node === link.to && f.when.type === link.type && !x.fired.has(f)) {
+    for (const f of this.flows) if (f !== run.f && f.when && f.steps.length && f.when.node === link.to && f.when.type === link.type && !x.fired.has(f)) {
       x.fired.add(f); if (f.seen++ % f.when.nth) continue; const ents = { ...run.ents };
       if (f.when.after) this.later(f.when.after, () => { this.hit(link.to, -1, 'Wakes'); this.start(f, ents, run.old); });
       else if (f.busy) { if (f.wait.length < 6) f.wait.push([ents, run.old]); } else { f.busy++; this.later(kind === 'queue' ? 1.4 : .35, () => { f.busy--; this.start(f, ents, run.old); }); }
@@ -1754,6 +1769,9 @@ const text = `/* Clay for the system, colour only for what moves through it. */
 .ml{fill:none;stroke:#17161a;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.ml.light{stroke:#fff}.word{fill:#17161a;font-weight:800}
 .removed .ml,.removed .word{opacity:.35}
 .item.out .hop{opacity:.7}
+/* Not built yet: there, but only just */
+.item.planned .hop,.slab.planned{opacity:.4}.lane.planned{stroke-opacity:.45}.tip.planned{fill-opacity:.45}.road.planned{stroke-opacity:.5}
+.name.planned text{font-style:italic;font-weight:600;fill:var(--mute)}.chip.planned text{fill:var(--mute);font-style:italic}.chip.planned rect{stroke-dasharray:3 3}
 .pk{stroke:var(--ink)}.hk{fill:var(--ink)}.lane.uses{stroke-width:2.4}.lane.keeps{stroke-width:2.4;stroke-dasharray:6 5;stroke-linecap:butt}
 .brace{fill:none;stroke:#17161a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .plate{fill:#17161a;stroke:#fffefc;stroke-width:.7}.plated{fill:#fff;font-weight:700}
@@ -1795,7 +1813,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #stage.pan{cursor:grabbing}
 #stage.shares:not(:focus){touch-action:pan-y}#stage:focus-visible{outline-offset:-3px}
 #crumbs{position:absolute;left:18px;top:12px;right:18px;display:flex;flex-wrap:wrap;align-items:center;gap:2px;pointer-events:none}
-.tools #crumbs{right:210px}
+.tools #crumbs{right:210px}.tools.three #crumbs{right:360px}@container(max-width:652px){.tools.three #crumbs{top:50px;right:18px}}
 #crumbs>*{pointer-events:auto}
 #crumbs button{height:36px;padding:0 8px;border-radius:9px;font-weight:600;color:var(--mute)}
 #crumbs button:hover{background:var(--paper)}
@@ -1860,11 +1878,11 @@ const { default: frame_ } = $17_view;
 const esc = SV.esc, NS = 'http://www.w3.org/2000/svg';
 const STYLE = `<style>:host{all:initial}\n${drawing}${frame_}</style>`;
 const line = (k, w, more = '', c = 'var(--h0)') => `<path d="M${k === 'read' ? 2 : 0} 5H34" stroke="${c}" stroke-width="${w}"${more}/>`;
-const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ...[['one', 'one'], ['maybe', 'none or one'], ['many', 'any number']].map(([k, t]) => [k, `<g class="rel p-1" transform="translate(0 5)"><path d="M0 0H32"/><path d="M33-8V8"/><g transform="translate(33 0)">${SV.dataMark(k, -1)}</g></g>`, t])];
+const KEY = [['message', line('message', 2.5), 'sends'], ['stream', line('stream', 6), 'streams'], ['read', line('read', 4, ' stroke-linecap="round" stroke-dasharray=".1 7"'), 'reads'], ['uses', line('uses', 2.5, '', 'var(--ink)'), 'depends on'], ['keeps', line('keeps', 2.5, ' stroke-dasharray="6 5"', 'var(--ink)'), 'keeps an interface'], ['planned', line('planned', 6, ' stroke-opacity=".3"', 'var(--ink)'), 'not built yet'], ...[['one', 'one'], ['maybe', 'none or one'], ['many', 'any number']].map(([k, t]) => [k, `<g class="rel p-1" transform="translate(0 5)"><path d="M0 0H32"/><path d="M33-8V8"/><g transform="translate(33 0)">${SV.dataMark(k, -1)}</g></g>`, t])];
 const VIEW = tools => `<div id="view"${tools ? ' class="tools"' : ''}>
   <svg id="stage" role="application" aria-label="The system, drawn"></svg>
   <nav id="crumbs" aria-label="Where you are"></nav>${tools ? `
-  <div id="tools">${tools === 'play' ? '' : '<button id="changes" aria-pressed="false">What changed</button>'}<button id="play">Pause</button></div>` : ''}
+  <div id="tools">${tools === 'play' ? '' : '<button id="changes" aria-pressed="false">What changed</button>'}<button id="built" aria-pressed="false" title="Acts out only what is built, and leaves out what is planned" hidden>Only what is built</button><button id="play">Pause</button></div>` : ''}
   <div id="key">${KEY.map(([k, s, t]) => `<span data-k="${k}"><svg viewBox="0 0 34 10">${s}</svg>${t}</span>`).join('')}</div>
   <div id="zoom"><button id="data" aria-pressed="false">Data model</button><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div>
 </div>`;
@@ -1892,7 +1910,7 @@ const differs = () => before() !== given.text || [...plain.deps.keys()].some(dri
 const L = n => SV.label(model, n);
 
 let model, plain, sim, scene, layer, labels, gone = false;
-let view = { at: null, flow: null, data: false }, left = {}, pick = {}, compare = !!options.comparing, playing = options.playing === undefined ? !still : !!options.playing;
+let view = { at: null, flow: null, data: false }, left = {}, pick = {}, compare = !!options.comparing, built = !!options.onlyBuilt, playing = options.playing === undefined ? !still : !!options.playing;
 let cam = { x: 0, y: 0, k: 1 }, moved = false, fitK = 1, dirty = true, move = null, els = new Map(), tokens = new Map(), fx = [], words = [], heldKey = {};
 const stage = $('stage');
 stage.innerHTML = SV.DEFS + '<g id="layers"></g><g id="labels" class="labels"></g>';
@@ -1907,7 +1925,7 @@ function rebuild(stay) { // a reader who stays, and has moved the drawing themse
   if (!model.roots.length && SV.entities(model).length) view = { at: null, flow: null, data: true }; // all there is to see so far
   if (view.flow && !model.flows.some(f => f.name === view.flow)) view.flow = null;
   if (pick.node && !node(pick.node) || pick.type && !type(pick.type)) pick = {};
-  sim = new SV.Sim(model); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
+  sim = new SV.Sim(model, { built }); for (let i = 0; i < 240; i++) sim.step(1 / 30); sim.hits.length = 0;
   draw(); if (held && where === spotOf()) { cam = held; moved = true; }
   chrome(); if (given.onProblems) given.onProblems(problems());
 }
@@ -2073,7 +2091,7 @@ function nodePanel(n) {
   for (const [k, arr, who] of [['takes', ins, 'nobody here yet'], ['gives', outs, '']]) for (const t of n[k] || []) { const b = bare(t); if (type(b) && !arr.some(o => o.t === b)) arr.push({ t: b, who: [who], lone: true }); }
   const kids = n.children.map(node), c = n.is && model.contracts.get(n.is);
   const kin = n.is ? [...model.nodes.values()].filter(x => x.is === n.is && x !== n) : [];
-  return `<div class="top">${icon(n)}<h2>${esc(L(n.name))}</h2></div><p>${esc(cap(phrase(n.kind)))}${n.parent ? `, in ${esc(L(n.parent))}` : ''}.${n.note ? ' ' + esc(n.note.replace(/[.]$/, '')) + '.' : ''}${n.outside ? ' Outside this system: it stands in for whoever is really there.' : ''}</p>`
+  return `<div class="top">${icon(n)}<h2>${esc(L(n.name))}</h2></div><p>${esc(cap(phrase(n.kind)))}${n.parent ? `, in ${esc(L(n.parent))}` : ''}.${n.note ? ' ' + esc(n.note.replace(/[.]$/, '')) + '.' : ''}${later(n)}${n.outside ? ' Outside this system: it stands in for whoever is really there.' : ''}</p>`
     + (n.from && model.deps.has(n.from) ? rowTo(n.from, given.onOpen ? 'described in its own document, open it' : 'described in its own document') : '')
     + `<div class="body"><div class="ports in">${ports(ins, 'from')}</div><div class="core">${n.methods && n.methods.length ? `<ul class="asks">${n.methods.map(q => `<li>${esc(q.name)}<small>${esc(q.sig)}</small></li>`).join('')}</ul>` : n.state.length ? `<ul>${n.state.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : `<ul><li>${kids.length ? kids.length + (kids.length === 1 ? ' thing inside' : ' things inside') : ['step', 'route', 'function'].includes(n.act) ? 'Keeps nothing' : 'No state described'}</li></ul>`}<div id="lately"></div></div><div class="ports outs">${ports(outs, 'to')}</div></div>`
     + (kids.length && view.at !== n.name ? `<button class="go" data-enter="${esc(n.name)}">Step inside</button>` : '')
@@ -2087,6 +2105,7 @@ function nodePanel(n) {
     + (n.is && c && !c.inCode && kin.length && !n.given ? `<p>Could be swapped for ${kin.map(k => `<button data-show="${esc(k.name)}"><u>${esc(L(k.name))}</u></button>`).join(', ')}.</p>` : '')
     + (kids.length ? `<h3>Inside</h3>${kids.map(k => `<button class="row" data-${k.children.length ? 'enter' : 'show'}="${esc(k.name)}"><b>${esc(L(k.name))}</b><small>${esc(phrase(k.kind))}</small></button>`).join('')}` : '');
 }
+const until = x => x.planned === true ? '' : `: ${esc(x.planned)}`, later = n => { const p = SV.planned(model, n.name), x = p && node(p); return !p ? '' : ` <b>Not built yet${p === n.name ? '' : `, like ${esc(L(p))} around it`}${until(x)}.</b>`; };
 function typePanel(t) {
   const carry = [...model.types.values()].filter(o => o !== t && t.entity && o.entity === t.entity), own = model.links.filter(l => l.type === t.name || t.sort === 'entity' && type(l.type).entity === t.name);
   const say = t.sort === 'entity' ? 'An entity: the thing itself, wherever it shows up.' : `${t.sort === 'event' ? 'An event: something that happened' : 'A message: something asked of someone'}${t.entity && t.entity !== t.name ? `, carrying a ${esc(t.entity)}` : ''}.`;
@@ -2107,7 +2126,7 @@ function dataPanel() { // what the drawing says, in words
 }
 function flowPanel(f) {
   const place = n => { const u = SV.up(model, n).slice(1); return u.length ? u.reverse().map(L).join(', ') : ''; };
-  return `<h2>${esc(f.label || f.name)}</h2><p>Runs ${esc(when(f))}.</p><h3>Step by step</h3>` + f.steps.map((s, i) => `<div class="row" data-step="${i}"><b>${s.kind === 'read' ? `${esc(L(s.init[0]))} reads ${esc(L(s.links[0].from))}` : `${esc(s.init.map(L).join(' or '))} → ${esc(L(s.land))}`}</b><span>${ty(s.type)}</span><small>${s.by ? esc('by ' + s.by + '. ') : ''}${esc(place(s.land))}</small></div>`).join('');
+  return `<h2>${esc(f.label || f.name)}</h2><p>Runs ${esc(when(f))}.${f.planned ? ` <b>Not built yet${until(f)}.</b>` : ''}</p><h3>Step by step</h3>` + f.steps.map((s, i) => `<div class="row" data-step="${i}"><b>${s.kind === 'read' ? `${esc(L(s.init[0]))} reads ${esc(L(s.links[0].from))}` : `${esc(s.init.map(L).join(' or '))} → ${esc(L(s.land))}`}</b><span>${ty(s.type)}</span><small>${s.by ? esc('by ' + s.by + '. ') : ''}${esc(place(s.land))}</small></div>`).join('');
 }
 function changePanel() {
   const n = s => model.changes.filter(c => c.s === s).length, w = [[n('added'), 'new'], [n('removed'), 'gone'], [n('changed'), 'altered']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
@@ -2125,7 +2144,7 @@ function libraryPanel() {
 }
 const reach = () => model.deps.size ? '<h3>Built on</h3>' + [...model.deps].map(([n, k]) => rowTo(n, k === 'library' ? 'a library it uses' : 'a system that stands inside it')).join('') : '';
 function systemPanel() {
-  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}</small></button>`).join('')
+  return `<h1>${esc(model.name)}</h1><p>${esc(model.about)}</p>${looks(null)}<h3>Follow a flow</h3>` + model.flows.filter(f => !f.doc).map(f => `<button class="row" data-flow="${esc(f.name)}"><b>${esc(f.label || f.name)}</b><small>${esc(when(f))}${f.planned ? ', not built yet' : ''}</small></button>`).join('')
     + `<h3>What moves through it</h3><div class="types">${[...model.types.keys()].map(t => ty(t)).join('')}</div>`
     + `<h3>Step inside</h3>` + model.roots.filter(r => node(r).children.length).map(r => `<button class="row" data-enter="${esc(r)}"><b>${esc(L(r))}</b><small>${esc(phrase(node(r).kind))}</small></button>`).join('') + reach();
 }
@@ -2134,9 +2153,9 @@ function chrome() {
   if (p) p.scrollTop = 0;
   const path = view.at ? SV.up(model, view.at).reverse() : [], bits = [[model.name, null], ...path.map(n => [L(n), n])];
   $('crumbs').innerHTML = bits.map(([t, n], i) => `<button data-crumb="${n === null ? '' : esc(n)}" aria-current="${!view.flow && !view.data && i === bits.length - 1}">${esc(t)}</button>`).join('<i>/</i>') + (view.flow ? `<i>/</i><button aria-current="true">${esc(model.flows.find(f => f.name === view.flow).label || view.flow)}</button>` : view.data ? '<i>/</i><button aria-current="true">Data model</button>' : '');
-  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('play').textContent = playing ? 'Pause' : 'Play'; $('play').hidden = view.data; }
+  if (given.controls) { if ($('changes')) { $('changes').hidden = !differs() && !compare; $('changes').setAttribute('aria-pressed', compare); } $('built').hidden = !SV.anyPlanned(model) || view.data; $('built').setAttribute('aria-pressed', built); $('view').classList.toggle('three', !$('built').hidden); $('play').textContent = playing ? 'Pause' : 'Play'; $('play').hidden = view.data; }
   $('view').classList.toggle('flat', view.data); $('data').hidden = !SV.entities(plain).some(t => t.fields.length); $('data').setAttribute('aria-pressed', view.data);
-  const kinds = new Set(view.data ? scene.lines.flatMap(l => [l.near, l.far]) : scene.roads.flatMap(r => r.lanes.map(l => l.kind))); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
+  const kinds = new Set(view.data ? scene.lines.flatMap(l => [l.near, l.far]) : scene.roads.flatMap(r => r.lanes.map(l => l.kind))); if (layer.querySelector('.planned')) kinds.add('planned'); main.querySelectorAll('#key [data-k]').forEach(x => { x.hidden = !kinds.has(x.dataset.k); });
   live(); if (given.onChange) given.onChange(state());
 }
 function live() {
@@ -2148,7 +2167,7 @@ function live() {
 
 // ---- what the host sees ----
 const problems = () => plain.errors.map(e => ({ line: e.line, message: e.msg })), notices = () => plain.notices.map(n => ({ message: n.msg, at: n.at || null }));
-const state = () => ({ at: view.at, flow: view.flow, data: view.data, node: pick.node || null, type: pick.type || null, comparing: compare, playing, differs: differs(), problems: problems(), notices: notices() });
+const state = () => ({ at: view.at, flow: view.flow, data: view.data, node: pick.node || null, type: pick.type || null, comparing: compare, playing, planned: SV.anyPlanned(model), onlyBuilt: built, differs: differs(), problems: problems(), notices: notices() });
 function goTo({ at = null, flow = null, node: n = null, type: t = null, data: d = false }) { // names that aren't there lead to the top
   if (d && SV.entities(model).length) { if (!view.data) { left = view; go({ data: true }, 1); } pick = t && type(t) ? { type: t } : {}; focus(); chrome(); return; }
   const within = n && node(n) && at && SV.up(model, n).slice(1).includes(at); if (n && node(n) && !within) { show(n); return; }
@@ -2162,6 +2181,7 @@ function update(next = {}) { // text, before, documents, theme, comparing, playi
   for (const k of ['onChange', 'onProblems', 'onOpen']) if (has(k) && next[k] !== given[k]) { look = look || k === 'onOpen'; given[k] = next[k]; }
   if (has('theme')) { given.theme = next.theme; dress(); }
   if (has('comparing') && !!next.comparing !== compare) { compare = !!next.comparing; read = true; }
+  if (has('onlyBuilt') && !!next.onlyBuilt !== built) { built = !!next.onlyBuilt; read = true; }
   if (has('playing') && !!next.playing !== playing) { playing = !!next.playing; look = true; }
   const place = next.place, named = place && Object.values(place).some(Boolean);
   if (read) { if (place) { view = { at: null, flow: null, data: false }; pick = {}; } rebuild(!place); if (named) { goTo(place); settle(); } }
@@ -2204,7 +2224,7 @@ roots.forEach(r => r.addEventListener('click', e => {
 }));
 $('data').onclick = data;
 const compareNow = () => update({ comparing: !compare, place: { data: view.data } }), playNow = () => update({ playing: !playing });
-if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; }
+if (given.controls) { if ($('changes')) $('changes').onclick = compareNow; $('play').onclick = playNow; $('built').onclick = () => update({ onlyBuilt: !built }); }
 if (given.keys) roots.forEach(r => r.addEventListener('keydown', e => { // only while the focus is in here
   if (e.key === 'Escape' && up()) { e.preventDefault(); e.stopPropagation(); }
   if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); playNow(); }
@@ -6386,8 +6406,196 @@ const documents = [$kubernetes_icons];
 return { default: $default, documents };
 })();
 
+// packages/examples/dist/cell.js
+const $22_cell = (() => {
+const $default = {
+  id: 'cell', name: "Cell", kind: 'library', form: 'files',
+  text: `library Cell
+about Cell runs apps made of Workers and Durable Objects on your own computer. What each part promises was read in its code or tried out, on 1 January 2027 at 13fa141.
+
+# ---- An app, and what runs in it ----
+
+shape cellapp
+  tag: Cell app
+  like: process
+  about: a folder of Workers with an app.json, run as one workerd process of its own
+  limit: it stops when Cell stops, and starts again with it if it ran before
+  limit: one that crashes stays down until somebody starts it
+  limit: only its own windows can call it, or anything on this computer if app.json says so
+  box 78 64 6
+  box 70 56 5
+    left rect 5 1 60 3 slot
+  box 50 38 30
+    left rect 6 6 38 20 screen
+    left circle 11 11 2 ink
+    left circle 17 11 2 ink
+
+shape cellworker
+  tag: Cell worker
+  like: worker
+  about: code run for each request. It can reach what app.json binds it to, and the internet unless that is turned off
+  is: CellWorker
+  limit: nothing runs on a schedule. A worker's scheduled() is never called
+  limit: network is public, all or none. It can't name the sites it needs
+
+shape cellobject
+  tag: Object
+  like: actor
+  about: one object for one name, with a thread and a SQLite file of its own
+  is: CellObject
+  called by: cellworker, cellobject
+  works: 1 at a time
+  limit: reached through a binding, from any worker of its own app
+  limit: one alarm at a time
+
+shape cellalarm
+  tag: Alarm
+  like: clock
+  in: cellobject
+  about: the one time at which the object wakes itself
+  is: CellAlarm
+  delivers: at least once
+  retries: 6
+  limit: there is only one, so everything that has a time of its own shares it
+  limit: one that was due while the app was off goes off at the next start
+  limit: Cell doesn't show when it goes off next, nor that it failed
+
+shape cellstorage
+  tag: SQLite
+  like: database
+  in: cellobject
+  about: a file of the object's own, on this computer. Only its object can open it
+  is: CellStorage
+  limit: writes with no wait between them happen together or not at all
+  limit: an app run by itself, without the manager, has other data
+
+shape cellwindow
+  tag: Window
+  like: browser
+  about: a page of the app, in Cell, in a window of its own or in a browser
+  is: CellWindows
+  limit: in a browser a worker can't open more of them
+
+# ---- What a worker can be bound to ----
+
+shape cellbucket
+  tag: Bucket
+  like: bucket
+  about: files in a folder on this computer, with the calls and answers of R2
+  is: CellBucket
+  called by: cellworker, cellobject
+  limit: it belongs to its app. Another app's bucket of that name is another bucket
+  limit: 64 MB for one part of an upload in parts
+
+shape cellsecret
+  tag: Keychain
+  like: database
+  about: a value in the keychain of the computer. app.json has only its name
+  called by: cellworker, cellobject
+  limit: the worker gets null while it isn't set
+  limit: a new value counts from the app's next start
+  box 54 46 46
+    left rect 6 6 42 34 slot
+    left circle 27 20 7 ink
+    left rect 24 22 6 14 ink
+
+shape cellservice
+  tag: Service
+  like: process
+  about: a program of your own beside the workers, in any language. It answers HTTP on a socket
+  called by: cellworker, cellobject
+  limit: it starts and stops with the app. It can't be started for one job
+  limit: it is given its socket and nothing else: no folder for its data, no port, no limits
+  limit: one that stops isn't started again
+  limit: it can't call the workers
+  prism 8 34 8
+  box 40 40 36
+    left path M8 10L17 17L8 24L11 27L23 17L11 7Z
+    left rect 22 24 12 4 ink
+
+# ---- Extensions ----
+
+shape cellpoint
+  tag: Plug in
+  like: process
+  about: a place in an app where extensions of it can add something. The app calls each one
+  is: CellPoint
+  limit: only the ones that run can be called, one by one
+  limit: nothing is kept for one that is off, or tried again
+  box 76 54 10
+  cylinder 11 5 at -20 0 10
+  cylinder 11 5 at 20 0 10
+  cylinder 7 20 at -20 0 15
+  cylinder 7 20 at 20 0 15
+
+shape cellextension
+  tag: Extension
+  like: process
+  about: an app that adds something to another one, in a process and with data of its own
+  limit: it extends one app, and can call only what that app offers it
+  limit: calls between the two are fetch. WebSockets and RPC don't cross
+  box 66 50 30
+    left rect 6 6 54 18 slot
+  box 52 36 5
+  cylinder 7 14 at -14 0 35
+  cylinder 7 14 at 14 0 35
+
+shape cellshared
+  tag: Added to Cell
+  about: a kind of binding that an extension adds to Cell, such as a bucket that apps share. The same name is the same thing in every app
+  is: CellShared
+  called by: cellworker, cellobject
+  limit: calls fail while the extension that brings it isn't running
+  limit: it answers calls, and can't call the app that uses it
+  prism 6 38 7
+  cylinder 24 26
+  prism 6 30 6
+  ball 9
+
+contract CellWorker
+  fetch: Request -> Response
+  waitUntil: work that outlives the answer
+contract CellObject
+  getByName: name -> stub
+  fetch: Request -> Response
+  acceptWebSocket: socket
+  setAlarm: time
+  alarm: which attempt this is
+contract CellAlarm
+  setAlarm: time
+  getAlarm: -> time?
+  deleteAlarm: nothing is set any more
+contract CellStorage
+  exec: SQL -> rows
+  put: key, value
+  get: key -> value?
+  transactionSync: writes that happen together or not at all
+contract CellWindows
+  open: name, path?, title? -> true, or false where there are no windows
+  close: name
+  focus: name
+  setTitle: name, title
+  list: -> windows
+contract CellBucket
+  put: key, bytes, onlyIf? -> object
+  get: key, range? -> object?
+  head: key -> size, etag?
+  list: prefix -> objects
+  delete: keys
+contract CellPoint
+  list: -> the extensions that run, with what each says about itself
+  call: which one, Request -> Response
+contract CellShared
+  fetch: Request -> Response
+`
+};
+// What it is built on. Hand these over with it.
+const documents = [];
+return { default: $default, documents };
+})();
+
 // packages/examples/dist/chat.js
-const $22_chat = (() => {
+const $23_chat = (() => {
 const { default: $cloudflare } = $5_cloudflare;
 const { default: $cloudflare_icons } = $6_cloudflare_icons;
 const $default = {
@@ -6614,7 +6822,7 @@ return { default: $default, documents };
 })();
 
 // packages/examples/dist/orders.js
-const $23_orders = (() => {
+const $24_orders = (() => {
 const { default: $aws } = $7_aws;
 const { default: $aws_icons } = $8_aws_icons;
 const $default = {
@@ -6811,7 +7019,7 @@ return { default: $default, documents };
 })();
 
 // packages/examples/dist/captions.js
-const $24_captions = (() => {
+const $25_captions = (() => {
 const { default: $gcloud } = $18_gcloud;
 const { default: $gcloud_icons } = $19_gcloud_icons;
 const $default = {
@@ -6985,7 +7193,7 @@ return { default: $default, documents };
 })();
 
 // packages/examples/dist/shop.js
-const $25_shop = (() => {
+const $26_shop = (() => {
 const { default: $kubernetes } = $20_kubernetes;
 const { default: $kubernetes_icons } = $21_kubernetes_icons;
 const $default = {
@@ -7186,7 +7394,7 @@ return { default: $default, documents };
 })();
 
 // packages/examples/dist/replicas.js
-const $26_replicas = (() => {
+const $27_replicas = (() => {
 const { default: $databases } = $9_databases;
 const { default: $database_icons } = $10_database_icons;
 const $default = {
@@ -7420,7 +7628,7 @@ return { default: $default, documents };
 })();
 
 // packages/examples/dist/code.js
-const $27_code = (() => {
+const $28_code = (() => {
 /*!
 Real code: made by others, and still theirs. The MIT licence of this project doesn't cover it.
   Read from the source of @puppeteer/browsers 2.12.0, the tool that downloads browsers for tests. Google, Apache-2.0
@@ -7763,7 +7971,7 @@ return { default: $default, documents };
 })();
 
 // packages/examples/dist/new.js
-const $28_new = (() => {
+const $29_new = (() => {
 const $default = {
   id: 'new', name: "New system", kind: 'system', form: 'block',
   text: `system New system
@@ -7811,20 +8019,21 @@ const { default: $aws } = $7_aws;
 const { default: $gcloud } = $18_gcloud;
 const { default: $kubernetes } = $20_kubernetes;
 const { default: $databases } = $9_databases;
-const { default: $chat } = $22_chat;
-const { default: $orders } = $23_orders;
-const { default: $captions } = $24_captions;
-const { default: $shop } = $25_shop;
-const { default: $replicas } = $26_replicas;
-const { default: $code } = $27_code;
+const { default: $cell } = $22_cell;
+const { default: $chat } = $23_chat;
+const { default: $orders } = $24_orders;
+const { default: $captions } = $25_captions;
+const { default: $shop } = $26_shop;
+const { default: $replicas } = $27_replicas;
+const { default: $code } = $28_code;
 const { default: $cloudflare_icons } = $6_cloudflare_icons;
 const { default: $aws_icons } = $8_aws_icons;
 const { default: $gcloud_icons } = $19_gcloud_icons;
 const { default: $kubernetes_icons } = $21_kubernetes_icons;
 const { default: $database_icons } = $10_database_icons;
-const { default: $new } = $28_new;
+const { default: $new } = $29_new;
 // All of them, icons included: about 400 KB. Import one by its name to take only what it needs.
-const documents = [$photos, $tickets, $camera, $agents, $payments, $provider, $greenhouse, $bikes, $finance, $cloudflare, $aws, $gcloud, $kubernetes, $databases, $chat, $orders, $captions, $shop, $replicas, $code, $cloudflare_icons, $aws_icons, $gcloud_icons, $kubernetes_icons, $database_icons, $new];
+const documents = [$photos, $tickets, $camera, $agents, $payments, $provider, $greenhouse, $bikes, $finance, $cloudflare, $aws, $gcloud, $kubernetes, $databases, $cell, $chat, $orders, $captions, $shop, $replicas, $code, $cloudflare_icons, $aws_icons, $gcloud_icons, $kubernetes_icons, $database_icons, $new];
 return { documents };
 })();
 
@@ -7870,7 +8079,7 @@ new MutationObserver(() => view.update({ theme: theme() })).observe(document.doc
 function chrome() {
   const s = view.state, m = model(), e = s.problems, own_ = before !== text;
   $('changes').hidden = !s.differs; $('changes').setAttribute('aria-pressed', s.comparing); $('base').hidden = !own_; $('gone').hidden = !sys.mine;
-  $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play'; $('play').hidden = s.data;
+  $('built').hidden = !s.planned || s.data; $('built').setAttribute('aria-pressed', s.onlyBuilt); $('reset').hidden = !!sys.mine || !saved.sys[sys.id]; $('play').textContent = s.playing ? 'Pause' : 'Play'; $('play').hidden = s.data;
   $('describe').textContent = e.length ? `Describe, ${e.length} to fix` : 'Describe'; $('says').innerHTML = e.length ? e.slice(0, 6).map(x => `<div><b>Line ${x.line}:</b> ${esc(x.message)}</div>`).join('') : `${m.kind === 'library' ? m.shapes.size + ' shapes, ' + (m.looks.size + m.icons.size) + ' icons' : m.nodes.size + ' things, ' + m.links.length + ' links'}, ${m.types.size} types. Edits stay in this browser.`;
   const own = pictures(m); $('own').hidden = !own.length; $('own').innerHTML = own.map(o => `<figure>${o.svg}<figcaption>${esc(o.name)}</figcaption></figure>`).join('');
 }
@@ -7890,6 +8099,7 @@ document.addEventListener('click', e => {
   if (b.dataset.sys) { menu(false); open(b.dataset.sys); }
 });
 $('play').onclick = () => view.update({ playing: !view.state.playing });
+$('built').onclick = () => view.update({ onlyBuilt: !view.state.onlyBuilt });
 $('changes').onclick = () => view.update({ comparing: !view.state.comparing, place: { data: view.state.data } });
 $('describe').onclick = $('shut').onclick = () => { const h = $('edit').hidden = !$('edit').hidden; $('describe').setAttribute('aria-pressed', !h); view.fit(); };
 $('copy').onclick = () => navigator.clipboard.writeText(text).then(() => { $('says').textContent = 'Copied.'; }, () => { $('text').select(); $('says').textContent = 'Selected. Press copy on your keyboard.'; });
