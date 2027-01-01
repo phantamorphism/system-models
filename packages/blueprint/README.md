@@ -14,6 +14,16 @@ It prints a link to the viewer, with four of the examples in it. Without `BLUEPR
 
 It uses port 8812, and 8832 for the debugger of the server. `--port 9000` takes others. Documents are kept in `packages/blueprint/example/.wrangler/state/`, or where `--state <folder>` says. Documents of `npm run artifacts` can't be opened here, nor the other way round: keep the two folders apart. To take one along, give its text to `describe`. Ctrl-C ends everything it started, and so does any other end of that command.
 
+### In Cell
+
+It is an app for [Cell](https://github.com/phantamorphism/workerd-desktop) too, called Systems on Blueprint there. From the top of the repository, with the same `BLUEPRINT` and `ARTIFACTS`:
+
+    BLUEPRINT=<path to Blueprint> npm run cell:blueprint     # builds what it runs. Again after every update, of Blueprint too
+    npm run cell:blueprint -- --documents                    # once: copies the documents of npm run blueprint, with their history
+    cell packages/blueprint                                  # adds it to Cell and opens it
+
+What is said about Cell in the [README of packages/artifact](../artifact/README.md#in-cell) holds here too. Blueprint is read from its folder on your computer, and nothing of it gets into this repository.
+
 ## What is there
 
 | | |
@@ -41,7 +51,7 @@ A part can hold another system with `from`: one that is built in, or one that th
 - `src/pack.js`: checks, walks, questions and commands. `src/view.js`: the views and the looks of the kinds.
 - `src/type.js` puts them together. It is handed Blueprint's `blueprintType`, so nothing here imports Blueprint.
 
-`npm test` checks that every example goes into a graph and comes back the same. `npm run blueprint -- --check` does it in a real server, on ports 8814 and 8834, with what an agent does besides.
+`npm test` checks that every example goes into a graph and comes back the same. `npm run blueprint -- --check` does it in a real server, on ports 8814 and 8834, with what an agent does besides. `npm run cell:blueprint -- --check` takes documents into the app for Cell and compares them.
 
 ## License
 

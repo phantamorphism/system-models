@@ -8,11 +8,26 @@ From the top of the repository, with Node 22 or later and git:
 
     npm run artifacts
 
-It starts a server on this machine with two sample documents, and prints a link to the viewer and the command that connects Claude Code. The first start gets artifacts from GitHub and installs its npm packages into `packages/artifact/.artifacts/`. To use a checkout of your own, from commit `4a3c6e2` on, run `npm ci` and `npm run build` there and set `ARTIFACTS=<path>`.
+It starts a server on this machine with two sample documents, and prints a link to the viewer and the command that connects Claude Code. The first start gets artifacts from GitHub and installs its npm packages into `packages/artifact/.artifacts/`. To use a checkout of your own, from commit `4a3c6e2` on (`d33fa9a` for Cell), run `npm ci` and `npm run build` there and set `ARTIFACTS=<path>`.
 
 **Chat** in the viewer opens a panel in which you say what you want, and the model changes as you watch. If Claude Code or Codex is installed and signed in on this machine, it answers there without a key. Another model takes a line in `packages/artifact/example/.dev.vars`, such as `ANTHROPIC_API_KEY=...`. A key goes before the two programs, and `ARTIFACTS_CHAT` picks one. What there is to set is in [the README of artifacts](https://github.com/phantamorphism/artifacts#the-chat).
 
 Everything runs under the one command: the server, and a small helper that starts Claude Code or Codex for each message. Both listen on this machine only, and the helper takes nothing but requests that the server has signed. Ctrl-C ends all of it, and so does any other end of that command. If something runs on port 8798 already, it says so and doesn't start. `--port 9000` takes another port. The documents are in `packages/artifact/example/.wrangler/state/` and stay there, and `--state <folder>` keeps them somewhere else.
+
+### In Cell
+
+It also opens in [Cell](https://github.com/phantamorphism/workerd-desktop), in a window, with no server to start yourself. From the top of the repository:
+
+    npm run cell                      # builds what the app runs. Again after every update
+    npm run cell -- --documents       # once, if you have documents from npm run artifacts: copies them, with their history
+    cell .                            # adds it to Cell and opens it
+
+- **`--documents` only reads** `packages/artifact/example/.wrangler/state`, or what `--state <folder>` names. Do it before the app runs, or stop it in Cell first. If the app has documents already nothing happens, unless you add `--replace`, which puts those aside. From then on the two go their own ways.
+- **The chat** is the one of artifacts in Cell, with Claude Code from this machine, or an API key in the app's settings there.
+- **Agents from outside can't connect**, such as Claude Code over MCP, because Cell lets in only the app's own windows. Use `npm run artifacts` for that.
+- `ARTIFACTS=<path>` works as above. The app goes on using that folder.
+
+What makes it an app is `artifacts/desktop`. `app.json` at the top of the repository and `cell/` are all there is here.
 
 ## Put it in your server
 
@@ -70,8 +85,9 @@ One node for each line, inside the node of the line it is indented under. So his
 | `src/type.js` | the type: schema, commands, checks, plain view |
 | `src/viewer.js` | the script for the browser |
 | `example/` | the server that `npm run artifacts` starts |
+| `cell/` | the app for Cell, and what `npm run cell` does |
 
-`npm test` needs nothing from artifacts. `npm run artifacts -- --check` runs the type in the real server, with the simulated browser that artifacts has for its tests. After that, `npm run test:start -w system-models-artifact` starts and ends `npm run artifacts` in every way it can end, and looks for processes that stay behind. In both, a small program stands in for Claude Code.
+`npm test` needs nothing from artifacts. `npm run artifacts -- --check` runs the type in the real server, with the simulated browser that artifacts has for its tests. After that, `npm run test:start -w system-models-artifact` starts and ends `npm run artifacts` in every way it can end, and looks for processes that stay behind. In both, a small program stands in for Claude Code. `npm run cell -- --check` takes documents with a history from one to the other and compares all of it.
 
 ## Licence
 

@@ -56,6 +56,7 @@ export async function run({ client, base, dir }) {
   const { changes } = client, log = await changes('shop-floor'); await client.restore('shop-floor', log.find(c => c.tool === 'artifact_systemmodel_write').seq); ok(await text('shop-floor') === TEXT, 'an earlier version comes back exactly');
 
   // ---- In the browser ----
+  const named = (page, name) => [...page.window.document.querySelectorAll('button')].find(b => [b.textContent, b.getAttribute('aria-label')].includes(name) && !b.hidden); // some are only a picture
   const open = async (who, name, max) => {
     const browser = new Browser(), page = await browser.open(await client.link(who, { document: name, seconds: 600, ...(max && { max }) })), frame = () => browser.pages.filter(p => p.url.pathname.startsWith('/frame/')).at(-1);
     const { window } = frame() ? frame() : await until(frame, 'the frame'), $ = s => window.document.querySelector(s), root = () => $('.system-model')?.shadowRoot;
@@ -71,7 +72,7 @@ export async function run({ client, base, dir }) {
   const reader = await open({ id: 'leo', name: 'Leo' }, 'photos', 'view'); await until(() => reader.$('textarea'), 'the viewer'); ok(reader.$('textarea').readOnly, 'somebody who may only look can\'t type');
 
   // ---- The chat beside it, with a program that plays Claude Code ----
-  const chat = await open(mia, 'photos'), outer = chat.page.window.document, press = name => [...outer.querySelectorAll('button')].find(b => b.textContent === name && !b.hidden);
+  const chat = await open(mia, 'photos'), outer = chat.page.window.document, press = name => named(chat.page, name);
   const say = plan => { const field = outer.querySelector('#panel textarea'); field.value = JSON.stringify(plan); field.closest('form').dispatchEvent(new chat.page.window.Event('submit', { bubbles: true, cancelable: true })); };
   await until(() => chat.root()?.querySelector('[data-node="Photo files"]') && press('Chat'), 'the chat\'s button').then(() => press('Chat').click());
   say({ calls: [['artifact_guide', { type: 'systemmodel' }], ['artifact_read', { artifact: 'photos' }], ['artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Resizer\ndatabase Postgres\n')]] });
@@ -84,7 +85,7 @@ export async function run({ client, base, dir }) {
   await good(a, 'artifact_systemmodel_edit', { artifact: 'photos@lean', edits: [
     { old: '  bucket Thumbnails\n', new: '' }, { old: 'database Postgres\n', new: 'server Archive\ndatabase Postgres\n' }, { old: '  topic Photo events\n', new: '  topic Photo events\n    keeps: 7 days\n' }] });
   await good(b, 'artifact_read', { artifact: 'photos' }); await good(b, 'artifact_systemmodel_edit', edit('photos', 'database Postgres\n', 'server Since\ndatabase Postgres\n')); // main goes on without the draft
-  const d = await open(mia, 'photos@lean'), marks = s => [...d.root().querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join(), button = () => [...d.page.window.document.querySelectorAll('button')].find(b => b.textContent === 'What changed');
+  const d = await open(mia, 'photos@lean'), marks = s => [...d.root().querySelectorAll(`#layers > :last-child .item.${s}`)].map(e => e.dataset.node).sort().join(), button = () => named(d.page, 'What changed');
   await until(() => d.root()?.querySelector('[data-node="Archive"]') && button(), 'the draft'); ok(!marks('added') && !d.root().querySelector('[data-node="Since"]'), 'a draft is drawn as it is');
   d.window.document.querySelector('textarea').value += '# not sent yet\n'; button().click();
   await until(() => marks('removed'), 'the comparison'); ok(marks('added') === 'Archive' && marks('removed') === 'Thumbnails' && marks('changed') === 'Photo events', 'What changed marks what the draft adds, takes away and alters', ['added', 'removed', 'changed'].map(marks));
