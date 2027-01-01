@@ -122,7 +122,7 @@ export function rename(items, from, to, what) {
       if (n.name === name) { if (!twins) swap(n, 0, name.length, to); }
       else if (home && n.name === `${home.name}/${name}`) swap(n, n.name.length - name.length, n.name.length, to);
       else if (!twins && n.name.startsWith(name + '/')) swap(n, 0, name.length, to); // something inside it
-    } else if (n.sort === sort && n.name === name && (sort === 'system' || at.where(n.node.carrier, sort, name) === place)) swap(n, 0, name.length, to);
+    } else if ((n.sort === sort || sort === 'contract' && n.sort === 'type' && !at.where(n.node.carrier, 'type', name)) && n.name === name && (sort === 'system' || at.where(n.node.carrier, sort, name) === place)) swap(n, 0, name.length, to);
   }
   for (const [node, list] of texts) { let s = node.text; for (const [a, b, now] of list.sort((x, y) => y[0] - x[0])) s = s.slice(0, a) + now + s.slice(b); texts.set(node, s); }
   const loose = new RegExp(`(^|[^\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}_])`, 'u');

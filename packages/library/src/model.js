@@ -99,6 +99,7 @@ SV.parse = function (text, ctx = {}) {
       const key = [from, s.kind, to, s.type].join('|');
       let l = m.links.find(x => x.key === key);
       if (!l) { m.links.push(l = { key, from, to, kind: s.kind, type: s.type, flows: [] }); const e = SV.checkPorts(m, l), t = m.nodes.get(to); if (e) err(n, e); else if (s.kind !== 'read' && t.takes && !t.takes.includes(s.type)) err(n, `${SV.label(m, to)} doesn't take ${s.type}`); else { const no = SV.reaches(m, l); if (no) err(n, no); } }
+      if (to === (s.kind === 'read' ? p : right)) l.named = true; // the text names this very part, not one around it
       if (f.name && !l.flows.includes(f.name)) l.flows.push(f.name);
       s.links.push(l);
     }
