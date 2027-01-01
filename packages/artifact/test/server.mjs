@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { documents } from '../../examples/read.js';
+import { puts } from './put.mjs';
 
 const ok = (c, s, x) => { if (!c) { console.log('FAIL', s, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x, null, 1)); throw new Error(s); } console.log('ok', s); };
 
@@ -24,6 +25,8 @@ export async function run({ client, base, dir }) {
     if (await text(`${d.id}-copy`) !== got) ok(false, `${d.name} comes back exactly from its markup`);
   }
   ok(true, `all ${documents.length} examples and libraries come back exactly: created, written, and from their stored markup`);
+
+  await puts({ client, base, start: '../example/start.js', unread: 'stored' });
 
   // ---- Two agents at once ----
   await good(a, 'artifact_create', { artifact: 'shop-floor', type: 'systemmodel', title: 'Shop floor' });
