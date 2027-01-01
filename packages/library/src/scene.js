@@ -169,7 +169,7 @@ SV.DEFS = `<defs>${[['b', 'c'], ['n', 'n']].map(([p, v]) => `<linearGradient id=
 const esc = SV.esc;
 const d = a => 'M' + a.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
 SV.actorPips = (m, name) => { const ins = new Set(), outs = new Set(); for (const l of m.links) { if (l.status === 'removed') continue; if (l.to === name) ins.add(m.types.get(l.type).hue); if (l.from === name) outs.add(m.types.get(l.type).hue); } return SV.pips([...ins], [...outs]); };
-SV.formOf = (m, name, held) => { const n = m.nodes.get(name); if (n.holds) return n.kind === 'sample' ? SV.form('plinth') + (i => i.published ? SV.card(i, 50, [0, 0, 12]) : SV.carve(i, 64, 12, false, [0, 0, 12]))(m.icons.get(n.holds)) : SV.exhibit(m, n.holds); const own = n.shape || m.shapes.get(n.kind), body = SV.bodyOf(m, own), plate = (own && own.tag && !(body && body.parts.some(p => p.k === 'icon')) ? SV.plate(own.tag) : '') + (n.nat && n.nat.copies > 1 ? SV.times(n.nat.copies) : ''), pips = n.act === 'actor' ? SV.actorPips(m, name) : ''; const only = body && body.like && body.parts.every(p => p.k === 'icon'), art = b => SV.drawShape({ parts: body.parts.filter(p => (p.at[1] < -9) === b) }); // just an icon: it stands on, or behind, the body its kind already has
+SV.formOf = (m, name, held) => { const n = m.nodes.get(name); if (n.holds) return n.kind === 'sample' ? SV.form('plinth') + (i => i.published ? SV.card(i, 50, [0, 0, 12]) : SV.carve(i, 64, 12, false, [0, 0, 12]))(m.icons.get(n.holds)) : SV.exhibit(m, n.holds); const own = n.shape || m.shapes.get(n.kind), body = SV.bodyOf(m, own), plate = (own && own.tag && !(body && body.parts.some(p => p.k === 'icon')) ? SV.plate(own.tag) : '') + (n.nat && n.nat.copies > 1 ? SV.times(n.nat.copies) : n.nat && n.nat.each ? SV.each(n.nat.each) : ''), pips = n.act === 'actor' ? SV.actorPips(m, name) : ''; const only = body && body.like && body.parts.every(p => p.k === 'icon'), art = b => SV.drawShape({ parts: body.parts.filter(p => (p.at[1] < -9) === b) }); // just an icon: it stands on, or behind, the body its kind already has
   if (only) return art(true) + SV.form(n.act, { pips, held }) + art(false) + plate;
   if (body) return SV.drawShape(body, pips) + (held || '') + plate; return SV.form(own ? n.act : n.kind, { asks: (n.methods || []).length, pips, held }) + plate; };
 // How what isn't there at this point of the plan is drawn: not yet, only just, and gone by then, as an outline like anything that was taken away.
@@ -180,11 +180,11 @@ SV.drawGround = S => {
   const levels = [...new Set([0, ...S.slabs.map(r => r.z + r.t)])].sort((a, b) => a - b);
   for (const z of levels) {
     for (const r of S.slabs.filter(r => r.z + r.t === z).sort((a, b) => a.x + a.y - b.x - b.y)) {
-      const q = 13, st = (r.node.status || '') + off(S, r.name), fs = Math.min(r.t * .8, (r.w - 24) / (SV.label(S.model, r.name).length * .58));
+      const q = 13, st = (r.node.status || '') + off(S, r.name), name = SV.label(S.model, r.name) + (r.node.nat && r.node.nat.each ? `, one for each ${r.node.nat.each}` : ''), fs = Math.min(r.t * .8, (r.w - 24) / (name.length * .58));
       s += SV.iso.poly([[r.x + q, r.y - q, r.z], [r.x + r.w + q, r.y - q, r.z], [r.x + r.w + q, r.y + r.h - q, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x, r.y + r.h, r.z]], 'shadow')
         + `<g class="slab ${st}" data-slab="${esc(r.name)}">` + SV.iso.poly([[r.x, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'sl') + SV.iso.poly([[r.x + r.w, r.y + r.h, r.z], [r.x + r.w, r.y, r.z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z]], 'sr')
         + SV.iso.poly([[r.x, r.y, z], [r.x + r.w, r.y, z], [r.x + r.w, r.y + r.h, z], [r.x, r.y + r.h, z]], 'st' + (r.up ? ' up' : ''))
-        + SV.iso.onL(r.x, r.y + r.h, z, `<text class="floor" x="12" y="${(r.t / 2 + fs * .36).toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(SV.label(S.model, r.name))}</text>`) + '</g>';
+        + SV.iso.onL(r.x, r.y + r.h, z, `<text class="floor" x="12" y="${(r.t / 2 + fs * .36).toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(name)}</text>`) + '</g>';
     }
     for (const i of S.items.values()) if (i.z === z && i.node.status !== 'removed' && !SV.away(S.model, i.name, S.step)) { const a = i.w * .31, b = i.h * .36, q = 17, X = i.cx, Y = i.cy; s += SV.iso.poly([[X - a, Y - b, z], [X - a + q, Y - b - q, z], [X + a + q, Y - b - q, z], [X + a + q, Y + b - q, z], [X + a, Y + b, z], [X - a, Y + b, z]], 'shadow'); }
     for (const r of S.roads) {

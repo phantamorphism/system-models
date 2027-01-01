@@ -65,6 +65,11 @@ SV.notice = m => {
 };
 
 SV.times = n => { const [x, y] = SV.P(34, -6, 0); return `<g transform="translate(${x.toFixed(1)} ${(y - 6).toFixed(1)})"><rect x="-15" y="-10" width="30" height="19" rx="9.500" class="plate"/><text y="4.500" font-size="13" text-anchor="middle" class="plated">×${n}</text></g>`; };
+// One for each of something, at the same place.
+SV.each = type => {
+  const words = `1 per ${type}`, size = Math.min(12, 110 / SV.wide(words, 1)), w = SV.wide(words, size) + 16, [x, y] = SV.P(34, -6, 0);
+  return `<g transform="translate(${x.toFixed(1)} ${(y - 6).toFixed(1)})"><rect x="-15" y="-10" width="${w.toFixed(1)}" height="19" rx="9.500" class="plate"/><text x="${(w / 2 - 15).toFixed(1)}" y="4.500" font-size="${size.toFixed(1)}" text-anchor="middle" class="plated">${SV.esc(words)}</text></g>`;
+};
 // The little nameplate that tells one product from another that does the same job.
 SV.plate = tag => {
   const size = Math.min(12, 76 / SV.wide(tag, 1)), w = SV.wide(tag, size) + 10, [x, y] = SV.P(-w / 2, 38, 17);
